@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {cellSummary, decodeBattery, survey} from '../src/bluetooth/plugins/pro2Diagnostics';
 import {profileBooleanBitCandidates} from '../scripts/m365-inspection/profileBitCandidates';
 import {scalarWordCandidates} from '../scripts/m365-inspection/scalarCandidates';
+import {scalarCandidatesFromCaptures} from '../scripts/m365-inspection/scalarCaptureAnalysis';
 const bytes = (...words: number[]) => Uint8Array.from(words.flatMap(v => [v & 255, v >> 8]));
 
 test('ten groups preserve ties and calculate unrounded deviations', () => {
@@ -134,4 +135,28 @@ test('scalar candidates support global windows and signed word encodings',()=>{
   assert.throws(()=>scalarWordCandidates([
     {words:first,value:-65},{words:second.slice(1),value:-60},
   ]),/equally sized/);
+});
+
+test('capture-level scalar analysis validates provenance, stationarity, identity and window completeness',()=>{
+  const capture=(register:number,words:number[],firmwareBytes=[3,12,4])=>({
+    provenance:'authenticated-vehicle-response',firmwareBytes,speedMetresPerSecond:0,
+    blocks:{sample:{register,bytes:words.flatMap(value=>[value&255,value>>>8])}},
+  });
+  const before=Array(78).fill(0),after=Array(78).fill(0);before[69]=5;after[69]=6;
+  assert.deepEqual(scalarCandidatesFromCaptures([
+    {capture:capture(178,before),value:5},{capture:capture(178,after),value:6},
+  ],178,78,[1]),[
+    {relativeOffset:69,representation:'word',multiplier:1},
+    {relativeOffset:69,representation:'low-byte',multiplier:1},
+  ]);
+  assert.throws(()=>scalarCandidatesFromCaptures([
+    {capture:capture(178,before),value:5},{capture:capture(178,after,[3,12,5]),value:6},
+  ],178,78,[1]),/Firmware identity differs/);
+  const moving=capture(178,after);moving.speedMetresPerSecond=0.2;
+  assert.throws(()=>scalarCandidatesFromCaptures([
+    {capture:capture(178,before),value:5},{capture:moving,value:6},
+  ],178,78,[1]),/stationary/);
+  assert.throws(()=>scalarCandidatesFromCaptures([
+    {capture:capture(178,before.slice(0,20)),value:5},{capture:capture(178,before.slice(0,20)),value:6},
+  ],178,78,[1]),/complete requested word window/);
 });

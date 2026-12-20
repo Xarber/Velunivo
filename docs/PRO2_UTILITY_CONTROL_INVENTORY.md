@@ -33,6 +33,8 @@ The December session contains 42 accessibility snapshots: 27 profile-section vie
 
 For saved numeric values, `scripts/m365-inspection/scalarCandidates.ts` compares same-sized raw windows without Bluetooth access, including signed word/byte encodings for global controls. It returns every word/byte and scale candidate, suppresses constant-value observations, and deliberately does not resolve collisions. Use it to prioritize a future one-control Utility before/after comparison; never promote its output directly into write support.
 
+For complete authenticated captures, use `scripts/m365-inspection/scalarCaptureAnalysis.ts`; it checks stationary status, firmware identity, overlapping replies and full requested-window coverage before comparing candidate values. It has no BLE path and only processes supplied capture objects.
+
 ## Separate command and telemetry surface
 
 Device details, rename, region, activation, locking, automation, power/reboot/ping and custom commands need their own request/response and side-effect map. A Utility menu entry does not prove an independent command path. Battery status, pack, cell groups, specification and usage are readout groups in the [coverage matrix](PRO2_SETTINGS_COVERAGE.md); battery emulation/configuration controls remain a separate write scope.
