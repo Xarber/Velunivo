@@ -23,7 +23,9 @@ export function buildVerifiedWrite(write:VerifiedWrite, currentWord:number):Uint
   if (!Number.isInteger(currentWord) || currentWord < 0 || currentWord > 0xffff) throw new Error('Current word must be a 16-bit value');
   let register:number, nextWord:number;
   switch (write.field) {
-    case 'activeProfile': register=0xb2; nextWord=write.value; break;
+    case 'activeProfile':
+      if (![1,2,3].includes(write.value)) throw new Error('Active profile must be 1, 2 or 3');
+      register=0xb2; nextWord=write.value; break;
     case 'normalShutdownMinutes':
       exactInteger(write.value,0,30);
       register=0xf7; nextWord=write.value; break;
@@ -36,6 +38,7 @@ export function buildVerifiedWrite(write:VerifiedWrite, currentWord:number):Uint
       register=0xf9; nextWord=Math.round(write.value * 10); break;
     case 'alwaysOnHeadlight': {
       register=profileLightAddresses[write.profile];
+      if (!Number.isInteger(register) || typeof write.value !== 'boolean') throw new Error('Profile and light value are invalid');
       nextWord=write.value ? currentWord | 0x0004 : currentWord & ~0x0004;
       break;
     }

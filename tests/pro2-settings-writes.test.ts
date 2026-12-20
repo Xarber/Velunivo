@@ -12,12 +12,14 @@ test('verified scalar writes use the observed SHFW word framing and ranges',()=>
   assert.equal(hex(buildVerifiedWrite({field:'wheelSizeInches',value:9.4},95)),'20 32 f9 5e 00');
   assert.throws(()=>buildVerifiedWrite({field:'wheelSizeInches',value:9.45},95));
   assert.throws(()=>buildVerifiedWrite({field:'normalShutdownMinutes',value:31},30));
+  assert.throws(()=>buildVerifiedWrite({field:'activeProfile',value:0} as never,3));
 });
 
 test('profile light writes preserve every unrelated bit',()=>{
   assert.equal(hex(buildVerifiedWrite({field:'alwaysOnHeadlight',profile:3,value:true},0x00e2)),'20 32 8c e6 00');
   assert.equal(hex(buildVerifiedWrite({field:'alwaysOnHeadlight',profile:3,value:false},0x00e6)),'20 32 8c e2 00');
   assert.equal(hex(buildVerifiedWrite({field:'alwaysOnHeadlight',profile:1,value:true},0x0be2)),'20 32 16 e6 0b');
+  assert.throws(()=>buildVerifiedWrite({field:'alwaysOnHeadlight',profile:4,value:true} as never,0));
 });
 
 test('motor-start has no verified write mapping',()=>{
