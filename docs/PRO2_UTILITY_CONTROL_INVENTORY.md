@@ -31,6 +31,8 @@ Evidence state is tracked in the [field coverage matrix](PRO2_SETTINGS_COVERAGE.
 
 The December session contains 42 accessibility snapshots: 27 profile-section views, nine profile-mode throttle views, and six scooter-wide global views. It does not show every possible hidden dialog, curve editor, dropdown value, or disabled conditional panel. Those are explicit remaining discovery work, not assumed absent.
 
+For saved numeric values, `scripts/m365-inspection/profileScalarCandidates.ts` can compare all three captured profile blocks without Bluetooth access. It returns every matching word/byte and scale candidate, suppresses constant-value observations, and deliberately does not resolve collisions. Use it to prioritize a future one-control Utility before/after comparison; never promote its output directly into write support.
+
 ## Separate command and telemetry surface
 
 Device details, rename, region, activation, locking, automation, power/reboot/ping and custom commands need their own request/response and side-effect map. A Utility menu entry does not prove an independent command path. Battery status, pack, cell groups, specification and usage are readout groups in the [coverage matrix](PRO2_SETTINGS_COVERAGE.md); battery emulation/configuration controls remain a separate write scope.

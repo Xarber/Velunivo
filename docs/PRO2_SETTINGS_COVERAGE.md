@@ -42,6 +42,8 @@ The saved Utility accessibility views and one full capture were compared offline
 
 Added `scripts/m365-inspection/profileBitCandidates.ts` to enumerate those candidates from three complete 59-word profile blocks and a non-constant Boolean profile pattern. The function intentionally has no BLE path and emits only relative bit candidates. Its test proves that multiple matching bits remain multiple candidates; it does not prove a setting mapping.
 
+Added `scripts/m365-inspection/profileScalarCandidates.ts` for offline cross-profile scalar correlations. It compares all three complete profile slices against owner-captured Utility values, checks whole-word/low-byte/high-byte encodings and explicit integer multipliers, and returns all matches. Constant Utility values are intentionally uninformative and return no candidates. Applying it to the saved December view and full capture reproduces the per-mode speed-limit byte candidates and Sports boost high-byte candidate; it also returns the existing Eco max-power word candidate. No newly named decoder or write mapping was added: matching values can collide, and this passive comparison cannot show which field changed or prove command semantics. The helper is independent of BLE and has no write path.
+
 ## Completion gates
 
 For every Utility control or command, add a row-level mapping with exact firmware/model scope, register/address, request and response shape, endianness, scaling, valid values, masks, conditional visibility, source, timestamp, and confidence. Distinguish a raw read from a decoded value. Distinguish configuration writes from transient commands.
