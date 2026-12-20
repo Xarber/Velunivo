@@ -27,3 +27,8 @@ Resume VN-PRO2-05 in [ACTIVE_TASKS](../../ACTIVE_TASKS.md) when usage permits. T
 - Run node scripts/validate-uads.mjs, npm run typecheck, npm run lint, npm test and git diff --check. Last pass had 587 JS/TS tests. Use Python 3.11+ for the 59 workflow tests. Structural validation covers ten controls. Six high and 21 moderate dependency audit findings remain. No release clearance.
 - node scripts/m365-inspection/updates.mjs 4.3.1 80 3.12.4 checks Utility and public announcements. SHFW compatibility remains unknown. Ignore X3 announcements for Pro 2.
 - Private handoff folder on the owner's Mac is under Documents/ChatGPT/Velunivo/context/Pro2-2026-12-20. Keep its contents out of Git and external services. Its START_HERE.md indexes evidence, source snapshot and checksums.
+
+
+## New unverified Gemini-derived claims
+
+The owner says the newly pasted protocol note came from Gemini's quick web search and may be wrong. Keep it as a lead. Do not make its registers or frame samples authoritative. The owner separately reports Gemini's interpretation that ordinary `0x7D` is only an always-on headlight preference, plus a proposed ~one-second pulse of the per-profile SHFW Always on headlight setting to light both lamps, followed by restoring the original setting. This is unverified. If later confirmed and considered for Velunivo, disclose that Bluetooth cannot independently verify or switch the lights off and that the scooter power button is needed for off. No test writes were made. See VN-PRO2-09 and docs/PRO2_TELEMETRY_REQUIREMENTS.md.

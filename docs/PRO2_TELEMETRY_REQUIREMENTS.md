@@ -1,6 +1,6 @@
 # Xiaomi Pro 2 telemetry requirements and source review
 
-Source: owner-pasted “Xiaomi Pro 2 (M365 Protocol / SHFW) BLE Telemetry & Control Spec”, preserved at `docs/reports/PRO2_PASTED_SPEC_2026-12-20.md`. This is a requirements lead, not a normative protocol definition. It combines incompatible packet-length descriptions, contradictory response lengths, guessed registers and ready-to-send controls. Do not copy its frames into the scooter plugin without independently verified compatibility, authentication, acknowledgment and read-back.
+Source: a document pasted by the owner after Gemini summarized a quick web search. The owner explicitly says its claims may be wrong. Preserve it as an unverified research lead, not an accepted protocol definition. Keep verification results and contradictions alongside each claim. No pasted register map, scale, command, cadence or frame becomes authoritative by being recorded here.
 
 ## Transport and trust boundary
 
@@ -36,3 +36,11 @@ The pasted write frames are plain, unauthenticated examples. Current scooter com
 ## Implementation acceptance criteria
 
 For each candidate field, document target, command, register, request and response lengths, endianness, scaling, valid ranges, model/firmware coverage, source and timestamp. Use independent reference material and authenticated read-only observations. Add synthetic fragmented-response, malformed-length, wrong-register, timeout, stale-sample and version-mismatch tests. Then verify on the stationary Pro 2 when usage allows. Add only validated fields to `Capabilities`, the protocol plugin and user-facing UI. Label measured, calculated, estimated and stale readings accurately. Preserve last valid readings through outages. Keep BMS diagnostics private until the owner-facing use and privacy implications are reviewed.
+
+## Owner-provided lighting hypothesis to verify
+
+The owner reports Gemini's claim that ordinary ESC register `0x7D` controls only an always-on headlight preference. The owner further proposes a short pulse on SHFW's per-profile `Always on headlight` setting: enable it for about one second to turn the headlight and taillight on, then restore its previous value so the physical power button can turn both lights off. These details are **unverified user recollection of third-party research**, not measured protocol facts. This is separate from the pasted document's contradictory claim that ordinary `0x7D` directly toggles a light or taillight.
+
+Physical evidence so far shows both lamps can turn on together after briefly enabling the SHFW setting. Sustained ordinary `0x7D` reads stayed zero during one owner-observed off/on/off cycle. That does not rule out transient notifications. No independently authored Bluetooth settings write has been physically tested. Before implementing even a prototype pulse, test on the exact scooter/firmware, compare before/after profile state, verify repeated enable behavior, and ensure the previous per-profile setting is restored exactly. Observe the owner-operated power-button off behavior. Never pulse a profile whose setting was already on without preserving that state.
+
+If a future Velunivo feature uses this technique, describe it accurately as briefly enabling SHFW Always on headlight to request both lamps on. Explain that Velunivo cannot independently verify either lamp, turn them off via this path, or guarantee a physical result. The user must turn the lights off using the scooter power button. This limitation must be visible before enabling and in the control's accessible help. Keep this as a future product requirement, not implemented behavior.
