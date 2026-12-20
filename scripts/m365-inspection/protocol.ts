@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Independent diagnostic reads; research provenance and uncertainty: docs/M365_INSPECTION.md.
+import {batteryReads, BatteryRead, decodeBattery, survey} from '../../src/bluetooth/plugins/pro2Diagnostics';
 import type {BLELink} from '../../src/bluetooth/types';
 import {MiUART} from '../../src/bluetooth/plugins/miAuth';
 import {NUS, TX, RX, PacketStream} from '../../src/bluetooth/plugins/m365Packets';
@@ -56,7 +57,7 @@ export function inspectionReply(name: InspectionRead, body: Uint8Array): Uint8Ar
 
 export interface InspectionResult {
   schema: 1;
-  probeRevision: 'readonly-shfw-4';
+  probeRevision: 'readonly-shfw-5';
   capturedAt: string;
   provenance: 'authenticated-vehicle-response';
   firmwareBytes: number[];
@@ -65,9 +66,12 @@ export interface InspectionResult {
   speedMetresPerSecond: number;
   blocks: Partial<Record<InspectionRead, {register: number; bytes: number[]; capturedAt: string}>>;
   failures: InspectionRead[];
+  configuration: ReturnType<typeof survey>;
+  battery: Partial<Record<BatteryRead, {capturedAt: string; reading: ReturnType<typeof decodeBattery>}>>;
+  batteryFailures: BatteryRead[];
 }
 
-/** Uses existing authenticated transport and framing. Raw blocks are not decoded as settings. */
+/** Uses existing authenticated transport and framing. Keep tentative interpretations separate from measured bytes. */
 export async function inspectMiSession(link: BLELink, uart: MiUART, signal: AbortSignal): Promise<InspectionResult> {
   if (signal.aborted) throw new Error('Inspection cancelled');
   const stream = new PacketStream();
@@ -106,8 +110,8 @@ export async function inspectMiSession(link: BLELink, uart: MiUART, signal: Abor
     } catch (error) {
       if (signal.aborted || disconnected) throw error;
     }
-    const result: InspectionResult = {schema: 1, probeRevision: 'readonly-shfw-4', capturedAt: new Date().toISOString(),
-      provenance: 'authenticated-vehicle-response', firmwareBytes, ridingMode, batteryPercent, speedMetresPerSecond, blocks: {}, failures: []};
+    const result: InspectionResult = {schema: 1, probeRevision: 'readonly-shfw-5', capturedAt: new Date().toISOString(),
+      provenance: 'authenticated-vehicle-response', firmwareBytes, ridingMode, batteryPercent, speedMetresPerSecond, configuration: null, battery: {}, batteryFailures: [], blocks: {}, failures: []};
     for (const name of Object.keys(inspectionReads) as InspectionRead[]) {
       try {
         const response = await exchange(inspectionReadBody(name), b => inspectionReply(name, b) !== undefined);
@@ -115,6 +119,20 @@ export async function inspectMiSession(link: BLELink, uart: MiUART, signal: Abor
       } catch (error) {
         if (signal.aborted || disconnected) throw error;
         result.failures.push(name);
+      }
+    }
+    result.configuration = survey(result.blocks);
+    for (const name of Object.keys(batteryReads) as BatteryRead[]) {
+      const [register, length] = batteryReads[name];
+      try {
+        const response = await exchange(Uint8Array.of(0x22, 1, register, length),
+          b => b.length === length + 3 && b[0] === 0x25 && b[1] === 1 && b[2] === register);
+        const reading = decodeBattery(name, response.slice(3));
+        if (reading === null) result.batteryFailures.push(name);
+        else result.battery[name] = {capturedAt: new Date().toISOString(), reading};
+      } catch (error) {
+        if (signal.aborted || disconnected) throw error;
+        result.batteryFailures.push(name);
       }
     }
     return result;

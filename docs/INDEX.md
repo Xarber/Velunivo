@@ -30,3 +30,4 @@ Some older documents describe historical snapshots, not current guarantees. The 
 - [Riding prompt alignment 2.8.8 validation](reports/RIDING_PROMPT_2.8.8.md)
 
 - [X-Center ID summary sync](features/ACCOUNT_SYNC.md) and [active development queue](ACTIVE_TASKS.md).
+- [December Pro 2 inventory and diagnostic coverage](reports/PRO2_2026-12-20.md), [structural checks](UADS_REQUIREMENTS.md), [testing](TESTING.md), [device security](SECURITY.md).

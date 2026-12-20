@@ -63,12 +63,12 @@ read.onclick = () => {
   const currentLink = link, currentUART = uart, signal = abort.signal;
   const attempt = generation;
   read.disabled = true; download.disabled = true; result = undefined;
-  message('Reading stationary telemetry and research blocks…');
+  message('Reading telemetry, profiles, global settings and battery diagnostics…');
   void inspectMiSession(currentLink, currentUART, signal).then(snapshot => {
     if (attempt !== generation || signal.aborted) return;
     result = snapshot; output.textContent = JSON.stringify(snapshot, null, 2);
     download.disabled = false;
-    message(`Read complete: ${Object.keys(snapshot.blocks).length}/${Object.keys(inspectionReads).length} blocks. Raw responses are not verified settings or a restorable backup.`);
+    message(`Read complete: ${Object.keys(snapshot.blocks).length}/${Object.keys(inspectionReads).length} blocks, ${Object.keys(snapshot.battery).length}/5 battery responses. ${snapshot.configuration ? "Candidate settings require comparison." : "Configuration incomplete, inconsistent or unfamiliar."} This is not a restorable backup.`);
   }).catch(error => {if (attempt === generation) failure(error);}).finally(() => {if (attempt === generation) read.disabled = !uart;});
 };
 disconnect.onclick = () => {void close().then(() => message('Disconnected. Pairing token remains in memory until this tab closes.'));};

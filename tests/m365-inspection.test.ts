@@ -50,10 +50,13 @@ function fixture(speed = 0) {
     monitor: (_service, _characteristic, listener) => {receive = listener; return () => {stopped = true;};},
     write: async (_service, _characteristic, wire) => {
       const body = peer.decrypt(wire); sent.push(Array.from(body));
-      assert.equal(body[0], 0x20);
+      assert.ok(body[0] === 0x20 || body[0] === 0x22);
       const length = body[3];
       const data = new Uint8Array(length);
-      if (body[1] === 1 && body[2] === 0xb4) {
+      if (body[0] === 0x22) {
+        assert.equal(body[1], 1);
+        if (body[2] === 0x40) data.fill(16);
+      } else if (body[1] === 1 && body[2] === 0xb4) {
         data[0] = 60; new DataView(data.buffer).setInt16(2, speed, true);
       } else if (body[1] === 1 && body[2] === 0x1a) {data.set([0x22, 3]);}
       else if (body[1] === 1 && body[2] === 0x75) {data.set([2, 0]);}
@@ -62,7 +65,7 @@ function fixture(speed = 0) {
         assert.ok(Object.values(inspectionReads).some(r => r.register === body[2] && r.length === length));
         data[0] = 3;
       }
-      const response = peer.encrypt(Uint8Array.from([0x23, body[1], body[2], ...data]));
+      const response = peer.encrypt(Uint8Array.from([body[0] + 3, body[1], body[2], ...data]));
       for (let offset = 0; offset < response.length; offset += 20) receive(response.slice(offset, offset + 20));
     },
   };
@@ -75,8 +78,11 @@ test('authenticated fragmented synthetic responses produce raw blocks, without s
   assert.equal(Object.keys(result.blocks).length, Object.keys(inspectionReads).length);
   assert.deepEqual(result.failures, []);
   assert.deepEqual(result.blocks.activeProfile?.bytes, [3, 0]);
+  assert.deepEqual(result.batteryFailures, []);
+  assert.equal(Object.keys(result.battery).length, 5);
+  assert.deepEqual(f.sent.slice(-5), [ [34,1,48,2], [34,1,49,10], [34,1,64,20], [34,1,23,6], [34,1,27,4] ]);
   assert.equal(result.ridingMode?.rawWord, 2);
-  assert.equal(f.sent.length, Object.keys(inspectionReads).length + 3); assert.equal(f.stopped(), true);
+  assert.equal(f.sent.length, Object.keys(inspectionReads).length + 8); assert.equal(f.stopped(), true);
   assert.equal(/token|appIV|deviceIV|serial|synthetic-only/.test(JSON.stringify(result)), false);
 });
 
