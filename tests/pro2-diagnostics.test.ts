@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cellSummary, decodeBattery, survey} from '../src/bluetooth/plugins/pro2Diagnostics';
 import {profileBooleanBitCandidates} from '../scripts/m365-inspection/profileBitCandidates';
-import {profileScalarCandidates} from '../scripts/m365-inspection/profileScalarCandidates';
+import {scalarWordCandidates} from '../scripts/m365-inspection/scalarCandidates';
 const bytes = (...words: number[]) => Uint8Array.from(words.flatMap(v => [v & 255, v >> 8]));
 
 test('ten groups preserve ties and calculate unrounded deviations', () => {
@@ -111,13 +111,27 @@ test('scalar profile candidates require matching observations and retain collisi
   profiles[0][17]=40;
   profiles[1][17]=30;
   profiles[2][17]=20;
-  const candidates=profileScalarCandidates(profiles.map((words,index)=>({words,value:[40,30,20][index]})),[1]);
+  const candidates=scalarWordCandidates(profiles.map((words,index)=>({words,value:[40,30,20][index]})),[1]);
   assert.deepEqual(candidates,[
     {relativeOffset:16,representation:'low-byte',multiplier:1},
     {relativeOffset:17,representation:'word',multiplier:1},
     {relativeOffset:17,representation:'low-byte',multiplier:1},
   ]);
-  assert.deepEqual(profileScalarCandidates(profiles.map(words=>({words,value:30})),[1]),[]);
-  assert.throws(()=>profileScalarCandidates([{words:profiles[0],value:40}]),/At least two/);
-  assert.throws(()=>profileScalarCandidates(profiles.map(words=>({words,value:NaN}))),/finite/);
+  assert.deepEqual(scalarWordCandidates(profiles.map(words=>({words,value:30})),[1]),[]);
+  assert.throws(()=>scalarWordCandidates([{words:profiles[0],value:40}]),/At least two/);
+  assert.throws(()=>scalarWordCandidates(profiles.map(words=>({words,value:NaN}))),/finite/);
+});
+
+test('scalar candidates support global windows and signed word encodings',()=>{
+  const first=Array(78).fill(0),second=Array(78).fill(0);
+  first[64]=(-65)&0xffff;second[64]=(-60)&0xffff;
+  assert.deepEqual(scalarWordCandidates([
+    {words:first,value:-65},{words:second,value:-60},
+  ],[1]),[
+    {relativeOffset:64,representation:'signed-word',multiplier:1},
+    {relativeOffset:64,representation:'signed-low-byte',multiplier:1},
+  ]);
+  assert.throws(()=>scalarWordCandidates([
+    {words:first,value:-65},{words:second.slice(1),value:-60},
+  ]),/equally sized/);
 });

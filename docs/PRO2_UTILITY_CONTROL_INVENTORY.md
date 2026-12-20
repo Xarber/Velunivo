@@ -31,7 +31,7 @@ Evidence state is tracked in the [field coverage matrix](PRO2_SETTINGS_COVERAGE.
 
 The December session contains 42 accessibility snapshots: 27 profile-section views, nine profile-mode throttle views, and six scooter-wide global views. It does not show every possible hidden dialog, curve editor, dropdown value, or disabled conditional panel. Those are explicit remaining discovery work, not assumed absent.
 
-For saved numeric values, `scripts/m365-inspection/profileScalarCandidates.ts` can compare all three captured profile blocks without Bluetooth access. It returns every matching word/byte and scale candidate, suppresses constant-value observations, and deliberately does not resolve collisions. Use it to prioritize a future one-control Utility before/after comparison; never promote its output directly into write support.
+For saved numeric values, `scripts/m365-inspection/scalarCandidates.ts` compares same-sized raw windows without Bluetooth access, including signed word/byte encodings for global controls. It returns every word/byte and scale candidate, suppresses constant-value observations, and deliberately does not resolve collisions. Use it to prioritize a future one-control Utility before/after comparison; never promote its output directly into write support.
 
 ## Separate command and telemetry surface
 
