@@ -8,6 +8,8 @@ import {profileBooleanBitCandidates} from '../scripts/m365-inspection/profileBit
 import {scalarWordCandidates} from '../scripts/m365-inspection/scalarCandidates';
 import {scalarCandidatesFromCaptures} from '../scripts/m365-inspection/scalarCaptureAnalysis';
 import {PRO2_SHFW_3124_LAYOUT} from '../src/bluetooth/plugins/pro2ShfwLayout';
+import {buildCandidateRidingModePacket} from '../scripts/m365-inspection/modeWriteCandidate';
+import {validPlain} from '../src/bluetooth/plugins/m365Packets';
 const bytes = (...words: number[]) => Uint8Array.from(words.flatMap(v => [v & 255, v >> 8]));
 
 test('Pro 2 layout keeps verified writes separate from candidate-only fields',()=>{
@@ -28,7 +30,12 @@ test('Pro 2 mapping ledger has stable unique IDs and complete evidence states',(
   assert.equal(ledger.global.length,45);
   assert.equal(ledger.perProfile.profiles.length,3);
   assert.equal(ledger.perProfile.controls.length,51);
-  assert.equal(ledger.notYetEnumeratedOperations.length,4);
+  assert.equal(ledger.notYetEnumeratedOperations.length,5);
+  assert.deepEqual(ledger.notYetEnumeratedOperations.find((item:{id:string})=>item.id==='global.ridingMode'),{
+    id:'global.ridingMode',label:'Riding mode: Drive / Eco / Sport',scope:'vehicle-global runtime state',
+    read:'verified',write:'unmapped',
+    note:'Ordinary UART 0x75 decoded and button-verified (Drive=0, Eco=1, Sport=2). Offline standard-frame candidate builder exists from public protocol references; Pro 2 live BLE write remains unverified and is not production-integrated.',
+  });
   const controls=[...ledger.global,...ledger.perProfile.controls,...ledger.notYetEnumeratedOperations];
   const ids=controls.map(({id})=>id);
   assert.equal(new Set(ids).size,ids.length);
@@ -150,6 +157,15 @@ test('entry beep read candidates retain raw codes and reject unknown choices',()
   assert.deepEqual(decoded.profiles.map(p=>[p.editorCandidates?.entrySoundCode,p.editorCandidates?.entryBeepTypeCandidate]),[[2,'Long'],[3,'Double'],[1,'Simple']]);
   w[1+26]=4<<8;
   assert.equal(survey({window:{register:0,bytes:Array.from(bytes(...w))}})?.profiles[0].editorCandidates?.entryBeepTypeCandidate,null);
+});
+
+test('riding-mode candidate builder emits valid standard UART writes without a sender',()=>{
+  for(const [mode,expected] of [[0,'55aa04200375000063ff'],[1,'55aa04200375010062ff'],[2,'55aa04200375020061ff']] as const) {
+    const packet=buildCandidateRidingModePacket(mode);
+    assert.equal(Buffer.from(packet).toString('hex'),expected);
+    assert.equal(validPlain(packet),true);
+  }
+  assert.throws(()=>buildCandidateRidingModePacket(3 as 0|1|2),/Drive \(0\), Eco \(1\), or Sport \(2\)/);
 });
 
 test('scalar profile candidates require matching observations and retain collisions',()=>{

@@ -704,6 +704,14 @@
       "read": "not-captured",
       "write": "unmapped",
       "note": "Config actions menu was collapsed; entries and effects are unknown."
+    },
+    {
+      "id": "global.ridingMode",
+      "label": "Riding mode: Drive / Eco / Sport",
+      "scope": "vehicle-global runtime state",
+      "read": "verified",
+      "write": "unmapped",
+      "note": "Ordinary UART 0x75 decoded and button-verified (Drive=0, Eco=1, Sport=2). Offline standard-frame candidate builder exists from public protocol references; Pro 2 live BLE write remains unverified and is not production-integrated."
     }
   ]
 }
