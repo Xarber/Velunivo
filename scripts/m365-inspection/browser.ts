@@ -5,9 +5,14 @@ import {NUS} from '../../src/bluetooth/plugins/m365Packets';
 import {VehicleApprovalRequiredError} from '../../src/bluetooth/approvalRetry';
 import type {BLELink} from '../../src/bluetooth/types';
 import {inspectMiSession, inspectionReads, InspectionResult, exchangeRawSHFW, parseRawSHFWBody} from './protocol';
+import {pairingStorageKey, parseSavedPairings, savedPairingsJSON} from './pairings';
 
 const transport = new WebBLETransport();
-const credentials = new Map<string, Record<string, string>>(); // Memory only; never exported, logged or uploaded.
+const credentials = parseSavedPairings(localStorage.getItem(pairingStorageKey()));
+function savePairings() {
+  try { localStorage.setItem(pairingStorageKey(), savedPairingsJSON(credentials)); }
+  catch { message('Authenticated. Pairing could not be saved in this browser profile; it remains available until this tab closes.'); }
+}
 const button = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const connect = button('connect'), read = button('read'), disconnect = button('disconnect'), download = button('download');
 const sendRaw = button('sendRaw'), rawBody = document.getElementById('rawBody') as HTMLInputElement;
@@ -54,9 +59,10 @@ connect.onclick = () => {
       const authenticated = await authenticateMi(link, {credentials: saved, signal: controller.signal, emit() {}, phase: message,
         random: length => crypto.getRandomValues(new Uint8Array(length))});
       if (attempt !== generation || controller.signal.aborted) return;
+      savePairings();
       uart = authenticated;
       read.disabled = false; sendRaw.disabled = !rawConsent.checked;
-      message('Authenticated. Ready for independent reads and experimental one-shot SHFW requests.');
+      message('Authenticated. Pairing token saved in this browser profile. Ready for independent reads and experimental one-shot SHFW requests.');
     } catch (error) {if (attempt !== generation) return; await close(); failure(error);}
   })();
 };
@@ -92,11 +98,16 @@ sendRaw.onclick = () => {
   });
 };
 rawConsent.onchange = () => {sendRaw.disabled = !uart || !rawConsent.checked;};
-disconnect.onclick = () => {void close().then(() => message('Disconnected. Pairing token remains in memory until this tab closes.'));};
+disconnect.onclick = () => {void close().then(() => message('Disconnected. Pairing token remains saved in this browser profile.'));};
+document.getElementById('forgetPairing')!.addEventListener('click', () => {
+  credentials.clear();
+  try { localStorage.removeItem(pairingStorageKey()); message('Saved pairing token cleared from this browser profile.'); }
+  catch { message('Pairing token cleared from memory, but browser storage could not be updated.'); }
+});
 download.onclick = () => {
   if (!result) return;
   const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
   const a = document.createElement('a'); a.href = url; a.download = `velunivo-pro2-inspection-${Date.now()}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-window.addEventListener('pagehide', () => {void close(); credentials.clear();});
+window.addEventListener('pagehide', () => {void close();});
