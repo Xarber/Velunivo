@@ -3,7 +3,7 @@
 You are helping with Velunivo's Xiaomi Mi Electric Scooter Pro 2 / SHFW investigation. Read, in order:
 
 1. Repository `AGENTS.md` and `docs/INDEX.md`.
-2. `docs/ACTIVE_TASKS.md`, especially VN-PRO2-05 and VN-PRO2-07 through VN-PRO2-11.
+2. `docs/ACTIVE_TASKS.md`, especially VN-PRO2-05 and VN-PRO2-07 through VN-PRO2-12.
 3. `docs/context/pro2/README.md` for owner decisions, current state, evidence map and planned safeguards.
 4. `docs/PRO2_TELEMETRY_REQUIREMENTS.md` before using the pasted web research.
 5. `docs/reports/PRO2_2026-12-20.md`, then linked physical and controlled mapping reports for their scoped results.
@@ -17,7 +17,7 @@ The owner may share this branch to support work from another computer. Code, sta
 - The pasted protocol text is a Gemini quick-search summary and the owner explicitly doubts its accuracy. Treat every claim as unverified. Keep conflicting evidence visible.
 - The owner's recent scooter configuration is permanent and overrides earlier captures. Always take a live baseline before physical testing.
 - Do not flash or download firmware, integrate test controls into production, deploy, or share authentication material. The owner explicitly requests raw authenticated BLE reads/settings writes through an SSH tunnel, limited to scooter BLE and paired through owner approval. That tunnel is not complete.
-- The owner authorized future local tests of profile selection, riding mode, reversible settings and a light pulse. That does not establish that any write is currently safe or correctly framed. Independently validate a field-specific write and read-back path before physical use.
+- The owner authorized full read/write support work for every mode, per-profile setting and global control, including field-specific physical trials. Some settings have confirmed write/readback and restoration; most fields do not yet have exact mappings or a safe test value. Follow the [coverage matrix](../../PRO2_SETTINGS_COVERAGE.md). Authorization does not establish that an unknown write is correctly framed, safe or reversible.
 - The owner reports a proposed light technique that briefly enables the SHFW per-profile Always on headlight option to turn both lamps on, then restores its prior value. The owner says ordinary 0x7D may only be a persistent headlight preference. These are unverified Gemini-derived claims. Existing hardware evidence shows both lights change together through a physical button and when the setting was enabled through ScooterHacking Utility. Read-only sustained ordinary 0x7D did not distinguish off from on. No independently authored Bluetooth settings writes have been physically tried.
 - If a future feature uses the pulse, say Bluetooth cannot verify lamp illumination or switch either lamp off. The owner must use the scooter's power button to switch the lamps off. Preserve any pre-existing setting exactly and never pulse a flag that was already on without a proven restoration plan.
 - The requested future behavior is lighting when the scooter is connected during a selected time window and a ride is detected. Design and simulate first. No time window has been selected, and automatic production behavior is not implemented.
@@ -28,4 +28,4 @@ The owner may share this branch to support work from another computer. Code, sta
 
 Raw owner-only observations, including the two original supplied JSON files, live in the owner's local folder `~/Documents/ChatGPT/Velunivo/context/Pro2-2026-12-20/evidence/`. That private evidence is intentionally absent from this shareable branch because it includes raw scooter configuration and encrypted BLE traffic. Ask the owner for a specific redacted artifact if an analysis requires it. Do not search for pairing tokens, reconstruct secrets, upload raw captures or commit owner-specific settings.
 
-At handoff creation, last reported physical state was Sports mode, active Profile 3, both lights off, 30-minute normal shutdown and locked shutdown disabled. Reconfirm live before any later test. No settings write was pending restoration.
+The latest live local-probe survey on 20 December returned 26/26 configuration blocks and 4/5 battery responses. It read Eco, active Profile 3, both lamps confirmed off, 30-minute normal shutdown, locked shutdown disabled and all Always-on flags off. Battery usage failed after retries. This is a point-in-time baseline; re-read before a later write. No setting write was pending restoration.

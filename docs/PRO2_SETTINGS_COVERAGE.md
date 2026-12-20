@@ -1,0 +1,60 @@
+# Pro 2 configuration coverage
+
+Status as of 20 December 2026. This is the working acceptance matrix for VN-PRO2-12: full read and write support for every SHFW mode, per-profile setting, and global control, without firmware flashing or production integration.
+
+## Evidence labels
+
+- **Raw read** means the authenticated local probe returned a complete SHFW configuration block. It does not identify the field or prove write semantics.
+- **Candidate read** means a field was correlated with ScooterHacking Utility values in passive comparisons on this scooter. Conditional editor modes and controls are not all covered.
+- **Verified write** means an independent request changed the intended value, a complete readback confirmed it, and restoration was read back. The write request itself timed out waiting for an acknowledgement.
+- **Unmapped** means no safe write or decoded read claim is allowed.
+
+The probe currently requires a complete 256-word survey, validates a candidate SHFW version of 3.12.4, and preserves raw words. Its `globalCandidates` and `editorCandidates` are explicitly hypotheses/passive correlations; they are not a complete settings API. SHFW source and an authoritative Pro 2 register map have not been found. ScooterHacking Utility implementation must not be copied. Utility demo mode was inspected without connecting: its Config page reports SHFW not detected and only offers firmware loading/install paths, so it cannot expose the SHFW editor or supply offline field values. No firmware was loaded or installed.
+
+## Current hardware evidence
+
+The latest live survey on the connected local probe returned 26/26 configuration blocks and 4/5 battery responses. Battery usage failed after retries. Current state read as Profile 3, Eco (`0x75=1`), normal shutdown 30, locked shutdown disabled (`0`), and all three Always-on-headlight flags off. The owner confirmed both lamps off. Speed was zero. This confirms a baseline, not complete field coverage.
+
+## Matrix
+
+| Scope / Utility section | Controls or data to cover | Read status | Write status | Next evidence needed |
+|---|---|---|---|---|
+| Profile selection | Active profile; boot profile and its modifiers | Active selector raw and decoded; boot fields not mapped | Active selector verified and restored 3→2→3. Boot selection untested | Map boot selector separately; do not change until a reversible test is approved |
+| Riding mode | Drive, Eco, Sports current mode; mode entry/default/last mode; three disable flags | Ordinary mode codes 0/1/2 verified from physical button changes. SHFW mode controls only partially correlated | No mode write tested | Identify exact mode write target and semantics; test one reversible mode on stationary scooter and prove rollback |
+| Profile throttle | For each profile × Eco/Drive/Sports: speed cap, speed/power control, max power, smoothing, boost, PWM overmodulation, shared DPC smoothing | Complete raw blocks; passive candidate mappings for some speed limit, smoothing, curve endpoint and Sports boost values only | No performance setting tested | Enumerate conditional controls and correlate one field at a time; establish units, byte masks, valid range and firmware match |
+| Profile braking/start | Minimum speed, curve, overshoot, boost, autobraking, motor start speed, negative speed option | Raw blocks; exact labels/offsets incomplete | Unmapped | Map all fields and mode-specific variants; no live writes until exact effect and safe target are established |
+| Profile field/current control | Per-mode enables, automatic behavior, rise limit, torque and field limits | Raw blocks; candidate offsets do not establish all field meanings | Unmapped | Discover controls in Utility and use controlled differential snapshots, including disabled/conditional settings |
+| Profile cruise | Engagement method, throttle adjustment and position, DPC speed behavior, entry/exit sounds | Raw blocks; partial candidate correlations only | Unmapped | Map each setting and dependencies in all profiles |
+| Profile lighting | Four brake/headlight combinations, flash speeds, smoothness, Always-on flag | Always-on flag bit 2 at words 22/81/140 mapped and read for all profiles; other fields raw only | Always-on bit enabled/restored on all three profiles with 26/26 readback. On active P3 it lit both lamps; clearing the bit did not turn lamps off. Other lighting fields untested | Map remaining lighting controls. Preserve physical limitation: no demonstrated independent lamp off or state feedback |
+| Profile interface/UI | Main/idle/alternating/bar data, profile and shutdown sounds, one through four presses | Raw blocks; entry sound code passively correlated; field coverage incomplete | Unmapped | Map every selectable item and per-profile differences |
+| Profile triggers | Active switch, three combinations, boot modifiers, brake/button, brake/throttle shortcuts | Raw blocks, not decoded exhaustively | Unmapped | Map trigger enable/value pairs and interactions; do not activate unverified combinations on hardware |
+| Global shutdown | Normal and locked shutdown timers | Decoded and Utility-correlated | Verified, restored 30→29→30 and 0→10→0 | Acknowledge and restoration remain readback-based because command ACK timed out |
+| Global lighting/system | Tail brightness, autobrake light, version overrides, charging mode, key, error groups, PWM frequency, ADC divider | Tail brightness candidate at word 246; remaining fields raw or unclear | Unmapped | Differentially map each control, bit field and conditional state |
+| Global motor/input | Wheel size, motor idle behavior, throttle/brake endpoints | Candidate wheel size at word 249, endpoints words 244/245; some correlations only | Unmapped | Confirm every value/range and exact field encoding before writes |
+| Global speed/current/battery configuration | PID terms, lower limit, BMS emulation selector | Candidate control gains words 242/243; remaining fields raw or unclear | Unmapped | Map all controls; keep motor-affecting values read-only until exact and safe rollback is proven |
+| Device/global commands | Details, naming, region, activation, lock, automation, power, reboot/ping, custom command, config/profile menus | Utility UI inventory exists; independent command semantics are not equivalent to settings words | Rename was tested in Utility only and original returned after reconnect/reboot. Other commands not independently tested | Separately map commands, responses, side effects and authentication. Do not equate menu visibility with BLE support |
+| Battery/BMS readouts | Status, pack, ten cell groups, specification/capacity, usage/cycles/sessions | Status, pack, cells and specification decoded in probe. Latest usage reply failed; earlier passes returned it. Hardware revision, nominal voltage and some estimates unresolved | No battery writes requested or allowed in this scope | Improve retry/validity evidence; keep battery configuration selector separate and read-only until mapped |
+
+## Completion gates
+
+For every Utility control or command, add a row-level mapping with exact firmware/model scope, register/address, request and response shape, endianness, scaling, valid values, masks, conditional visibility, source, timestamp, and confidence. Distinguish a raw read from a decoded value. Distinguish configuration writes from transient commands.
+
+Before enabling any field for writing:
+
+1. Establish the baseline with a complete read and verify the target firmware and active profile.
+2. Derive a field-specific mutation that preserves all unrelated bits. Do not send an entire configuration block.
+3. Use a benign reversible value and document expected physical effects and rollback before sending.
+4. Send one request, then independently read back the field and the complete configuration.
+5. Restore the exact previous value and read back again. On timeout, unexpected bytes, movement, or lost connection, stop further writes and inspect the whole configuration before retrying.
+6. Track transport acknowledgement separately from confirmed state change.
+
+All three profiles and every global/command section must pass applicable read and write gates before full support can be claimed. Unknown, safety-critical, motor/brake/speed/current/region/identity or potentially irreversible fields remain unwriteable until their semantics and safe test are independently established. The owner asked for unrestricted coverage, but that does not make blind writes reliable or reversible.
+
+## Current limits
+
+- Physical write/readback evidence covers only the two shutdown timers, three Always-on flags, and active profile selector.
+- Riding-mode state is read and button-verified; a riding-mode Bluetooth write has not been tested.
+- The raw request path has no accepted ACK in the live writes observed so far.
+- The battery usage group was unavailable in the latest snapshot.
+- There is no full profile-copy/reset evidence, and no global field beyond the scoped timers has a verified write.
+- This matrix is research and test tooling only; no production Velunivo integration, deployment, or firmware flashing is in scope.

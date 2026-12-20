@@ -64,7 +64,7 @@ export function survey(blocks: Record<string, ConfigBlock>) {
   // Only expose these hypotheses on the observed December layout.
   const december = versionCandidate === '3.12.4';
   return {
-    provenance: 'candidate mapping from SHFW 3.12.2', versionCandidate,
+    provenance: 'candidate mapping; firmware-specific verification incomplete', versionCandidate,
     globalCandidates: december ? {
       wheelInches: words[249] / 10, tailLightPercent: words[246],
       throttleEndpoints: [words[244] & 255, words[244] >>> 8],

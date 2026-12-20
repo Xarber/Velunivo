@@ -2,7 +2,7 @@
 
 ## Current supported scope
 
-The local inspection page contains fixed authenticated reads plus an experimental single-request SHFW UART path for raw reads and settings writes. It reuses the repository's Xiaomi authentication and pairs through the browser's physical device picker. The command shape and responses are not yet validated against a physical Utility write. The separate SSH gateway remains simulation-only and has no BLE relay. It cannot pair, alter scooter settings, access authentication material, or run arbitrary shell commands.
+The local inspection page contains fixed authenticated reads plus an experimental single-request SHFW UART path for raw reads and settings writes. It reuses the repository's Xiaomi authentication and pairs through the browser's physical device picker. On this Pro 2, writes for two timers, the three profile Always-on bits and the active-profile selector changed state and were restored by independent full readback; write replies timed out, so acknowledgement behavior remains unresolved. The separate SSH gateway remains simulation-only and has no BLE relay. It cannot pair, alter scooter settings, access authentication material, or run arbitrary shell commands.
 
 ## Friend's key
 

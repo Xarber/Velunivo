@@ -2,9 +2,9 @@
 
 ## Outcome and scope
 
-The original requested read mappings are identified on the physical scooter reported by ScooterHacking Utility 4.2.1 #78 as Mi Electric Scooter Pro 2 / SHFW 3.12.2. Computer Use operated Utility; the original Velunivo probe authenticated and read the scooter independently between Utility sessions. No Utility implementation was copied. No independent configuration write was implemented or tested. This report supersedes the earlier report's unresolved timeout/profile-field locations; it does not extend results to other firmware.
+The original requested read mappings were identified on the physical scooter reported by ScooterHacking Utility 4.2.1 #78 as Mi Electric Scooter Pro 2 / SHFW 3.12.2. Computer Use operated Utility; the original Velunivo probe authenticated and read the scooter independently between Utility sessions. No Utility implementation was copied. At the time of this 5 November report, no independent configuration write was implemented or tested. Later December write/readback results are recorded separately in [PRO2_2026-12-20.md](PRO2_2026-12-20.md); they do not extend results to other firmware.
 
-The diagnostic tool now uses revision `readonly-shfw-3`: the previous ten fixed reads plus sixteen 32-byte reads at word starts 0, 16, …, 240. This bounded survey covers 512 response bytes, with overlapping reads for cross-checking. It remains separate from production UI and has no configuration write control. See [operation and safeguards](../M365_INSPECTION.md) and [earlier Profile 1 comparison](M365_INDEPENDENT_PROTOCOL_2026-11-05.md).
+At the time, the diagnostic tool used revision `readonly-shfw-3`: the previous ten fixed reads plus sixteen 32-byte reads at word starts 0, 16, …, 240. This bounded survey covers 512 response bytes, with overlapping reads for cross-checking. It was separate from production UI and had no configuration write control. See [operation and safeguards](../M365_INSPECTION.md) and [earlier Profile 1 comparison](M365_INDEPENDENT_PROTOCOL_2026-11-05.md).
 
 ## Measured read correlations
 
