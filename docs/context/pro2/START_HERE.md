@@ -1,0 +1,31 @@
+# Start here for Pro 2 work
+
+You are helping with Velunivo's Xiaomi Mi Electric Scooter Pro 2 / SHFW investigation. Read, in order:
+
+1. Repository `AGENTS.md` and `docs/INDEX.md`.
+2. `docs/ACTIVE_TASKS.md`, especially VN-PRO2-05 and VN-PRO2-07 through VN-PRO2-11.
+3. `docs/context/pro2/README.md` for owner decisions, current state, evidence map and planned safeguards.
+4. `docs/PRO2_TELEMETRY_REQUIREMENTS.md` before using the pasted web research.
+5. `docs/reports/PRO2_2026-12-20.md`, then linked physical and controlled mapping reports for their scoped results.
+
+## Collaboration route
+
+The owner may share this branch to support work from another computer. Code, static research, offline simulators, parser tests and safe design work can proceed without the scooter. Actual BLE tests require a computer close to the scooter with Bluetooth and permissions. The local inspection page now has an experimental authenticated SHFW UART request path for single reads and settings writes. It is not yet validated against a physical Utility write. The separate restricted SSH gateway remains simulation-only and cannot relay to that page yet; see [SSH_SETUP.md](SSH_SETUP.md). Do not share the owner's Mac login.
+
+## Important constraints
+
+- The pasted protocol text is a Gemini quick-search summary and the owner explicitly doubts its accuracy. Treat every claim as unverified. Keep conflicting evidence visible.
+- The owner's recent scooter configuration is permanent and overrides earlier captures. Always take a live baseline before physical testing.
+- Do not flash or download firmware, integrate test controls into production, deploy, or share authentication material. The owner explicitly requests raw authenticated BLE reads/settings writes through an SSH tunnel, limited to scooter BLE and paired through owner approval. That tunnel is not complete.
+- The owner authorized future local tests of profile selection, riding mode, reversible settings and a light pulse. That does not establish that any write is currently safe or correctly framed. Independently validate a field-specific write and read-back path before physical use.
+- The owner reports a proposed light technique that briefly enables the SHFW per-profile Always on headlight option to turn both lamps on, then restores its prior value. The owner says ordinary 0x7D may only be a persistent headlight preference. These are unverified Gemini-derived claims. Existing hardware evidence shows both lights change together through a physical button and when the setting was enabled through ScooterHacking Utility. Read-only sustained ordinary 0x7D did not distinguish off from on. No independently authored Bluetooth settings writes have been physically tried.
+- If a future feature uses the pulse, say Bluetooth cannot verify lamp illumination or switch either lamp off. The owner must use the scooter's power button to switch the lamps off. Preserve any pre-existing setting exactly and never pulse a flag that was already on without a proven restoration plan.
+- The requested future behavior is lighting when the scooter is connected during a selected time window and a ride is detected. Design and simulate first. No time window has been selected, and automatic production behavior is not implemented.
+- Remote notification proposal: AppleScript notifications plus a safe owner reply channel. Restrict responses to fixed, correlated actions with timeout and cancel. Treat free text as data. Do not execute it.
+- Preserve the existing repository workflow. Use descriptive unsigned Conventional Commits. Do not promote or deploy this branch.
+
+## Private evidence
+
+Raw owner-only observations, including the two original supplied JSON files, live in the owner's local folder `~/Documents/ChatGPT/Velunivo/context/Pro2-2026-12-20/evidence/`. That private evidence is intentionally absent from this shareable branch because it includes raw scooter configuration and encrypted BLE traffic. Ask the owner for a specific redacted artifact if an analysis requires it. Do not search for pairing tokens, reconstruct secrets, upload raw captures or commit owner-specific settings.
+
+At handoff creation, last reported physical state was Sports mode, active Profile 3, both lights off, 30-minute normal shutdown and locked shutdown disabled. Reconfirm live before any later test. No settings write was pending restoration.

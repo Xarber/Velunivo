@@ -4,12 +4,14 @@ import {authenticateMi, MI, MiUART} from '../../src/bluetooth/plugins/miAuth';
 import {NUS} from '../../src/bluetooth/plugins/m365Packets';
 import {VehicleApprovalRequiredError} from '../../src/bluetooth/approvalRetry';
 import type {BLELink} from '../../src/bluetooth/types';
-import {inspectMiSession, inspectionReads, InspectionResult} from './protocol';
+import {inspectMiSession, inspectionReads, InspectionResult, exchangeRawSHFW, parseRawSHFWBody} from './protocol';
 
 const transport = new WebBLETransport();
 const credentials = new Map<string, Record<string, string>>(); // Memory only; never exported, logged or uploaded.
 const button = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const connect = button('connect'), read = button('read'), disconnect = button('disconnect'), download = button('download');
+const sendRaw = button('sendRaw'), rawBody = document.getElementById('rawBody') as HTMLInputElement;
+const rawConsent = document.getElementById('rawConsent') as HTMLInputElement;
 const status = document.getElementById('status')!;
 const output = document.getElementById('output')!;
 const consent = document.getElementById('registration') as HTMLInputElement;
@@ -53,7 +55,7 @@ connect.onclick = () => {
         random: length => crypto.getRandomValues(new Uint8Array(length))});
       if (attempt !== generation || controller.signal.aborted) return;
       uart = authenticated;
-      read.disabled = false;
+      read.disabled = false; sendRaw.disabled = !rawConsent.checked;
       message('Authenticated. Ready for allowlisted read-only inspection.');
     } catch (error) {if (attempt !== generation) return; await close(); failure(error);}
   })();
@@ -62,7 +64,7 @@ read.onclick = () => {
   if (!link || !uart || !abort) return;
   const currentLink = link, currentUART = uart, signal = abort.signal;
   const attempt = generation;
-  read.disabled = true; download.disabled = true;
+  read.disabled = true; sendRaw.disabled = true; download.disabled = true;
   if (result) output.textContent = 'Previous snapshot, awaiting a new response.\n' + JSON.stringify(result, null, 2);
   message('Reading telemetry, profiles, global settings and battery diagnostics…');
   void inspectMiSession(currentLink, currentUART, signal).then(snapshot => {
@@ -70,8 +72,26 @@ read.onclick = () => {
     result = snapshot; output.textContent = JSON.stringify(snapshot, null, 2);
     download.disabled = false;
     message(`Read complete: ${Object.keys(snapshot.blocks).length}/${Object.keys(inspectionReads).length} blocks, ${Object.keys(snapshot.battery).length}/5 battery responses, ${snapshot.retries.length} retries. ${snapshot.configuration ? "Candidate settings require comparison." : "Configuration incomplete, inconsistent or unfamiliar."} This is not a restorable backup.`);
-  }).catch(error => {if (attempt === generation) failure(error);}).finally(() => {if (attempt === generation) {read.disabled = !uart; download.disabled = !result;}});
+  }).catch(error => {if (attempt === generation) failure(error);}).finally(() => {if (attempt === generation) {read.disabled = !uart; sendRaw.disabled = !uart || !rawConsent.checked; download.disabled = !result;}});
 };
+sendRaw.onclick = () => {
+  if (!link || !uart || !abort || !rawConsent.checked || sendRaw.disabled) return;
+  let body: Uint8Array;
+  try { body = parseRawSHFWBody(rawBody.value); }
+  catch (error) { message(error instanceof Error ? error.message : 'Invalid request'); return; }
+  const currentLink = link, currentUART = uart, signal = abort.signal, attempt = generation;
+  sendRaw.disabled = true; read.disabled = true; download.disabled = true;
+  const hex = (bytes: Uint8Array) => Array.from(bytes, value => value.toString(16).padStart(2,'0')).join(' ');
+  message('Sending one authenticated SHFW UART request. No retry will be attempted…');
+  void exchangeRawSHFW(currentLink,currentUART,body,signal).then(response => {
+    if (attempt !== generation || signal.aborted) return;
+    output.textContent = JSON.stringify({provenance:'authenticated-vehicle-response',requestHex:hex(body),responseHex:hex(response),writesSent:body[1]===0x32?1:0,interpretation:'unverified raw SHFW response'},null,2);
+    message('One authenticated response received. Its meaning is unverified; compare against Utility and verify the live scooter state.');
+  }).catch(error => {if (attempt === generation) failure(error);}).finally(() => {
+    if (attempt === generation) {sendRaw.disabled = !uart || !rawConsent.checked; read.disabled = !uart; download.disabled = !result;}
+  });
+};
+rawConsent.onchange = () => {sendRaw.disabled = !uart || !rawConsent.checked;};
 disconnect.onclick = () => {void close().then(() => message('Disconnected. Pairing token remains in memory until this tab closes.'));};
 download.onclick = () => {
   if (!result) return;

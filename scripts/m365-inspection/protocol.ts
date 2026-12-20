@@ -55,6 +55,43 @@ export function inspectionReply(name: InspectionRead, body: Uint8Array): Uint8Ar
   return body.slice(3);
 }
 
+/** Parse a caller-supplied SHFW UART request. Only ordinary SHFW read/write opcodes are accepted.
+ * Firmware transfer uses a different transport path and is deliberately unavailable here. */
+export function parseRawSHFWBody(text: string): Uint8Array {
+  if (typeof text !== 'string' || text.length > 256) throw new Error('Request must be a short hex byte sequence');
+  const tokens = text.trim().split(/[ ,]+/).filter(Boolean);
+  if (tokens.length < 5 || tokens.length > 64 || tokens.some(token => !/^(?:0x)?[0-9a-f]{1,2}$/i.test(token))) {
+    throw new Error('Enter 5 to 64 hexadecimal bytes');
+  }
+  const bytes = Uint8Array.from(tokens, token => Number.parseInt(token.replace(/^0x/i, ''), 16));
+  if (bytes[0] !== 0x20 || ![0x31, 0x32].includes(bytes[1])) throw new Error('Only SHFW UART read/write requests are accepted');
+  if (bytes[3] < 1 || bytes[3] > 58) throw new Error('Declared data length is outside the request limit');
+  if (bytes[1] === 0x31 && (bytes.length !== 5 || bytes[4] !== 0)) throw new Error('SHFW read request shape is invalid');
+  if (bytes[1] === 0x32 && bytes.length !== 4 + bytes[3]) throw new Error('SHFW write length does not match the supplied bytes');
+  return bytes;
+}
+
+/** One authenticated UART exchange with no automatic retry. The body is a single 0x20 SHFW read/write request. */
+export async function exchangeRawSHFW(link: BLELink, uart: MiUART, body: Uint8Array, signal: AbortSignal): Promise<Uint8Array> {
+  if (body.length < 5 || body.length > 64 || body[0] !== 0x20 || ![0x31,0x32].includes(body[1])) throw new Error('Unsupported SHFW request');
+  if (signal.aborted) throw new Error('Request cancelled');
+  const stream = new PacketStream();
+  let disconnected = false;
+  const channel = new VehicleRequestChannel(wire => link.write(NUS, TX, wire));
+  const cancel = () => channel.cancel(new Error('Request cancelled or scooter disconnected'));
+  const stopDisconnect = link.onDisconnect(() => {disconnected = true; cancel();});
+  const stop = link.monitor(NUS, RX, chunk => {
+    for (const wire of stream.feed(chunk)) { try {channel.receive(uart.decrypt(wire));} catch {/* Ignore invalid or replayed replies. */} }
+  }, error => channel.cancel(error));
+  signal.addEventListener('abort', cancel, {once:true});
+  try {
+    if (signal.aborted || disconnected) throw new Error('Request cancelled or scooter disconnected');
+    return await channel.send(uart.encrypt(body), response => response.length >= 3 && response[0] === 0x23 && response[1] === body[1] && response[2] === body[2], 2500);
+  } finally {
+    signal.removeEventListener('abort', cancel); stopDisconnect(); stop(); channel.close();
+  }
+}
+
 export interface InspectionResult {
   schema: 1;
   probeRevision: 'readonly-shfw-7';

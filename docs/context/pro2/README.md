@@ -1,6 +1,6 @@
 # Velunivo Pro 2 handoff · 20 December 2026
 
-Resume VN-PRO2-05 in [ACTIVE_TASKS](../../ACTIVE_TASKS.md) when usage permits. The user reported 6% remaining in the five-hour window. Reset time and weekly limits unavailable. No usage reset. The last implementation revision is 84ba6eb on development. This checkpoint adds documentation only.
+Resume the live test work in [ACTIVE_TASKS](../../ACTIVE_TASKS.md). This shareable handoff is on `claude/pro2-handoff-2026-12-20`, based on development revision 936cba6. The owner previously reported 6% remaining in a five-hour window; current usage/reset data is unavailable. No usage reset was used. This handoff includes context and a simulation-only SSH gateway, not a live BLE write implementation.
 
 ## Owner instructions and current state
 
@@ -38,9 +38,15 @@ The owner says the newly pasted protocol note came from Gemini's quick web searc
 
 The friend can do code and protocol research on their own laptop using this source snapshot, with simulated BLE replies. That can cover framing, authentication-state handling, decoders, retry/reporting logic and offline schedules. It cannot prove a real command changed the scooter.
 
-For a real Bluetooth trial the test process and BLE radio need to run on the Mac physically near the scooter. A friend could remotely start and inspect a restricted runner over SSH if the owner deliberately enables a Mac account and network path. This is a queued design only. Do not expose the Mac to the internet or share the owner's account credentials. Planned guardrails: a separate least-privilege account, key-based access, fixed test IDs and parameter bounds, no shell/command injection, no arbitrary register/frame entry, no access to pairing secrets, explicit owner consent before each physical write, stationary checks, command serialization, cancellation, rollback/readback and an append-only redacted report. Review macOS Bluetooth permissions and session behavior before assuming a background SSH process can access Web Bluetooth or CoreBluetooth. A native CLI could use the existing authentication logic after supported-API review; SSH transports control and results, never Bluetooth itself. Verify whether the Mac requires an interactive logged-in GUI and permission grant.
+For a real Bluetooth trial the test process and BLE radio need to run on the Mac physically near the scooter. The owner explicitly wants their friend to send arbitrary raw SHFW read/write requests through SSH, with pairing, and no access to the rest of the Mac. The local browser page now has a one-shot authenticated SHFW UART request function, but an SSH-to-page relay is not implemented. The SSH gateway still permits simulation only. Do not expose the Mac to the internet or share the owner's account credentials. The no-flashing boundary remains in force: limit transport to authenticated SHFW UART requests, keep firmware transfer and all other GATT surfaces unavailable, require a separate local pairing/approval step, serialize requests, support cancellation, and return redacted reports. Review macOS Bluetooth permissions and whether SSH-launched processes can access the logged-in browser/CoreBluetooth session before enabling live relay.
 
 Claude account access is not part of this design. Do not request or pass another person's sign-in. Have them inspect their own Claude feature/support information separately. No remote-access, SSH, Bluetooth or scooter changes have been made.
+
+## Shareable branch and current SSH setup
+
+See [START_HERE](START_HERE.md) for a concise resume sequence and [SSH_SETUP](SSH_SETUP.md) for the restricted gateway. The current gateway supports simulation only. It does not expose a live raw BLE tunnel or writes. The owner explicitly wants a raw command tunnel limited to the scooter BLE session, including pairing; implement it only after the actual local BLE transport and pairing relay are designed and tested. Keep firmware flashing excluded, keep pairing secrets in owner-controlled memory/storage, and do not give the SSH identity shell/filesystem access. Friend changes should arrive via the shared branch and be reviewed before installing into the trusted runner.
+
+Raw owner-only JSON exports and encrypted BLE traffic remain on the owner's Mac in the private evidence folder described above. They are intentionally not part of the friend branch.
 
 
 ## Owner conversation bridge for remote test agent (planned)

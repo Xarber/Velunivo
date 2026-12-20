@@ -34,3 +34,5 @@ Some older documents describe historical snapshots, not current guarantees. The 
 
 - [Pro 2 local testing handoff and checkpoint](context/pro2/README.md)
 - [Owner-supplied Pro 2 telemetry/control requirements and verified gap analysis](PRO2_TELEMETRY_REQUIREMENTS.md).
+- [Friend handoff start page for Pro 2 work](context/pro2/START_HERE.md), [continuation and evidence map](context/pro2/README.md).
+- [Restricted Pro 2 SSH setup](context/pro2/SSH_SETUP.md), [shareable evidence index](context/pro2/SHAREABLE_EVIDENCE.md) (SSH currently simulation-only; live BLE writes are outstanding).
