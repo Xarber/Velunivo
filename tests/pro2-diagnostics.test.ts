@@ -33,7 +33,7 @@ test('Pro 2 mapping ledger has stable unique IDs and complete evidence states',(
   assert.equal(ledger.notYetEnumeratedOperations.length,5);
   assert.deepEqual(ledger.notYetEnumeratedOperations.find((item:{id:string})=>item.id==='global.ridingMode'),{
     id:'global.ridingMode',label:'Riding mode: Drive / Eco / Sport',scope:'vehicle-global runtime state',
-    read:'verified',write:'unmapped',
+    read:'verified',write:'candidate-unverified',
     note:'Ordinary UART 0x75 decoded and button-verified (Drive=0, Eco=1, Sport=2). Offline standard-frame candidate builder exists from public protocol references; Pro 2 live BLE write remains unverified and is not production-integrated.',
   });
   const controls=[...ledger.global,...ledger.perProfile.controls,...ledger.notYetEnumeratedOperations];
