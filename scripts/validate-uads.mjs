@@ -22,5 +22,5 @@ for (const key of manifest.quality) assert(read('package.json').scripts[key]);
 assert(statSync(new URL(read('config/release-metadata.json').workflow, root)).isFile());
 const budget = read('config/performance-budgets.json').inspection;
 assert.equal(budget.maxRetries, 4);
-assert.equal(budget.maximumRequests, 34 + budget.maxRetries);
+assert.equal(budget.maximumRequests, 36 + budget.maxRetries);
 console.log(ids.length, 'registered controls, structure only');

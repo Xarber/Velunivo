@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Outside the Bluetooth page. Never send a device identifier or configuration.
+import {checkAnnouncements} from './announcements.mjs';
 import {pathToFileURL} from 'node:url';
 
 function versionParts(version, build) {
@@ -25,7 +26,9 @@ export async function checkUtility(version, build, request = fetch) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    console.log(JSON.stringify(await checkUtility(process.argv[2], process.argv[3]), null, 2));
+    const utility = await checkUtility(process.argv[2], process.argv[3]);
+    const announcements = process.argv[4] ? await checkAnnouncements(process.argv[4]) : undefined;
+    console.log(JSON.stringify({...utility, announcements}, null, 2));
   } catch (error) {
     console.error('Update status unknown.', error.message);
     process.exitCode = 1;

@@ -60,6 +60,8 @@ function fixture(speed = 0) {
         data[0] = 60; new DataView(data.buffer).setInt16(2, speed, true);
       } else if (body[1] === 1 && body[2] === 0x1a) {data.set([0x22, 3]);}
       else if (body[1] === 1 && body[2] === 0x75) {data.set([2, 0]);}
+      else if (body[1] === 1 && body[2] === 0x7d) {data.set([18,0]);}
+      else if (body[1] === 1 && body[2] === 0xb2) {data.set([0,1]);}
       else {
         assert.equal(body[1], 0x31); assert.equal(body[4], 0);
         assert.ok(Object.values(inspectionReads).some(r => r.register === body[2] && r.length === length));
@@ -81,8 +83,10 @@ test('authenticated fragmented synthetic responses produce raw blocks, without s
   assert.deepEqual(result.batteryFailures, []);
   assert.equal(Object.keys(result.battery).length, 5);
   assert.deepEqual(f.sent.slice(-5), [ [34,1,48,2], [34,1,49,10], [34,1,64,20], [34,1,23,6], [34,1,27,4] ]);
+  assert.equal(result.lightPreference?.rawWord,18);
+  assert.equal(result.controllerStatus?.rawWord,256);
   assert.equal(result.ridingMode?.rawWord, 2);
-  assert.equal(f.sent.length, Object.keys(inspectionReads).length + 8); assert.equal(f.stopped(), true);
+  assert.equal(f.sent.length, Object.keys(inspectionReads).length + 10); assert.equal(f.stopped(), true);
   assert.equal(/token|appIV|deviceIV|serial|synthetic-only/.test(JSON.stringify(result)), false);
 });
 
@@ -114,7 +118,7 @@ test('one missed controller reply retries the same read without repeating pairin
   };
   const result = await inspectMiSession(f.link, f.client, new AbortController().signal);
   assert.deepEqual(result.retries, [{target: 32, opcode: 1, register: 180}]);
-  assert.equal(f.sent.length, 34);
+  assert.equal(f.sent.length, 36);
   assert.equal(f.stopped(), true);
 });
 

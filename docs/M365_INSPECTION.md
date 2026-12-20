@@ -58,3 +58,11 @@ Run `node scripts/m365-inspection/updates.mjs 4.3.1 80` with the observed Utilit
 Revision 6 retains the 34 logical reads. A reply timeout after successful transport delivery permits one freshly authenticated retry of that read, capped at four extra requests per survey (38 total). Transport errors, cancellation and disconnect do not trigger retries. The retry list records the request header. A failed refresh retains the previous export with its original timestamps and a stale label. A partial response is never silently filled from an older survey.
 
 For the 3.12.4 candidate layout only, editorCandidates and globalCandidates expose hypotheses from the [December comparison](reports/PRO2_2026-12-20.md). Never encode settings from these fields. Version detection itself still requires confirmation. Raw readings are retained independently.
+
+## Local controls investigation, revision 7
+
+The new diagnostic build adds ordinary controller words 0x7D (older tail preference) and 0xB2 (controller status). Record these alongside mode, observed lamps and SHFW configuration during physical button transitions. Ordinary status and SHFW profile selection use separate opcodes. Each optional word may be null. Neither word is proof of actual light output. The batch now has 36 logical reads plus at most four retries. An open revision 5 page retains its original code and token until closed. Reloading to use the new build requires pairing again.
+
+The isolated controlLab.ts module compares hypothetical single-field changes and restoration against complete configuration surveys. It supports mode, active profile, two shutdown values, per-profile always-on flags and an experimental legacy tail preference. It has no BLE dependency or write method. A successful comparison does not imply the device accepts a command. Never use a persistent light preference to infer physical light state.
+
+Run node scripts/m365-inspection/updates.mjs 4.3.1 80 3.12.4 to check Utility metadata and the recent public announcements for explicit SHFW 3 releases. Versions are compared locally. Recent announcements are incomplete, so the checker never declares scooter compatibility or offers packages. A missing result means unknown.

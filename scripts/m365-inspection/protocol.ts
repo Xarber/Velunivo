@@ -57,11 +57,13 @@ export function inspectionReply(name: InspectionRead, body: Uint8Array): Uint8Ar
 
 export interface InspectionResult {
   schema: 1;
-  probeRevision: 'readonly-shfw-6';
+  probeRevision: 'readonly-shfw-7';
   capturedAt: string;
   provenance: 'authenticated-vehicle-response';
   retries: {target: number; opcode: number; register: number}[];
   firmwareBytes: number[];
+  lightPreference: {rawWord:number; capturedAt:string} | null;
+  controllerStatus: {rawWord:number; capturedAt:string} | null;
   ridingMode: {rawWord: number; capturedAt: string} | null;
   batteryPercent: number;
   speedMetresPerSecond: number;
@@ -116,15 +118,20 @@ export async function inspectMiSession(link: BLELink, uart: MiUART, signal: Abor
       throw new Error('A stationary compatible controller response is required');
     }
     const firmwareBytes = Array.from(await ordinaryRead(0x1a, 2));
-    let ridingMode: InspectionResult['ridingMode'] = null;
-    try {
-      const mode = await ordinaryRead(0x75, 2);
-      ridingMode = {rawWord: new DataView(mode.buffer, mode.byteOffset, mode.byteLength).getUint16(0, true), capturedAt: new Date().toISOString()};
-    } catch (error) {
-      if (signal.aborted || disconnected) throw error;
-    }
-    const result: InspectionResult = {schema: 1, probeRevision: 'readonly-shfw-6', capturedAt: new Date().toISOString(),
-      provenance: 'authenticated-vehicle-response', retries, firmwareBytes, ridingMode, batteryPercent, speedMetresPerSecond, configuration: null, battery: {}, batteryFailures: [], blocks: {}, failures: []};
+    const optionalWord = async (register: 0x75 | 0x7d | 0xb2) => {
+      try {
+        const bytes = await ordinaryRead(register, 2);
+        return {rawWord: bytes[0] | (bytes[1] << 8), capturedAt: new Date().toISOString()};
+      } catch (error) {
+        if (signal.aborted || disconnected) throw error;
+        return null;
+      }
+    };
+    const ridingMode = await optionalWord(0x75);
+    const lightPreference = await optionalWord(0x7d);
+    const controllerStatus = await optionalWord(0xb2);
+    const result: InspectionResult = {schema: 1, probeRevision: 'readonly-shfw-7', capturedAt: new Date().toISOString(),
+      provenance: 'authenticated-vehicle-response', retries, firmwareBytes, ridingMode, lightPreference, controllerStatus, batteryPercent, speedMetresPerSecond, configuration: null, battery: {}, batteryFailures: [], blocks: {}, failures: []};
     for (const name of Object.keys(inspectionReads) as InspectionRead[]) {
       try {
         const response = await exchange(inspectionReadBody(name), b => inspectionReply(name, b) !== undefined);
