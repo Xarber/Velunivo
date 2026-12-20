@@ -13,7 +13,7 @@ The probe currently requires a complete 256-word survey, validates a candidate S
 
 ## Current hardware evidence
 
-The latest live survey on the connected local probe returned 26/26 configuration blocks and 4/5 battery responses. Battery usage failed after retries. Current state read as Profile 3, Eco (`0x75=1`), normal shutdown 30, locked shutdown disabled (`0`), and all three Always-on-headlight flags off. The owner confirmed both lamps off. Speed was zero. This confirms a baseline, not complete field coverage.
+The latest live survey on the connected local probe returned 26/26 configuration blocks and 5/5 battery responses. Current state read as Profile 3, Eco (`0x75=1`), normal shutdown 30, locked shutdown disabled (`0`), and all three Always-on-headlight flags off. The owner confirmed both lamps off. Speed was zero. This confirms a baseline, not complete field coverage.
 
 ## Matrix
 
@@ -25,7 +25,7 @@ The latest live survey on the connected local probe returned 26/26 configuration
 | Profile braking/start | Minimum speed, curve, overshoot, boost, autobraking, motor start speed, negative speed option | Raw blocks; exact labels/offsets incomplete | Unmapped | Map all fields and mode-specific variants; no live writes until exact effect and safe target are established |
 | Profile field/current control | Per-mode enables, automatic behavior, rise limit, torque and field limits | Raw blocks; candidate offsets do not establish all field meanings | Unmapped | Discover controls in Utility and use controlled differential snapshots, including disabled/conditional settings |
 | Profile cruise | Engagement method, throttle adjustment and position, DPC speed behavior, entry/exit sounds | Raw blocks; partial candidate correlations only | Unmapped | Map each setting and dependencies in all profiles |
-| Profile lighting | Four brake/headlight combinations, flash speeds, smoothness, Always-on flag | Always-on flag bit 2 at words 22/81/140 mapped and read for all profiles; other fields raw only | Always-on bit enabled/restored on all three profiles with 26/26 readback. On active P3 it lit both lamps; clearing the bit did not turn lamps off. Other lighting fields untested | Map remaining lighting controls. Preserve physical limitation: no demonstrated independent lamp off or state feedback |
+| Profile lighting | Four brake/headlight combinations, flash speeds, smoothness, Always-on flag | Always-on flag bit 2 at words 22/81/140 mapped and read for all profiles; word 140 bit 3 now has a single controlled candidate trial | Always-on bit enabled/restored on all three profiles with 26/26 readback. On active P3 it lit both lamps; clearing the bit did not turn lamps off. A P3 word 140 bit-3 trial changed `0x00e2→0x00ea`, then exact restoration `0x00ea→0x00e2` was confirmed by full readback; owner confirmed both lamps off at completion. The rear/brake-light meaning remains a hypothesis, with no confirmed visible effect | Correlate bit 3 with the Utility editor and observe the rear lamp in a controlled trial before naming it. Preserve physical limitation: no demonstrated independent lamp off or state feedback |
 | Profile interface/UI | Main/idle/alternating/bar data, profile and shutdown sounds, one through four presses | Raw blocks; entry sound code passively correlated; field coverage incomplete. A third-party analysis reports dashboard read/write address disagreement | Unmapped | Resolve read/write offsets independently before any dashboard write; then map each selectable item and per-profile difference |
 | Profile triggers | Active switch, three combinations, boot modifiers, brake/button, brake/throttle shortcuts | Raw blocks, not decoded exhaustively | Unmapped | Map trigger enable/value pairs and interactions; do not activate unverified combinations on hardware |
 | Global shutdown | Normal and locked shutdown timers | Decoded and Utility-correlated | Verified, restored 30→29→30 and 0→10→0 | Acknowledge and restoration remain readback-based because command ACK timed out |
@@ -52,10 +52,10 @@ All three profiles and every global/command section must pass applicable read an
 
 ## Current limits
 
-- Physical write/readback evidence covers only the two shutdown timers, three Always-on flags, and active profile selector.
+- Physical write/readback evidence covers the two shutdown timers, three Always-on flags, active-profile selector, and one unclassified Profile 3 word-140 bit-3 mutation/restoration. That bit's visible semantics remain unknown.
 - Riding-mode state is read and button-verified; a riding-mode Bluetooth write has not been tested.
 - The raw request path has no accepted ACK in the live writes observed so far.
-- The battery usage group was unavailable in the latest snapshot.
+- The latest complete battery snapshot returned 5/5 groups. This does not resolve other battery metrics' semantic accuracy or firmware-specific configuration fields.
 - There is no full profile-copy/reset evidence, and no global field beyond the scoped timers has a verified write.
 - This matrix is research and test tooling only; no production Velunivo integration, deployment, or firmware flashing is in scope.
 
