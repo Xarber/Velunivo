@@ -36,6 +36,10 @@ The latest live survey at 16:01 UTC returned 26/26 configuration blocks and 5/5 
 | Battery/BMS readouts | Status, pack, ten cell groups, specification/capacity, usage/cycles/sessions | Status, pack, cells and specification decoded in probe. Latest usage reply failed; earlier passes returned it. Hardware revision, nominal voltage and some estimates unresolved | No battery writes requested or allowed in this scope | Improve retry/validity evidence; keep battery configuration selector separate and read-only until mapped |
 | Complete raw configuration window | Every address 0–255 | Current capture merges to all 256 little-endian words; `survey` now exposes an address-keyed `rawWordMap` in addition to profile/global slices | No blanket write path or address semantics implied | Continue mapping every Utility control to exact address/mask/scale and verify reads in each profile/mode |
 
+## Passive cross-profile bit-correlation result
+
+The saved Utility accessibility views and one full capture were compared offline across all three profiles. Three switches share the same observed state pattern (on in Profile 1, off in Profiles 2 and 3): **Enable PWM overmodulation**, **Field weakening in Sports mode**, and **Disable Eco mode**. The raw profile blocks contain several bits with that same pattern: relative offsets 16 bit 5, 17 bits 0 and 1, 21 bit 11, and 33 bits 1 and 6. This is an ambiguous correlation, not an address assignment. The existing views do not prove which bit belongs to which switch, whether one UI control spans multiple bits, or whether the values are coupled. None of these fields is added to the named decoder or write allowlist. Resolve only by changing one Utility control at a time while capturing complete before/after blocks with the owner present.
+
 ## Completion gates
 
 For every Utility control or command, add a row-level mapping with exact firmware/model scope, register/address, request and response shape, endianness, scaling, valid values, masks, conditional visibility, source, timestamp, and confidence. Distinguish a raw read from a decoded value. Distinguish configuration writes from transient commands.
