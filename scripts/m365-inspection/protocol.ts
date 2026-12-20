@@ -102,6 +102,112 @@ export async function exchangeRawSHFW(link: BLELink, uart: MiUART, body: Uint8Ar
   }
 }
 
+export type CandidateRidingMode=0|1|2;
+export type RidingModeTrialResult={
+  before:CandidateRidingMode;
+  requested:CandidateRidingMode;
+  observedRequested:CandidateRidingMode|null;
+  restored:CandidateRidingMode|null;
+  writeRequestsSent:number;
+  targetError?:string;
+  restoreError?:string;
+};
+
+export function buildRidingModeWriteBody(mode:number):Uint8Array {
+  if(mode!==0&&mode!==1&&mode!==2) throw new Error('Riding mode must be Drive (0), Eco (1), or Sport (2)');
+  // Independent standard command body: target 0x20, write opcode 0x03,
+  // operating-mode register 0x75, uint16 little-endian value.
+  return Uint8Array.of(0x20,0x03,0x75,mode,0);
+}
+
+async function readRidingMode(link:BLELink,uart:MiUART,signal:AbortSignal):Promise<CandidateRidingMode> {
+  if(signal.aborted) throw new Error('Request cancelled');
+  const stream=new PacketStream();
+  let disconnected=false;
+  const channel=new VehicleRequestChannel(wire=>link.write(NUS,TX,wire));
+  const cancel=()=>channel.cancel(new Error('Request cancelled or scooter disconnected'));
+  const stopDisconnect=link.onDisconnect(()=>{disconnected=true;cancel();});
+  const stop=link.monitor(NUS,RX,chunk=>{
+    for(const wire of stream.feed(chunk)) {try{channel.receive(uart.decrypt(wire));}catch{/* Ignore invalid or replayed replies. */}}
+  },error=>channel.cancel(error));
+  signal.addEventListener('abort',cancel,{once:true});
+  try {
+    if(signal.aborted||disconnected) throw new Error('Request cancelled or scooter disconnected');
+    const body=await channel.send(uart.encrypt(Uint8Array.of(0x20,0x01,0x75,2)),
+      reply=>reply.length===5&&reply[0]===0x23&&reply[1]===0x01&&reply[2]===0x75,2500);
+    const value=body[3]|(body[4]<<8);
+    if(value!==0&&value!==1&&value!==2) throw new Error(`Unknown riding mode value ${value}`);
+    return value;
+  } finally {signal.removeEventListener('abort',cancel);stopDisconnect();stop();channel.close();}
+}
+
+/** Restore a known pre-trial mode, using one notification monitor for write and readback. */
+export async function restoreRidingMode(link:BLELink,uart:MiUART,mode:CandidateRidingMode,signal:AbortSignal):Promise<CandidateRidingMode> {
+  if(signal.aborted) throw new Error('Request cancelled');
+  const stream=new PacketStream();let disconnected=false;
+  const channel=new VehicleRequestChannel(wire=>link.write(NUS,TX,wire));
+  const cancel=()=>channel.cancel(new Error('Request cancelled or scooter disconnected'));
+  const stopDisconnect=link.onDisconnect(()=>{disconnected=true;cancel();});
+  const stop=link.monitor(NUS,RX,chunk=>{for(const wire of stream.feed(chunk)){try{channel.receive(uart.decrypt(wire));}catch{/* Ignore invalid or replayed replies. */}}},error=>channel.cancel(error));
+  signal.addEventListener('abort',cancel,{once:true});
+  try {
+    if(signal.aborted||disconnected) throw new Error('Request cancelled or scooter disconnected');
+    await link.write(NUS,TX,uart.encrypt(buildRidingModeWriteBody(mode)));
+    const body=await channel.send(uart.encrypt(Uint8Array.of(0x20,0x01,0x75,2)),reply=>reply.length===5&&reply[0]===0x23&&reply[1]===0x01&&reply[2]===0x75,2500);
+    const observed=body[3]|(body[4]<<8);
+    if(observed!==mode) throw new Error(`Requested restoration ${mode}, read back ${observed}`);
+    return observed;
+  } finally {signal.removeEventListener('abort',cancel);stopDisconnect();stop();channel.close();}
+}
+
+/**
+ * One isolated ordinary-controller mode trial. The tested value is read back,
+ * then the exact prior value is written and read back again. No SHFW profile
+ * configuration word is touched. Command acknowledgement is not assumed;
+ * independent 0x75 reads are the evidence.
+ */
+export async function trialRidingModeWrite(link:BLELink,uart:MiUART,requested:CandidateRidingMode,signal:AbortSignal):Promise<RidingModeTrialResult> {
+  const body=buildRidingModeWriteBody(requested);
+  if(signal.aborted) throw new Error('Request cancelled');
+  const stream=new PacketStream();let disconnected=false;
+  const channel=new VehicleRequestChannel(wire=>link.write(NUS,TX,wire));
+  const cancel=()=>channel.cancel(new Error('Request cancelled or scooter disconnected'));
+  const stopDisconnect=link.onDisconnect(()=>{disconnected=true;cancel();});
+  const stop=link.monitor(NUS,RX,chunk=>{for(const wire of stream.feed(chunk)){try{channel.receive(uart.decrypt(wire));}catch{/* Ignore invalid or replayed replies. */}}},error=>channel.cancel(error));
+  signal.addEventListener('abort',cancel,{once:true});
+  let writeRequestsSent=0,observedRequested:CandidateRidingMode|null=null,restored:CandidateRidingMode|null=null;
+  let targetError:string|undefined,restoreError:string|undefined;
+  try {
+    if(signal.aborted||disconnected) throw new Error('Request cancelled or scooter disconnected');
+    const read=async()=>{
+      const body=await channel.send(uart.encrypt(Uint8Array.of(0x20,0x01,0x75,2)),reply=>reply.length===5&&reply[0]===0x23&&reply[1]===0x01&&reply[2]===0x75,2500);
+      const value=body[3]|(body[4]<<8);
+      if(value!==0&&value!==1&&value!==2) throw new Error(`Unknown riding mode value ${value}`);
+      return value as CandidateRidingMode;
+    };
+    const before=await read();
+    if(before===requested) throw new Error('Choose a different mode from the current mode to test');
+    try {
+      writeRequestsSent++;
+      await link.write(NUS,TX,uart.encrypt(body));
+      observedRequested=await read();
+      if(observedRequested!==requested) targetError=`Requested ${requested}, read back ${observedRequested}`;
+    } catch(error) {targetError=error instanceof Error?error.message:'Mode write or readback failed';}
+    // Once a target write was attempted, send the known baseline even when the
+    // target acknowledgement/readback was lost; then independently verify it.
+    try {
+      writeRequestsSent++;
+      await link.write(NUS,TX,uart.encrypt(buildRidingModeWriteBody(before)));
+      const response=await channel.send(uart.encrypt(Uint8Array.of(0x20,0x01,0x75,2)),reply=>reply.length===5&&reply[0]===0x23&&reply[1]===0x01&&reply[2]===0x75,2500);
+      const observed=response[3]|(response[4]<<8);
+      if(observed!==0&&observed!==1&&observed!==2) throw new Error(`Unknown restoration value ${observed}`);
+      restored=observed;
+      if(restored!==before) restoreError=`Baseline ${before} did not read back; got ${restored}`;
+    } catch(error) {restoreError=error instanceof Error?error.message:'Baseline restoration or readback failed';}
+    return {before,requested,observedRequested,restored,writeRequestsSent,...(targetError?{targetError}:{}),...(restoreError?{restoreError}:{})};
+  } finally {signal.removeEventListener('abort',cancel);stopDisconnect();stop();channel.close();}
+}
+
 export interface InspectionResult {
   schema: 1;
   probeRevision: 'readonly-shfw-7';

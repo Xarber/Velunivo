@@ -725,8 +725,8 @@
       "label": "Riding mode: Drive / Eco / Sport",
       "scope": "vehicle-global runtime state",
       "read": "verified",
-      "write": "candidate-unverified",
-      "note": "Ordinary UART 0x75 decoded and button-verified (Drive=0, Eco=1, Sport=2). Offline standard-frame candidate builder exists from public protocol references; Pro 2 live BLE write remains unverified and is not production-integrated."
+      "write": "verified-restored",
+      "note": "Ordinary UART 0x75 decoded and button-verified (Drive=0, Eco=1, Sport=2). On this scooter, Sports-to-Drive-to-Sports and Sports-to-Eco-to-Sports were verified by independent register readbacks. Physical dashboard confirmation of these writes and production integration remain outstanding."
     }
   ]
 }

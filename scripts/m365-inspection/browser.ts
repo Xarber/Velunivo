@@ -4,7 +4,7 @@ import {authenticateMi, MI, MiUART} from '../../src/bluetooth/plugins/miAuth';
 import {NUS} from '../../src/bluetooth/plugins/m365Packets';
 import {VehicleApprovalRequiredError} from '../../src/bluetooth/approvalRetry';
 import type {BLELink} from '../../src/bluetooth/types';
-import {inspectMiSession, inspectionReads, InspectionResult, exchangeRawSHFW, parseRawSHFWBody} from './protocol';
+import {inspectMiSession, inspectionReads, InspectionResult, exchangeRawSHFW, parseRawSHFWBody, trialRidingModeWrite, restoreRidingMode, CandidateRidingMode} from './protocol';
 import {pairingStorageKey, parseSavedPairings, savedPairingsJSON} from './pairings';
 
 const transport = new WebBLETransport();
@@ -16,6 +16,8 @@ function savePairings() {
 const button = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const connect = button('connect'), read = button('read'), disconnect = button('disconnect'), download = button('download');
 const sendRaw = button('sendRaw'), rawBody = document.getElementById('rawBody') as HTMLInputElement;
+const testMode = button('testModeWrite'), modeTarget = document.getElementById('modeTarget') as HTMLSelectElement;
+const restoreSports = button('restoreSports');
 const rawConsent = document.getElementById('rawConsent') as HTMLInputElement;
 const status = document.getElementById('status')!;
 const output = document.getElementById('output')!;
@@ -31,19 +33,22 @@ async function close() {
   generation++;
   abort?.abort(); uart = undefined;
   const old = link; link = undefined;
-  read.disabled = true; disconnect.disabled = true;
+  read.disabled = true; disconnect.disabled = true; sendRaw.disabled = true; testMode.disabled = true; restoreSports.disabled = true;
   await old?.disconnect(); connect.disabled = false;
 }
-connect.onclick = () => {
+function beginConnection(useChooser: boolean) {
   if (!consent.checked) {message('Review and acknowledge the pairing notice first.'); return;}
+  if (connect.disabled) return;
   const attempt = ++generation;
-  // Browser picker must start synchronously inside the click handler.
-  // Same documented Xiaomi-family advertisement signatures as the production plugin.
-  // UART may be absent from the advertisement even when the GATT service exists.
+  // Reuse an existing Web Bluetooth permission whenever its paired token ID is
+  // available. Do not open a new picker (and risk changing pairing) in this path.
+  const savedIds=[...credentials.keys()];
   const filters = [0x20, 0x22, 0x25, 0x28, 0x29, 0x2b].flatMap(model => [
     {companyIdentifier: 0x424e, dataPrefix: [model]}, {companyIdentifier: 0x434e, dataPrefix: [0, model]},
   ]);
-  const chosen = transport.chooseDevice([NUS, MI], filters);
+  const chosen=useChooser ? transport.chooseDevice([NUS, MI], filters) : savedIds.length===1
+    ? Promise.resolve({id:savedIds[0],name:null,rssi:null,services:[NUS,MI],connectable:true,discoverySource:'web-gatt' as const})
+    : Promise.reject(new Error('Saved pairing is ambiguous; no new device picker was opened.'));
   connect.disabled = true; download.disabled = true; result = undefined; output.textContent = '';
   void (async () => {
     try {
@@ -53,7 +58,7 @@ connect.onclick = () => {
       const connected = await transport.connect(device);
       if (controller.signal.aborted || attempt !== generation) {await connected.disconnect(); return;}
       link = connected;
-      link.onDisconnect(() => {if (link !== connected) return; controller.abort(); uart = undefined; link = undefined; read.disabled = true; connect.disabled = false; disconnect.disabled = true; message('Disconnected.');});
+      link.onDisconnect(() => {if (link !== connected) return; controller.abort(); uart = undefined; link = undefined; read.disabled = true; sendRaw.disabled = true; testMode.disabled = true; restoreSports.disabled = true; connect.disabled = false; disconnect.disabled = true; message('Disconnected.');});
       const saved = credentials.get(device.id) ?? {};
       credentials.set(device.id, saved);
       const authenticated = await authenticateMi(link, {credentials: saved, signal: controller.signal, emit() {}, phase: message,
@@ -61,16 +66,18 @@ connect.onclick = () => {
       if (attempt !== generation || controller.signal.aborted) return;
       savePairings();
       uart = authenticated;
-      read.disabled = false; sendRaw.disabled = !rawConsent.checked;
+      read.disabled = false; sendRaw.disabled = !rawConsent.checked; testMode.disabled = !rawConsent.checked; restoreSports.disabled = !rawConsent.checked;
       message('Authenticated. Pairing token saved in this browser profile. Ready for independent reads and experimental one-shot SHFW requests.');
     } catch (error) {if (attempt !== generation) return; await close(); failure(error);}
   })();
-};
+}
+connect.onclick = () => beginConnection(false);
+button('chooseDevice').onclick = () => beginConnection(true);
 read.onclick = () => {
   if (!link || !uart || !abort) return;
   const currentLink = link, currentUART = uart, signal = abort.signal;
   const attempt = generation;
-  read.disabled = true; sendRaw.disabled = true; download.disabled = true;
+  read.disabled = true; sendRaw.disabled = true; testMode.disabled = true; restoreSports.disabled = true; download.disabled = true;
   if (result) output.textContent = 'Previous snapshot, awaiting a new response.\n' + JSON.stringify(result, null, 2);
   message('Reading telemetry, profiles, global settings and battery diagnostics…');
   void inspectMiSession(currentLink, currentUART, signal).then(snapshot => {
@@ -78,7 +85,36 @@ read.onclick = () => {
     result = snapshot; output.textContent = JSON.stringify(snapshot, null, 2);
     download.disabled = false;
     message(`Read complete: ${Object.keys(snapshot.blocks).length}/${Object.keys(inspectionReads).length} blocks, ${Object.keys(snapshot.battery).length}/5 battery responses, ${snapshot.retries.length} retries. ${snapshot.configuration ? "Candidate settings require comparison." : "Configuration incomplete, inconsistent or unfamiliar."} This is not a restorable backup.`);
-  }).catch(error => {if (attempt === generation) failure(error);}).finally(() => {if (attempt === generation) {read.disabled = !uart; sendRaw.disabled = !uart || !rawConsent.checked; download.disabled = !result;}});
+  }).catch(error => {if (attempt === generation) failure(error);}).finally(() => {if (attempt === generation) {read.disabled = !uart; sendRaw.disabled = !uart || !rawConsent.checked; testMode.disabled = !uart || !rawConsent.checked; restoreSports.disabled=!uart||!rawConsent.checked; download.disabled = !result;}});
+};
+restoreSports.onclick=()=>{
+  if(!link||!uart||!abort||!rawConsent.checked||restoreSports.disabled)return;
+  const currentLink=link,currentUART=uart,signal=abort.signal,attempt=generation;
+  read.disabled=true;sendRaw.disabled=true;testMode.disabled=true;restoreSports.disabled=true;download.disabled=true;
+  message('Restoring recorded pre-trial Sports mode (2) and verifying register 0x75…');
+  void restoreRidingMode(currentLink,currentUART,2,signal).then(observed=>{
+    if(attempt!==generation||signal.aborted)return;
+    output.textContent=JSON.stringify({provenance:'authenticated-vehicle-response',operation:'pre-trial mode recovery',requested:2,observed,writesSent:1},null,2);
+    message(observed===2?'Sports mode (2) restoration verified by independent 0x75 readback.':'Sports restoration was not verified.');
+  }).catch(error=>{if(attempt===generation)failure(error);}).finally(()=>{
+    if(attempt===generation){read.disabled=!uart;sendRaw.disabled=!uart||!rawConsent.checked;testMode.disabled=!uart||!rawConsent.checked;restoreSports.disabled=!uart||!rawConsent.checked;download.disabled=!result;}
+  });
+};
+testMode.onclick = () => {
+  if (!link || !uart || !abort || !rawConsent.checked || testMode.disabled) return;
+  const requested=Number(modeTarget.value) as CandidateRidingMode;
+  const currentLink=link,currentUART=uart,signal=abort.signal,attempt=generation;
+  read.disabled=true;sendRaw.disabled=true;testMode.disabled=true;restoreSports.disabled=true;download.disabled=true;
+  message('Testing one controller mode, reading it back, then restoring and verifying the original…');
+  void trialRidingModeWrite(currentLink,currentUART,requested,signal).then(trial=>{
+    if(attempt!==generation||signal.aborted)return;
+    output.textContent=JSON.stringify({provenance:'authenticated-vehicle-response',trial,acknowledgement:'Not assumed; target and restoration are verified through independent reads of register 0x75.'},null,2);
+    message(trial.observedRequested===trial.requested&&trial.restored===trial.before
+      ? 'Mode write and exact restoration verified by independent 0x75 readback.'
+      : 'Mode trial did not fully verify. Inspect the reported state before any further write.');
+  }).catch(error=>{if(attempt===generation)failure(error);}).finally(()=>{
+    if(attempt===generation){read.disabled=!uart;sendRaw.disabled=!uart||!rawConsent.checked;testMode.disabled=!uart||!rawConsent.checked;restoreSports.disabled=!uart||!rawConsent.checked;download.disabled=!result;}
+  });
 };
 sendRaw.onclick = () => {
   if (!link || !uart || !abort || !rawConsent.checked || sendRaw.disabled) return;
@@ -86,7 +122,7 @@ sendRaw.onclick = () => {
   try { body = parseRawSHFWBody(rawBody.value); }
   catch (error) { message(error instanceof Error ? error.message : 'Invalid request'); return; }
   const currentLink = link, currentUART = uart, signal = abort.signal, attempt = generation;
-  sendRaw.disabled = true; read.disabled = true; download.disabled = true;
+  sendRaw.disabled = true; read.disabled = true; testMode.disabled = true; restoreSports.disabled = true; download.disabled = true;
   const hex = (bytes: Uint8Array) => Array.from(bytes, value => value.toString(16).padStart(2,'0')).join(' ');
   message('Sending one authenticated SHFW UART request. No retry will be attempted…');
   void exchangeRawSHFW(currentLink,currentUART,body,signal).then(response => {
@@ -94,10 +130,10 @@ sendRaw.onclick = () => {
     output.textContent = JSON.stringify({provenance:'authenticated-vehicle-response',requestHex:hex(body),responseHex:hex(response),writesSent:body[1]===0x32?1:0,interpretation:'unverified raw SHFW response'},null,2);
     message('One authenticated response received. Its meaning is unverified; compare against Utility and verify the live scooter state.');
   }).catch(error => {if (attempt === generation) failure(error);}).finally(() => {
-    if (attempt === generation) {sendRaw.disabled = !uart || !rawConsent.checked; read.disabled = !uart; download.disabled = !result;}
+    if (attempt === generation) {sendRaw.disabled = !uart || !rawConsent.checked; read.disabled = !uart; testMode.disabled = !uart || !rawConsent.checked; restoreSports.disabled=!uart||!rawConsent.checked; download.disabled = !result;}
   });
 };
-rawConsent.onchange = () => {sendRaw.disabled = !uart || !rawConsent.checked;};
+rawConsent.onchange = () => {const blocked = !uart || !rawConsent.checked || read.disabled; sendRaw.disabled = blocked;testMode.disabled=blocked;restoreSports.disabled=blocked;};
 disconnect.onclick = () => {void close().then(() => message('Disconnected. Pairing token remains saved in this browser profile.'));};
 document.getElementById('forgetPairing')!.addEventListener('click', () => {
   credentials.clear();

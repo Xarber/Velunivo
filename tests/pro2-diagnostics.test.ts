@@ -9,6 +9,7 @@ import {scalarWordCandidates} from '../scripts/m365-inspection/scalarCandidates'
 import {scalarCandidatesFromCaptures} from '../scripts/m365-inspection/scalarCaptureAnalysis';
 import {PRO2_SHFW_3124_LAYOUT} from '../src/bluetooth/plugins/pro2ShfwLayout';
 import {buildCandidateRidingModePacket} from '../scripts/m365-inspection/modeWriteCandidate';
+import {buildRidingModeWriteBody} from '../scripts/m365-inspection/protocol';
 import {validPlain} from '../src/bluetooth/plugins/m365Packets';
 const bytes = (...words: number[]) => Uint8Array.from(words.flatMap(v => [v & 255, v >> 8]));
 
@@ -33,8 +34,8 @@ test('Pro 2 mapping ledger has stable unique IDs and complete evidence states',(
   assert.equal(ledger.notYetEnumeratedOperations.length,5);
   assert.deepEqual(ledger.notYetEnumeratedOperations.find((item:{id:string})=>item.id==='global.ridingMode'),{
     id:'global.ridingMode',label:'Riding mode: Drive / Eco / Sport',scope:'vehicle-global runtime state',
-    read:'verified',write:'candidate-unverified',
-    note:'Ordinary UART 0x75 decoded and button-verified (Drive=0, Eco=1, Sport=2). Offline standard-frame candidate builder exists from public protocol references; Pro 2 live BLE write remains unverified and is not production-integrated.',
+    read:'verified',write:'verified-restored',
+    note:'Ordinary UART 0x75 decoded and button-verified (Drive=0, Eco=1, Sport=2). On this scooter, Sports-to-Drive-to-Sports and Sports-to-Eco-to-Sports were verified by independent register readbacks. Physical dashboard confirmation of these writes and production integration remain outstanding.',
   });
   const controls=[...ledger.global,...ledger.perProfile.controls,...ledger.notYetEnumeratedOperations];
   const ids=controls.map(({id})=>id);
@@ -191,6 +192,13 @@ test('riding-mode candidate builder emits valid standard UART writes without a s
     assert.equal(validPlain(packet),true);
   }
   assert.throws(()=>buildCandidateRidingModePacket(3 as 0|1|2),/Drive \(0\), Eco \(1\), or Sport \(2\)/);
+});
+
+test('authenticated mode trial builder emits only allowlisted ordinary 0x75 values',()=>{
+  assert.deepEqual([...buildRidingModeWriteBody(0)],[0x20,0x03,0x75,0,0]);
+  assert.deepEqual([...buildRidingModeWriteBody(1)],[0x20,0x03,0x75,1,0]);
+  assert.deepEqual([...buildRidingModeWriteBody(2)],[0x20,0x03,0x75,2,0]);
+  assert.throws(()=>buildRidingModeWriteBody(3),/Drive \(0\), Eco \(1\), or Sport \(2\)/);
 });
 
 test('scalar profile candidates require matching observations and retain collisions',()=>{
