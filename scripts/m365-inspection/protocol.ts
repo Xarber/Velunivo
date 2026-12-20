@@ -4,7 +4,7 @@ import {batteryReads, BatteryRead, decodeBattery, survey} from '../../src/blueto
 import type {BLELink} from '../../src/bluetooth/types';
 import {MiUART} from '../../src/bluetooth/plugins/miAuth';
 import {NUS, TX, RX, PacketStream} from '../../src/bluetooth/plugins/m365Packets';
-import {VehicleRequestChannel} from '../../src/bluetooth/requestChannel';
+import {VehicleRequestChannel, VehicleReplyTimeout} from '../../src/bluetooth/requestChannel';
 
 export const inspectionReads = Object.freeze({
   activeProfile: {register: 0xb2, length: 2},
@@ -57,9 +57,10 @@ export function inspectionReply(name: InspectionRead, body: Uint8Array): Uint8Ar
 
 export interface InspectionResult {
   schema: 1;
-  probeRevision: 'readonly-shfw-5';
+  probeRevision: 'readonly-shfw-6';
   capturedAt: string;
   provenance: 'authenticated-vehicle-response';
+  retries: {target: number; opcode: number; register: number}[];
   firmwareBytes: number[];
   ridingMode: {rawWord: number; capturedAt: string} | null;
   batteryPercent: number;
@@ -85,9 +86,21 @@ export async function inspectMiSession(link: BLELink, uart: MiUART, signal: Abor
     }
   }, error => channel.cancel(error));
   signal.addEventListener('abort', cancel, {once: true});
-  const exchange = (body: Uint8Array, match: (reply: Uint8Array) => boolean) => {
+  const retries: InspectionResult['retries'] = [];
+  const send = (body: Uint8Array, match: (reply: Uint8Array) => boolean) => {
     if (signal.aborted || disconnected) throw new Error('Inspection cancelled or disconnected');
     return channel.send(uart.encrypt(body), match, 2500);
+  };
+  // Retry only completed response timeouts on this fixed read-only path.
+  // Encrypt each fresh request independently. Never resend a captured frame.
+  const exchange = async (body: Uint8Array, match: (reply: Uint8Array) => boolean) => {
+    try {
+      return await send(body, match);
+    } catch (error) {
+      if (!(error instanceof VehicleReplyTimeout) || signal.aborted || disconnected || retries.length >= 4) throw error;
+      retries.push({target: body[0], opcode: body[1], register: body[2]});
+      return send(body, match);
+    }
   };
   const ordinaryRead = async (register: number, length: number) => {
     const reply = await exchange(Uint8Array.of(0x20, 1, register, length),
@@ -110,8 +123,8 @@ export async function inspectMiSession(link: BLELink, uart: MiUART, signal: Abor
     } catch (error) {
       if (signal.aborted || disconnected) throw error;
     }
-    const result: InspectionResult = {schema: 1, probeRevision: 'readonly-shfw-5', capturedAt: new Date().toISOString(),
-      provenance: 'authenticated-vehicle-response', firmwareBytes, ridingMode, batteryPercent, speedMetresPerSecond, configuration: null, battery: {}, batteryFailures: [], blocks: {}, failures: []};
+    const result: InspectionResult = {schema: 1, probeRevision: 'readonly-shfw-6', capturedAt: new Date().toISOString(),
+      provenance: 'authenticated-vehicle-response', retries, firmwareBytes, ridingMode, batteryPercent, speedMetresPerSecond, configuration: null, battery: {}, batteryFailures: [], blocks: {}, failures: []};
     for (const name of Object.keys(inspectionReads) as InspectionRead[]) {
       try {
         const response = await exchange(inspectionReadBody(name), b => inspectionReply(name, b) !== undefined);

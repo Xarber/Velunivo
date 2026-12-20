@@ -60,10 +60,36 @@ export function survey(blocks: Record<string, ConfigBlock>) {
   if (Object.keys(words).length !== 256 || words[0] !== 0xfaaf) return null;
   const profile = valid(words[178], 1, 3), normal = valid(words[247], 0, 30), locked = valid(words[248], 0, 300);
   if (!profile || normal === null || locked === null || locked % 10) return null;
+  const versionCandidate = words.slice(238, 241).join('.');
+  // Only expose these hypotheses on the observed December layout.
+  const december = versionCandidate === '3.12.4';
   return {
-    provenance: 'candidate mapping from SHFW 3.12.2', versionCandidate: words.slice(238, 241).join('.'),
+    provenance: 'candidate mapping from SHFW 3.12.2', versionCandidate,
+    globalCandidates: december ? {
+      wheelInches: words[249] / 10, tailLightPercent: words[246],
+      throttleEndpoints: [words[244] & 255, words[244] >>> 8],
+      brakeEndpoints: [words[245] & 255, words[245] >>> 8],
+      controlGains: [words[243] & 255, words[243] >>> 8, words[242]],
+    } : null,
     activeProfile: profile, normalMinutes: normal, lockedMinutes: locked,
     profiles: [1, 60, 119].map((start, i) => ({profile: i + 1, alwaysOnHeadlight: Boolean(words[start + 21] & 4),
+      editorCandidates: december ? editorCandidates(words.slice(start, start + 59)) : null,
       rawWords: words.slice(start, start + 59)})), globalWords: words.slice(178),
+  };
+}
+
+// Cross-sectional correlations only. Values that did not vary across the
+// three profiles cannot independently identify the encoding or scale.
+function editorCandidates(words: number[]) {
+  const mode = (limitIndex: number, curveEnd: number) => ({
+    speedLimitKmh: words[limitIndex] & 255,
+    smoothnessMA: (words[limitIndex] >>> 8) * 100,
+    curveEndpointA: words[curveEnd] / 100,
+  });
+  return {
+    sports: {...mode(16, 11), boostPercent: words[32] >>> 8},
+    drive: mode(17, 7),
+    eco: mode(18, 3),
+    entrySoundCode: words[26] >>> 8,
   };
 }

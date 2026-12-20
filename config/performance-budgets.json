@@ -1,1 +1,1 @@
-{"inspection":{"maximumRequests":34,"replyTimeoutMs":2500,"maxConfigurationWords":256},"updates":{"timeoutMs":6000}}
+{"inspection":{"maximumRequests":38,"maxRetries":4,"replyTimeoutMs":2500,"maxConfigurationWords":256},"updates":{"timeoutMs":6000}}

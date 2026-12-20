@@ -41,3 +41,22 @@ test('configuration interpretation requires complete, consistent windows and bou
   w[248] = 9;
   assert.equal(survey({base:block()}), null);
 });
+
+test('editor correlations are firmware-specific, profile-relative and separate from raw data', () => {
+  const w = Array(256).fill(0);
+  w[0] = 0xfaaf; w[178] = 1;
+  w.splice(238,3,3,12,4);
+  w[60 + 16] = 0x0512; w[60 + 3] = 1100; w[60 + 32] = 0x0900;
+  w[244] = 0xaa22; w[249] = 85;
+  const read = () => survey({window:{register:0,bytes:Array.from(bytes(...w))}})!;
+  const decoded = read();
+  assert.equal(decoded.globalCandidates?.wheelInches,8.5);
+  assert.deepEqual(decoded.globalCandidates?.throttleEndpoints,[34,170]);
+  assert.equal(decoded.profiles[0].editorCandidates?.sports.speedLimitKmh,0);
+  assert.equal(decoded.profiles[1].editorCandidates?.eco.curveEndpointA,11);
+  assert.deepEqual(decoded.profiles[1].editorCandidates?.sports,
+    {speedLimitKmh:18,smoothnessMA:500,curveEndpointA:0,boostPercent:9});
+  w[240] = 2;
+  assert.equal(read().profiles[1].editorCandidates,null);
+  assert.equal(read().globalCandidates,null);
+});

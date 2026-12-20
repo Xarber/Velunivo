@@ -104,3 +104,24 @@ test('cancellation after an immediate telemetry reply prevents all later researc
   await assert.rejects(inspectMiSession(f.link, f.client, controller.signal), /cancelled/);
   assert.equal(f.sent.length, 1); assert.equal(f.stopped(), true);
 });
+
+test('one missed controller reply retries the same read without repeating pairing', async () => {
+  const f = fixture(), write = f.link.write;
+  let dropped = true;
+  f.link.write = async (...args) => {
+    if (dropped) { dropped = false; return; }
+    await write(...args);
+  };
+  const result = await inspectMiSession(f.link, f.client, new AbortController().signal);
+  assert.deepEqual(result.retries, [{target: 32, opcode: 1, register: 180}]);
+  assert.equal(f.sent.length, 34);
+  assert.equal(f.stopped(), true);
+});
+
+test('transport write failure never causes a retry', async () => {
+  const f = fixture();
+  let attempts = 0;
+  f.link.write = async () => { attempts++; throw new Error('Vehicle did not respond'); };
+  await assert.rejects(inspectMiSession(f.link, f.client, new AbortController().signal), /did not respond/);
+  assert.equal(attempts, 1);
+});

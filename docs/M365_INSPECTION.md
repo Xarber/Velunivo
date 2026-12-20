@@ -52,3 +52,9 @@ One Read inspection runs up to 34 sequential requests. Three controller reads ch
 The Pro 2 decoder in src/bluetooth/plugins/pro2Diagnostics.ts rejects incomplete word coverage, overlap disagreement, unknown markers and implausible selector or timeout values. Three 59-word slices and the remaining global area are research groupings. The three light flags, active profile and timeout interpretations come from controlled 3.12.2 measurements. Zero minutes means disabled. Version words 238–240 are tentative. No field grants write permission. Only compare with the current owner-approved baseline. Never restore November values onto a newer configuration.
 
 Run `node scripts/m365-inspection/updates.mjs 4.3.1 80` with the observed Utility version and build. This separate process checks public Utility web metadata only. The diagnostic page remains network-isolated. SHFW availability stays unknown without a verified Pro 2 release source. No firmware package handling.
+
+## Revision 6 timeout handling and offline interpretation
+
+Revision 6 retains the 34 logical reads. A reply timeout after successful transport delivery permits one freshly authenticated retry of that read, capped at four extra requests per survey (38 total). Transport errors, cancellation and disconnect do not trigger retries. The retry list records the request header. A failed refresh retains the previous export with its original timestamps and a stale label. A partial response is never silently filled from an older survey.
+
+For the 3.12.4 candidate layout only, editorCandidates and globalCandidates expose hypotheses from the [December comparison](reports/PRO2_2026-12-20.md). Never encode settings from these fields. Version detection itself still requires confirmation. Raw readings are retained independently.

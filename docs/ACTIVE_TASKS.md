@@ -24,6 +24,6 @@
 
 | VN-ACCOUNT-15 | Combine the managed account UI and the tested iOS authentication session | Implemented | The user tested the separate builds successfully. Combined commit a34bba0 passed lint, type checking, 576 app tests and 59 workflow tests. Web deployment verified at the same commit. Combined native artifacts are building in run 44586644974. |
 
-| VN-PRO2-01 | 2026-12-20 P1. Inventory all non-flash SHUT controls in one session, preserve December settings | Implemented | See [inventory](reports/PRO2_2026-12-20.md). Chrome 4.3.1, SHFW 3.12.4. Compare editor and independent reads. No rollback to November. |
-| VN-PRO2-02 | P1. Single-session battery, mode, profiles, globals and version diagnostics | Implemented | Revision 5 passed synthetic and historical tests. Depends on 01 and one local authenticated connection. Exercise the batch and compare fields. |
+| VN-PRO2-01 | 2026-12-20 P1. Inventory all non-flash SHUT controls in one session, preserve December settings | Implemented | See [inventory](reports/PRO2_2026-12-20.md). Chrome 4.3.1, SHFW 3.12.4. 30 editor comparisons matched. Conditional controls still need separate evidence. No rollback to November. |
+| VN-PRO2-02 | P1. Single-session battery, mode, profiles, globals and version diagnostics | Implemented | a353ead physically exercised. Five snapshots, 127 consistent blocks, all battery categories across passes. See [comparison](reports/PRO2_2026-12-20.md). Verify revision 6 retry on a future link. SHFW release source still unknown. |
 | VN-PRO2-03 | P1. Pro 2 command and setting parity including profile and mode switching | Blocked | Depends on 02 and confirmed version-specific write definitions and a safe write-validation session. Preserve all owner settings. |
