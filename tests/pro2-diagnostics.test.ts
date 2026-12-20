@@ -60,6 +60,7 @@ test('editor correlations are firmware-specific, profile-relative and separate f
   assert.equal(decoded.profiles[1].editorCandidates?.eco.maxPowerA,11);
   assert.deepEqual(decoded.profiles[1].editorCandidates?.sports,
     {speedLimitKmh:18,smoothnessMA:500,maxPowerA:0,boostPercent:9});
+  assert.equal(decoded.profiles[1].editorCandidates?.entryBeepTypeCandidate,null);
   w[240] = 2;
   assert.equal(read().profiles[1].editorCandidates,null);
   assert.equal(read().globalCandidates,null);
@@ -78,9 +79,9 @@ test('all profile mode candidates preserve the three mode offsets and scale maxi
   }
   const decoded=survey({window:{register:0,bytes:Array.from(bytes(...w))}})!;
   assert.deepEqual(decoded.profiles.map(profile=>profile.editorCandidates), [
-    {sports:{speedLimitKmh:40,smoothnessMA:1000,maxPowerA:30,boostPercent:5},drive:{speedLimitKmh:23,smoothnessMA:300,maxPowerA:20},eco:{speedLimitKmh:10,smoothnessMA:100,maxPowerA:15},entrySoundCode:0},
-    {sports:{speedLimitKmh:30,smoothnessMA:1100,maxPowerA:30,boostPercent:6},drive:{speedLimitKmh:20,smoothnessMA:400,maxPowerA:20},eco:{speedLimitKmh:8,smoothnessMA:200,maxPowerA:16},entrySoundCode:0},
-    {sports:{speedLimitKmh:20,smoothnessMA:1200,maxPowerA:30,boostPercent:7},drive:{speedLimitKmh:17,smoothnessMA:500,maxPowerA:20},eco:{speedLimitKmh:6,smoothnessMA:300,maxPowerA:17},entrySoundCode:0},
+    {sports:{speedLimitKmh:40,smoothnessMA:1000,maxPowerA:30,boostPercent:5},drive:{speedLimitKmh:23,smoothnessMA:300,maxPowerA:20},eco:{speedLimitKmh:10,smoothnessMA:100,maxPowerA:15},entrySoundCode:0,entryBeepTypeCandidate:null},
+    {sports:{speedLimitKmh:30,smoothnessMA:1100,maxPowerA:30,boostPercent:6},drive:{speedLimitKmh:20,smoothnessMA:400,maxPowerA:20},eco:{speedLimitKmh:8,smoothnessMA:200,maxPowerA:16},entrySoundCode:0,entryBeepTypeCandidate:null},
+    {sports:{speedLimitKmh:20,smoothnessMA:1200,maxPowerA:30,boostPercent:7},drive:{speedLimitKmh:17,smoothnessMA:500,maxPowerA:20},eco:{speedLimitKmh:6,smoothnessMA:300,maxPowerA:17},entrySoundCode:0,entryBeepTypeCandidate:null},
   ]);
 });
 
@@ -90,4 +91,13 @@ test('profile Boolean correlations enumerate ambiguities without assigning a set
   const candidates=profileBooleanBitCandidates(profiles as [number[],number[],number[]],[true,false,false]);
   assert.deepEqual(candidates.map(({relativeOffset,bit})=>[relativeOffset,bit]),[[16,5],[17,0],[33,6]]);
   assert.throws(()=>profileBooleanBitCandidates(profiles as [number[],number[],number[]],[false,false,false]),/constant profile pattern/);
+});
+
+test('entry beep read candidates retain raw codes and reject unknown choices',()=>{
+  const w=Array(256).fill(0);w[0]=0xfaaf;w[178]=1;w.splice(238,3,3,12,4);
+  w[1+26]=2<<8; w[60+26]=3<<8; w[119+26]=1<<8;
+  const decoded=survey({window:{register:0,bytes:Array.from(bytes(...w))}})!;
+  assert.deepEqual(decoded.profiles.map(p=>[p.editorCandidates?.entrySoundCode,p.editorCandidates?.entryBeepTypeCandidate]),[[2,'Long'],[3,'Double'],[1,'Simple']]);
+  w[1+26]=4<<8;
+  assert.equal(survey({window:{register:0,bytes:Array.from(bytes(...w))}})?.profiles[0].editorCandidates?.entryBeepTypeCandidate,null);
 });

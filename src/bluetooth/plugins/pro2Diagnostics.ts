@@ -85,6 +85,7 @@ export function survey(blocks: Record<string, ConfigBlock>) {
 // Cross-sectional correlations only. Values that did not vary across the
 // three profiles cannot independently identify the encoding or scale.
 function editorCandidates(words: number[]) {
+  const entrySoundCode=words[26] >>> 8;
   const mode = (limitIndex: number, maxPowerIndex: number) => ({
     speedLimitKmh: words[limitIndex] & 255,
     smoothnessMA: (words[limitIndex] >>> 8) * 100,
@@ -94,6 +95,7 @@ function editorCandidates(words: number[]) {
     sports: {...mode(16, 11), boostPercent: words[32] >>> 8},
     drive: mode(17, 7),
     eco: mode(18, 3),
-    entrySoundCode: words[26] >>> 8,
+    entrySoundCode,
+    entryBeepTypeCandidate: ({1:'Simple',2:'Long',3:'Double'} as const)[entrySoundCode as 1|2|3] ?? null,
   };
 }
