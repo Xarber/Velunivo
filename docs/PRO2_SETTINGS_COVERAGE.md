@@ -40,6 +40,8 @@ The latest live survey at 16:01 UTC returned 26/26 configuration blocks and 5/5 
 
 The saved Utility accessibility views and one full capture were compared offline across all three profiles. Three switches share the same observed state pattern (on in Profile 1, off in Profiles 2 and 3): **Enable PWM overmodulation**, **Field weakening in Sports mode**, and **Disable Eco mode**. The raw profile blocks contain several bits with that same pattern: relative offsets 16 bit 5, 17 bits 0 and 1, 21 bit 11, and 33 bits 1 and 6. This is an ambiguous correlation, not an address assignment. The existing views do not prove which bit belongs to which switch, whether one UI control spans multiple bits, or whether the values are coupled. None of these fields is added to the named decoder or write allowlist. Resolve only by changing one Utility control at a time while capturing complete before/after blocks with the owner present.
 
+Added `scripts/m365-inspection/profileBitCandidates.ts` to enumerate those candidates from three complete 59-word profile blocks and a non-constant Boolean profile pattern. The function intentionally has no BLE path and emits only relative bit candidates. Its test proves that multiple matching bits remain multiple candidates; it does not prove a setting mapping.
+
 ## Completion gates
 
 For every Utility control or command, add a row-level mapping with exact firmware/model scope, register/address, request and response shape, endianness, scaling, valid values, masks, conditional visibility, source, timestamp, and confidence. Distinguish a raw read from a decoded value. Distinguish configuration writes from transient commands.

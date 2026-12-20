@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cellSummary, decodeBattery, survey} from '../src/bluetooth/plugins/pro2Diagnostics';
+import {profileBooleanBitCandidates} from '../scripts/m365-inspection/profileBitCandidates';
 const bytes = (...words: number[]) => Uint8Array.from(words.flatMap(v => [v & 255, v >> 8]));
 
 test('ten groups preserve ties and calculate unrounded deviations', () => {
@@ -81,4 +82,12 @@ test('all profile mode candidates preserve the three mode offsets and scale maxi
     {sports:{speedLimitKmh:30,smoothnessMA:1100,maxPowerA:30,boostPercent:6},drive:{speedLimitKmh:20,smoothnessMA:400,maxPowerA:20},eco:{speedLimitKmh:8,smoothnessMA:200,maxPowerA:16},entrySoundCode:0},
     {sports:{speedLimitKmh:20,smoothnessMA:1200,maxPowerA:30,boostPercent:7},drive:{speedLimitKmh:17,smoothnessMA:500,maxPowerA:20},eco:{speedLimitKmh:6,smoothnessMA:300,maxPowerA:17},entrySoundCode:0},
   ]);
+});
+
+test('profile Boolean correlations enumerate ambiguities without assigning a setting name',()=>{
+  const profiles=[Array(59).fill(0),Array(59).fill(0),Array(59).fill(0)];
+  profiles[0][16]=1<<5; profiles[0][17]=1; profiles[0][33]=1<<6;
+  const candidates=profileBooleanBitCandidates(profiles as [number[],number[],number[]],[true,false,false]);
+  assert.deepEqual(candidates.map(({relativeOffset,bit})=>[relativeOffset,bit]),[[16,5],[17,0],[33,6]]);
+  assert.throws(()=>profileBooleanBitCandidates(profiles as [number[],number[],number[]],[false,false,false]),/constant profile pattern/);
 });
