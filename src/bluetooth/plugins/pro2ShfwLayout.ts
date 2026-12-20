@@ -32,6 +32,11 @@ export const PRO2_SHFW_3124_LAYOUT = Object.freeze({
       smoothness:{relativeWord:18,representation:'high-byte',rawMultiplier:100,status:'candidate-read' as const},
       maxPower:{relativeWord:3,representation:'word',rawMultiplier:100,status:'candidate-read' as const}}),
     entryBeep:Object.freeze({relativeWord:26,representation:'high-byte',labels:Object.freeze({1:'Simple',2:'Long',3:'Double'}),status:'candidate-read' as const}),
+    display:Object.freeze({
+      mainAndIdle:Object.freeze({relativeWord:22,mainRepresentation:'low-byte',idleRepresentation:'high-byte',status:'candidate-read' as const}),
+      alternating:Object.freeze({relativeWord:23,representation:'low-byte',status:'candidate-read' as const}),
+      knownLabels:Object.freeze({0:'Off',5:'Speed (km/h)',8:'Battery level'}),
+    }),
   }),
 });
 

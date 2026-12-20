@@ -92,17 +92,26 @@ export function survey(blocks: Record<string, ConfigBlock>) {
 // three profiles cannot independently identify the encoding or scale.
 function editorCandidates(words: number[]) {
   const candidates=layout.profileCandidates;
+  const displayLabel=(code:number)=>candidates.display.knownLabels[code as keyof typeof candidates.display.knownLabels]??null;
   const mode = (settings:{speedLimit:{relativeWord:number};smoothness:{relativeWord:number;rawMultiplier:number};maxPower:{relativeWord:number;rawMultiplier:number}}) => ({
     speedLimitKmh: words[settings.speedLimit.relativeWord] & 255,
     smoothnessMA: (words[settings.smoothness.relativeWord] >>> 8) * settings.smoothness.rawMultiplier,
     maxPowerA: words[settings.maxPower.relativeWord] / settings.maxPower.rawMultiplier,
   });
   const entrySoundCode=words[candidates.entryBeep.relativeWord] >>> 8;
+  const mainIdleWord=words[candidates.display.mainAndIdle.relativeWord];
+  const alternatingWord=words[candidates.display.alternating.relativeWord];
   return {
     sports: {...mode(candidates.sports), boostPercent: words[candidates.sports.accelerationBoost.relativeWord] >>> 8},
     drive: mode(candidates.drive),
     eco: mode(candidates.eco),
     entrySoundCode,
     entryBeepTypeCandidate: candidates.entryBeep.labels[entrySoundCode as keyof typeof candidates.entryBeep.labels] ?? null,
+    displayCandidates:{
+      main:{code:mainIdleWord&255,label:displayLabel(mainIdleWord&255)},
+      idle:{code:mainIdleWord>>>8,label:displayLabel(mainIdleWord>>>8)},
+      alternating:{code:alternatingWord&255,label:displayLabel(alternatingWord&255)},
+      alternatingSourceCode:alternatingWord>>>8,
+    },
   };
 }

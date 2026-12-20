@@ -592,20 +592,26 @@
       {
         "id": "profile.ui.mainDash",
         "label": "Main dash data",
-        "read": "raw-only",
-        "write": "unmapped"
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.display.mainAndIdle",
+        "note": "Across three saved profiles, UI reports Speed (km/h), while the low byte at relative word 22 is 5, matching a third-party code list. One static configuration only."
       },
       {
         "id": "profile.ui.idleDash",
         "label": "Idle dash data",
-        "read": "raw-only",
-        "write": "unmapped"
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.display.mainAndIdle",
+        "note": "Across three saved profiles, UI reports Battery level, while the high byte at relative word 22 is 8, matching a third-party code list. One static configuration only."
       },
       {
         "id": "profile.ui.alternatingDash",
         "label": "Alternating dash data",
-        "read": "raw-only",
-        "write": "unmapped"
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.display.alternating",
+        "note": "Across three saved profiles, UI reports Off and the low byte at relative word 23 is 0. One static configuration only."
       },
       {
         "id": "profile.ui.batteryBar",

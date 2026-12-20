@@ -136,10 +136,23 @@ test('all profile mode candidates preserve the three mode offsets and scale maxi
   }
   const decoded=survey({window:{register:0,bytes:Array.from(bytes(...w))}})!;
   assert.deepEqual(decoded.profiles.map(profile=>profile.editorCandidates), [
-    {sports:{speedLimitKmh:40,smoothnessMA:1000,maxPowerA:30,boostPercent:5},drive:{speedLimitKmh:23,smoothnessMA:300,maxPowerA:20},eco:{speedLimitKmh:10,smoothnessMA:100,maxPowerA:15},entrySoundCode:0,entryBeepTypeCandidate:null},
-    {sports:{speedLimitKmh:30,smoothnessMA:1100,maxPowerA:30,boostPercent:6},drive:{speedLimitKmh:20,smoothnessMA:400,maxPowerA:20},eco:{speedLimitKmh:8,smoothnessMA:200,maxPowerA:16},entrySoundCode:0,entryBeepTypeCandidate:null},
-    {sports:{speedLimitKmh:20,smoothnessMA:1200,maxPowerA:30,boostPercent:7},drive:{speedLimitKmh:17,smoothnessMA:500,maxPowerA:20},eco:{speedLimitKmh:6,smoothnessMA:300,maxPowerA:17},entrySoundCode:0,entryBeepTypeCandidate:null},
+    {sports:{speedLimitKmh:40,smoothnessMA:1000,maxPowerA:30,boostPercent:5},drive:{speedLimitKmh:23,smoothnessMA:300,maxPowerA:20},eco:{speedLimitKmh:10,smoothnessMA:100,maxPowerA:15},entrySoundCode:0,entryBeepTypeCandidate:null,displayCandidates:{main:{code:0,label:'Off'},idle:{code:0,label:'Off'},alternating:{code:0,label:'Off'},alternatingSourceCode:0}},
+    {sports:{speedLimitKmh:30,smoothnessMA:1100,maxPowerA:30,boostPercent:6},drive:{speedLimitKmh:20,smoothnessMA:400,maxPowerA:20},eco:{speedLimitKmh:8,smoothnessMA:200,maxPowerA:16},entrySoundCode:0,entryBeepTypeCandidate:null,displayCandidates:{main:{code:0,label:'Off'},idle:{code:0,label:'Off'},alternating:{code:0,label:'Off'},alternatingSourceCode:0}},
+    {sports:{speedLimitKmh:20,smoothnessMA:1200,maxPowerA:30,boostPercent:7},drive:{speedLimitKmh:17,smoothnessMA:500,maxPowerA:20},eco:{speedLimitKmh:6,smoothnessMA:300,maxPowerA:17},entrySoundCode:0,entryBeepTypeCandidate:null,displayCandidates:{main:{code:0,label:'Off'},idle:{code:0,label:'Off'},alternating:{code:0,label:'Off'},alternatingSourceCode:0}},
   ]);
+});
+
+test('dashboard read candidates preserve display byte order and only known labels',()=>{
+  const w=Array(256).fill(0);w[0]=0xfaaf;w[178]=1;w.splice(238,3,3,12,4);
+  for(const base of [1,60,119]) {w[base+22]=0x0805;w[base+23]=0;}
+  const result=survey({window:{register:0,bytes:Array.from(bytes(...w))}})!;
+  assert.deepEqual(result.profiles.map(p=>p.editorCandidates?.displayCandidates),[
+    {main:{code:5,label:'Speed (km/h)'},idle:{code:8,label:'Battery level'},alternating:{code:0,label:'Off'},alternatingSourceCode:0},
+    {main:{code:5,label:'Speed (km/h)'},idle:{code:8,label:'Battery level'},alternating:{code:0,label:'Off'},alternatingSourceCode:0},
+    {main:{code:5,label:'Speed (km/h)'},idle:{code:8,label:'Battery level'},alternating:{code:0,label:'Off'},alternatingSourceCode:0},
+  ]);
+  w[1+22]=0x120b;
+  assert.deepEqual(survey({window:{register:0,bytes:Array.from(bytes(...w))}})?.profiles[0].editorCandidates?.displayCandidates.main,{code:11,label:null});
 });
 
 test('profile Boolean correlations enumerate ambiguities without assigning a setting name',()=>{
