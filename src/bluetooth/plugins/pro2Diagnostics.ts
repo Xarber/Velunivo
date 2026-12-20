@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Pro 2 diagnostic data only. No configuration or firmware operations.
+import {PRO2_SHFW_3124_LAYOUT as layout} from './pro2ShfwLayout';
 const word = (bytes: Uint8Array, offset: number) => bytes[offset] | (bytes[offset + 1] << 8);
 const valid = (value: number, min: number, max: number) => value >= min && value <= max ? value : null;
 
@@ -57,12 +58,14 @@ export function survey(blocks: Record<string, ConfigBlock>) {
       words[index] = value;
     }
   }
-  if (Object.keys(words).length !== 256 || words[0] !== 0xfaaf) return null;
-  const profile = valid(words[178], 1, 3), normal = valid(words[247], 0, 30), locked = valid(words[248], 0, 300);
+  if (Object.keys(words).length !== layout.wordCount || words[0] !== 0xfaaf) return null;
+  const profile = valid(words[layout.global.activeProfile.address], 1, 3),
+    normal = valid(words[layout.global.normalShutdownMinutes.address], layout.global.normalShutdownMinutes.min, layout.global.normalShutdownMinutes.max),
+    locked = valid(words[layout.global.lockedShutdownMinutes.address], layout.global.lockedShutdownMinutes.min, layout.global.lockedShutdownMinutes.max);
   if (!profile || normal === null || locked === null || locked % 10) return null;
   const versionCandidate = words.slice(238, 241).join('.');
   // Only expose these hypotheses on the observed December layout.
-  const december = versionCandidate === '3.12.4';
+  const december = versionCandidate === layout.firmwareVersion;
   return {
     provenance: 'candidate mapping; firmware-specific verification incomplete', versionCandidate,
     // Preserve the complete observed 8-bit SHFW word-address window. These
@@ -70,32 +73,36 @@ export function survey(blocks: Record<string, ConfigBlock>) {
     // no inferred setting names or write semantics.
     rawWordMap: Object.fromEntries(words.map((value, address) => [address, value])),
     globalCandidates: december ? {
-      wheelInches: words[249] / 10, tailLightPercent: words[246],
-      throttleEndpoints: [words[244] & 255, words[244] >>> 8],
-      brakeEndpoints: [words[245] & 255, words[245] >>> 8],
-      controlGains: [words[243] & 255, words[243] >>> 8, words[242]],
+      wheelInches: words[layout.global.wheelSizeInches.address] / layout.global.wheelSizeInches.rawPerInch,
+      tailLightPercent: words[layout.global.tailLightPercent.address],
+      throttleEndpoints: [words[layout.global.throttleEndpoints.address] & 255, words[layout.global.throttleEndpoints.address] >>> 8],
+      brakeEndpoints: [words[layout.global.brakeEndpoints.address] & 255, words[layout.global.brakeEndpoints.address] >>> 8],
+      controlGains: [words[layout.global.controlGains.addresses[1]] & 255, words[layout.global.controlGains.addresses[1]] >>> 8, words[layout.global.controlGains.addresses[0]]],
     } : null,
     activeProfile: profile, normalMinutes: normal, lockedMinutes: locked,
-    profiles: [1, 60, 119].map((start, i) => ({profile: i + 1, alwaysOnHeadlight: Boolean(words[start + 21] & 4),
-      editorCandidates: december ? editorCandidates(words.slice(start, start + 59)) : null,
-      rawWords: words.slice(start, start + 59)})), globalWords: words.slice(178),
+    profiles: layout.profiles.baseAddresses.map((start, i) => ({profile: i + 1,
+      alwaysOnHeadlight: Boolean(words[start + layout.profiles.alwaysOnHeadlight.relativeWord] & layout.profiles.alwaysOnHeadlight.mask),
+      editorCandidates: december ? editorCandidates(words.slice(start, start + layout.profiles.wordCount)) : null,
+      rawWords: words.slice(start, start + layout.profiles.wordCount)})),
+    globalWords: words.slice(layout.global.activeProfile.address),
   };
 }
 
 // Cross-sectional correlations only. Values that did not vary across the
 // three profiles cannot independently identify the encoding or scale.
 function editorCandidates(words: number[]) {
-  const entrySoundCode=words[26] >>> 8;
-  const mode = (limitIndex: number, maxPowerIndex: number) => ({
-    speedLimitKmh: words[limitIndex] & 255,
-    smoothnessMA: (words[limitIndex] >>> 8) * 100,
-    maxPowerA: words[maxPowerIndex] / 100,
+  const candidates=layout.profileCandidates;
+  const mode = (settings:{speedLimit:{relativeWord:number};smoothness:{relativeWord:number;rawMultiplier:number};maxPower:{relativeWord:number;rawMultiplier:number}}) => ({
+    speedLimitKmh: words[settings.speedLimit.relativeWord] & 255,
+    smoothnessMA: (words[settings.smoothness.relativeWord] >>> 8) * settings.smoothness.rawMultiplier,
+    maxPowerA: words[settings.maxPower.relativeWord] / settings.maxPower.rawMultiplier,
   });
+  const entrySoundCode=words[candidates.entryBeep.relativeWord] >>> 8;
   return {
-    sports: {...mode(16, 11), boostPercent: words[32] >>> 8},
-    drive: mode(17, 7),
-    eco: mode(18, 3),
+    sports: {...mode(candidates.sports), boostPercent: words[candidates.sports.accelerationBoost.relativeWord] >>> 8},
+    drive: mode(candidates.drive),
+    eco: mode(candidates.eco),
     entrySoundCode,
-    entryBeepTypeCandidate: ({1:'Simple',2:'Long',3:'Double'} as const)[entrySoundCode as 1|2|3] ?? null,
+    entryBeepTypeCandidate: candidates.entryBeep.labels[entrySoundCode as keyof typeof candidates.entryBeep.labels] ?? null,
   };
 }

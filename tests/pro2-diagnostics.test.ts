@@ -5,7 +5,21 @@ import {cellSummary, decodeBattery, survey} from '../src/bluetooth/plugins/pro2D
 import {profileBooleanBitCandidates} from '../scripts/m365-inspection/profileBitCandidates';
 import {scalarWordCandidates} from '../scripts/m365-inspection/scalarCandidates';
 import {scalarCandidatesFromCaptures} from '../scripts/m365-inspection/scalarCaptureAnalysis';
+import {PRO2_SHFW_3124_LAYOUT} from '../src/bluetooth/plugins/pro2ShfwLayout';
 const bytes = (...words: number[]) => Uint8Array.from(words.flatMap(v => [v & 255, v >> 8]));
+
+test('Pro 2 layout keeps verified writes separate from candidate-only fields',()=>{
+  const layout=PRO2_SHFW_3124_LAYOUT;
+  assert.equal(layout.firmwareVersion,'3.12.4');
+  assert.equal(layout.wordCount,256);
+  assert.deepEqual(layout.profiles.baseAddresses,[1,60,119]);
+  assert.deepEqual(layout.profiles.baseAddresses.map(base=>base+layout.profiles.alwaysOnHeadlight.relativeWord),[22,81,140]);
+  assert.equal(layout.global.activeProfile.address,178);
+  assert.deepEqual([layout.global.normalShutdownMinutes.address,layout.global.lockedShutdownMinutes.address],[247,248]);
+  assert.equal(layout.global.normalShutdownMinutes.status,'verified-read-write-restore');
+  assert.equal(layout.global.wheelSizeInches.status,'verified-write-restore-candidate-read');
+  assert.equal(layout.profileCandidates.sports.speedLimit.status,'candidate-read');
+});
 
 test('ten groups preserve ties and calculate unrounded deviations', () => {
   const values = [4000, 4000, 4010, 4010, 4010, 4010, 4010, 4010, 4020, 4020];

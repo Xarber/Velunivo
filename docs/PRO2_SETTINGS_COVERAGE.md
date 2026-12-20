@@ -11,6 +11,8 @@ Status as of 20 December 2026. This is the working acceptance matrix for VN-PRO2
 
 The probe currently requires a complete 256-word survey, validates a candidate SHFW version of 3.12.4, and preserves raw words. Its `globalCandidates` and `editorCandidates` are explicitly hypotheses/passive correlations; they are not a complete settings API. SHFW source and an authoritative Pro 2 register map have not been found. ScooterHacking Utility implementation must not be copied. Utility demo mode was inspected without connecting: its Config page reports SHFW not detected and only offers firmware loading/install paths, so it cannot expose the SHFW editor or supply offline field values. No firmware was loaded or installed.
 
+`src/bluetooth/plugins/pro2ShfwLayout.ts` is the current independent mapping catalog for the observed 3.12.4 layout. It centralizes exact addresses and offsets used by the decoder and write-request builder. Each entry has explicit evidence status; candidate reads do not become write mappings. The catalog is deliberately partial and scoped to this observed firmware.
+
 ## Current hardware evidence
 
 The latest live survey at 16:01 UTC returned 26/26 configuration blocks and 5/5 battery responses with one retry and zero failures. It read Profile 3 and Sports (`0x75=2`), with speed zero. The wheel-size write trial below was restored and a full capture comparison found no configuration-word or ordinary-mode differences from the 15:58 pre-test baseline. Both raw captures are preserved in the owner's context folder, outside Git.
