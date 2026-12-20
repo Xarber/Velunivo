@@ -36,3 +36,5 @@
 ### Pro 2 checkpoint state
 
 Last physical state confirmed on 20 December at 12:26 UTC. Sports, active Profile 3, both lamps off. The owner’s December configuration supersedes all November defaults. All 26 SHFW blocks matched through the lamp cycle. No independent Bluetooth configuration writes attempted. No active recovery. Keep repository changes on development, with no production deployment. Resume once usage permits. The detailed guide records prior approvals, evidence, constraints, open questions and next actions.
+
+| VN-PRO2-08 | 2026-12-20 P1. Trace owner-pasted Pro 2 telemetry specification and implement verified missing fields | Queued | Requirements/gap analysis at [Pro 2 telemetry requirements](PRO2_TELEMETRY_REQUIREMENTS.md); source preserved at [pasted specification](reports/PRO2_PASTED_SPEC_2026-12-20.md). Start with scoped BMS cell/capacity production exposure after reviewing privacy and UI. Investigate uncertain ESC registers, bulk block, Hall inputs and controls separately. Maintain authentication, capability and freshness checks. Never implement raw unencrypted frames from the pasted example. Physical usage pause remains VN-PRO2-05. |
