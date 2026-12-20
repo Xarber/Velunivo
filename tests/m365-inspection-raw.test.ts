@@ -9,6 +9,9 @@ test('raw SHFW read requests retain their byte count and terminator', () => {
 test('raw SHFW writes put setting bytes immediately after the register', () => {
   assert.deepEqual([...parseRawSHFWBody('20 32 8c e2 00')], [0x20,0x32,0x8c,0xe2,0]);
   assert.throws(() => parseRawSHFWBody('20 32 8c 02'), /5 to 64/);
+  assert.throws(() => parseRawSHFWBody('20 32 f4 37 00'), /Hall-effect offsets are blocked/);
+  assert.throws(() => parseRawSHFWBody('20 32 f5 37 00'), /Hall-effect offsets are blocked/);
+  assert.throws(() => parseRawSHFWBody('20 32 f3 01 00 02 00'), /Hall-effect offsets are blocked/);
 });
 
 test('raw SHFW rejects other targets and opcodes', () => {

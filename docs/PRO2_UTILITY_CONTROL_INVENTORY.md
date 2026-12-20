@@ -11,7 +11,7 @@ Evidence state is tracked in the [field coverage matrix](PRO2_SETTINGS_COVERAGE.
 | Profile triggers | Active profile; three custom profile combinations; boot profile; boot with brake; boot with throttle; boot with brake and throttle; brake plus button; brake plus double button; hold brake plus throttle | Active profile selector has a live write/read/restore trial. Other triggers remain raw or conditional; custom-combination subdialogs need separate enumeration. |
 | System settings | Normal and locked auto-shutdown; tail-light brightness; version spoofing for BLE, DRV and BMS; other system toggles; error suppression selections; PWM frequency; precise ADC resistor divider voltage and reset | Shutdown values are write/read/restore tested. Tail brightness, version overrides, other toggles, error bits, PWM and ADC are not fully mapped. |
 | Motor settings | Wheel size; other motor settings | Wheel size is a passive candidate read. Other motor toggle and write semantics are unknown. |
-| Hall sensor settings | Minimum/maximum throttle values; minimum/maximum brake values | Candidate raw words only; no live writes. |
+| Hall sensor settings | Minimum/maximum throttle values; minimum/maximum brake values | Candidate raw words only. **Owner constraint: never write any throttle or brake Hall-effect offset** because low values can start the motor or apply braking. |
 | Speed control settings | Constant Kp, Ki and Kd; lower limit | Candidate gain correlations exist; lower-limit and exact field semantics remain unresolved. |
 | BMS emulation | Battery configuration, with additional conditional values to enumerate | Battery configuration selector is unmapped. Do not write it. Battery telemetry readouts are documented separately. |
 
@@ -21,7 +21,7 @@ Evidence state is tracked in the [field coverage matrix](PRO2_SETTINGS_COVERAGE.
 | --- | --- | --- |
 | Throttle | Sports, Drive and Eco subpages; speed limit; speed-based versus power-based/DPC; maximum power; current smoothness; acceleration boost; all-modes/shared controls; additional switches | Speed limit, smoothing, maximum power and Sports boost have passive candidate correlations across all nine profile/mode pages. Speed-versus-power selection and conditional/shared fields remain unmapped. |
 | Brake | Minimum speed; Auto/Advanced curve; curve builder; brake overshoot current; brake boost; autobraking | Raw only; curve builder and advanced curve points need separate enumeration. No writes. |
-| Motor start speed | Start-speed value and an additional toggle | Raw only; toggle label/semantics and units need further evidence. |
+| Motor start speed | Start-speed value and an additional toggle | Raw only; toggle label/semantics and units need further evidence. **Owner constraint: never write 0; any future test may use only the existing value 2 or higher, with owner present.** |
 | Field weakening | Enable by mode; mode-specific switches; current rise limit | Raw only; this setting may affect hardware stress. No writes until semantics and recovery are independently established. |
 | Cruise control | Off, Time, Single tap, Double tap; three switches; engaging and disengaging beep choices | Raw only; exact toggle labels, state encodings and dependencies need mapping. |
 | Modes | Eco, Drive, Sports or Last on profile entry; three mode-related switches | Ordinary controller riding mode is read/button-verified separately. These profile-entry and disable settings are unmapped; no mode write. |

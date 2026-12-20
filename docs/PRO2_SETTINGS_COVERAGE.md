@@ -51,6 +51,13 @@ Before enabling any field for writing:
 
 All three profiles and every global/command section must pass applicable read and write gates before full support can be claimed. Unknown, safety-critical, motor/brake/speed/current/region/identity or potentially irreversible fields remain unwriteable until their semantics and safe test are independently established. The owner asked for unrestricted coverage, but that does not make blind writes reliable or reversible.
 
+## Owner-defined physical write limits
+
+- **Never write throttle or brake Hall-effect offsets.** The owner warns that too-low throttle offsets can start the motor and too-low brake offsets can apply braking. Do not probe, calibrate, lower, or otherwise mutate these four global values.
+- **Motor start speed must never be written as 0.** Any future test may use the current value `2` or a higher value only, and only while the owner is present and the exact field mapping is established.
+- No physical setting writes while the owner is away. Continue with read-only captures, offline code, tests, and documentation.
+- The wheel-size value was restored to its pre-test baseline before these restrictions were supplied; its verified change did not touch Hall offsets or motor-start-speed values.
+
 ## Current limits
 
 - Physical write/readback evidence covers the two shutdown timers, three Always-on flags, active-profile selector, and one unclassified Profile 3 word-140 bit-3 mutation/restoration. That bit's visible semantics remain unknown.
@@ -60,6 +67,7 @@ All three profiles and every global/command section must pass applicable read an
 - There is no full profile-copy/reset evidence. One additional global field, wheel size, was tested as 9.5→9.4→9.5 while stationary. Both writes timed out waiting for an ACK; independent full reads confirmed the requested temporary and restored values. The final full capture matched the baseline, with no collateral word or mode changes. Private captures remain outside Git.
 - One additional global write family, wheel size, was tested as 9.5→9.4→9.5 while stationary. Each request timed out waiting for an ACK; independent full reads confirmed the requested values and the final full capture matched the baseline. No other word or mode changed. Private captures remain outside Git.
 - Raw read access now preserves the complete validated 256-word window by address. This is not complete semantic decoding or write support.
+- Added `scripts/m365-inspection/settingsWrites.ts`, which builds one request only for previously verified mappings (active profile, shutdown timers, wheel size, and per-profile Always-on flag). It preserves unrelated bits and validates ranges. It is an offline request builder, not a BLE sender. Hall offsets and motor-start speed are absent from this allowlist. The experimental raw probe now rejects writes to global Hall words `0xf4` and `0xf5` before transmission; the owner-defined hard limits remain in force.
 - This matrix is research and test tooling only; no production Velunivo integration, deployment, or firmware flashing is in scope.
 
 ## External mapping leads
