@@ -58,3 +58,12 @@ All three profiles and every global/command section must pass applicable read an
 - The battery usage group was unavailable in the latest snapshot.
 - There is no full profile-copy/reset evidence, and no global field beyond the scoped timers has a verified write.
 - This matrix is research and test tooling only; no production Velunivo integration, deployment, or firmware flashing is in scope.
+
+## External mapping leads
+
+- [ScooterHacking Utility V4 wiki](https://wiki.scooterhacking.org/doku.php?do=&id=utility) is official high-level product guidance. It confirms supported settings vary by model and installed firmware, but it does not publish an SHFW register map.
+- [SHFW v0.2.0 guide](https://github.com/scooterhacking/wiki/blob/main/pages/shfw020guide.txt) lists profile, throttle/brake, trigger, system, wheel-size and BMS-emulation features. It predates the observed 3.12.4 candidate layout and is a feature inventory only, not wire-protocol evidence.
+- [2026 community SHFW walkthrough](https://rollerplausch.com/threads/shfw-anleitung-2026-v4-scooterhacking-utility-ninebot-xiaomi-e-scooter-tuning.15102/) provides a recent UI-level walkthrough of profile and system sections. It does not establish Pro 2 register addresses, scaling, write acknowledgements or rollback semantics.
+- [SHFW overview](https://joeybabcock.me/wiki/SHFW) describes SHFW as closed-source. It is secondary reference material and does not provide authoritative protocol definitions.
+
+These references help enumerate the controls and reinforce version/model scoping. None makes an unmapped BLE write safe.
