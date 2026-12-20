@@ -39,3 +39,22 @@ test('mode and tail checks never conflate a preference with the physical lamp',(
   assert.throws(()=>simulateTrial(source,{kind:'normalMinutes',value:31}));
   assert.throws(()=>simulateTrial({...source,blocks:{}},{kind:'ridingMode',value:0}));
 });
+
+import {compareLights} from '../scripts/m365-inspection/lightComparison';
+test('light comparisons separate reversible bits from drift and reject incomplete or repeated observations',()=>{
+  const record=(time:number,status:number)=>({...sample(),speedMetresPerSecond:0,
+    capturedAt:new Date(time).toISOString(),controllerStatus:{rawWord:status}});
+  const a=record(1,0),b=record(2,7),c=record(3,4);
+  const result=compareLights(a,b,c);
+  assert.equal(result.status.returningMask,3);
+  assert.equal(result.status.residualMask,4);
+  assert.equal(result.preference.returningMask,0);
+  assert.ok(result.configurationAndModeStable);
+  assert.throws(()=>compareLights(a,a,c));
+  assert.throws(()=>compareLights(a,{...b,lightPreference:null},c));
+  assert.throws(()=>compareLights(a,record(2,-1),c));
+  assert.throws(()=>compareLights(a,{...b,speedMetresPerSecond:1},c));
+  b.blocks.all.bytes[50]++;
+  const change=compareLights(a,b,c);
+  assert.ok(!change.configurationAndModeStable && change.configurationAndModeRestored);
+});
