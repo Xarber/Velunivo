@@ -32,3 +32,12 @@ Resume VN-PRO2-05 in [ACTIVE_TASKS](../../ACTIVE_TASKS.md) when usage permits. T
 ## New unverified Gemini-derived claims
 
 The owner says the newly pasted protocol note came from Gemini's quick web search and may be wrong. Keep it as a lead. Do not make its registers or frame samples authoritative. The owner separately reports Gemini's interpretation that ordinary `0x7D` is only an always-on headlight preference, plus a proposed ~one-second pulse of the per-profile SHFW Always on headlight setting to light both lamps, followed by restoring the original setting. This is unverified. If later confirmed and considered for Velunivo, disclose that Bluetooth cannot independently verify or switch the lights off and that the scooter power button is needed for off. No test writes were made. See VN-PRO2-09 and docs/PRO2_TELEMETRY_REQUIREMENTS.md.
+
+
+## Friend-assisted development and SSH test runner (planned)
+
+The friend can do code and protocol research on their own laptop using this source snapshot, with simulated BLE replies. That can cover framing, authentication-state handling, decoders, retry/reporting logic and offline schedules. It cannot prove a real command changed the scooter.
+
+For a real Bluetooth trial the test process and BLE radio need to run on the Mac physically near the scooter. A friend could remotely start and inspect a restricted runner over SSH if the owner deliberately enables a Mac account and network path. This is a queued design only. Do not expose the Mac to the internet or share the owner's account credentials. Planned guardrails: a separate least-privilege account, key-based access, fixed test IDs and parameter bounds, no shell/command injection, no arbitrary register/frame entry, no access to pairing secrets, explicit owner consent before each physical write, stationary checks, command serialization, cancellation, rollback/readback and an append-only redacted report. Review macOS Bluetooth permissions and session behavior before assuming a background SSH process can access Web Bluetooth or CoreBluetooth. A native CLI could use the existing authentication logic after supported-API review; SSH transports control and results, never Bluetooth itself. Verify whether the Mac requires an interactive logged-in GUI and permission grant.
+
+Claude account access is not part of this design. Do not request or pass another person's sign-in. Have them inspect their own Claude feature/support information separately. No remote-access, SSH, Bluetooth or scooter changes have been made.
