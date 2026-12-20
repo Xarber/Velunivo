@@ -4,6 +4,8 @@ This is the UI-level checklist extracted from the owner's December ScooterHackin
 
 Evidence state is tracked in the [field coverage matrix](PRO2_SETTINGS_COVERAGE.md). “Candidate read” means a passive value comparison only. No UI item becomes writeable from this inventory alone.
 
+For row-level machine-readable status of each visible field, use the [Pro 2 mapping ledger](PRO2_MAPPING_LEDGER.json). It records 45 scooter-wide and 51 per-profile controls, plus repeat counts, mode scopes and uncaptured conditional editors.
+
 ## Scooter-wide pages
 
 | Utility page | Visible controls and choices to account for | Mapping status |

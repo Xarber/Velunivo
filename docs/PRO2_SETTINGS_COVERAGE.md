@@ -13,6 +13,8 @@ The probe currently requires a complete 256-word survey, validates a candidate S
 
 `src/bluetooth/plugins/pro2ShfwLayout.ts` is the current independent mapping catalog for the observed 3.12.4 layout. It centralizes exact addresses and offsets used by the decoder and write-request builder. Each entry has explicit evidence status; candidate reads do not become write mappings. The catalog is deliberately partial and scoped to this observed firmware.
 
+`docs/PRO2_MAPPING_LEDGER.json` enumerates 45 visible scooter-wide controls and 51 per-profile controls (repeated for all three profiles, with mode scopes where applicable) from the 42 saved Utility snapshots. Each row distinguishes verified, candidate, raw-only and uncaptured reads, plus verified-restored, unmapped and owner-blocked writes. This is the coverage denominator for the saved visible UI only; nested dialogs and conditional controls are explicitly called out and remain additional discovery work.
+
 ## Current hardware evidence
 
 The latest live survey at 16:01 UTC returned 26/26 configuration blocks and 5/5 battery responses with one retry and zero failures. It read Profile 3 and Sports (`0x75=2`), with speed zero. The wheel-size write trial below was restored and a full capture comparison found no configuration-word or ordinary-mode differences from the 15:58 pre-test baseline. Both raw captures are preserved in the owner's context folder, outside Git.

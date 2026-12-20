@@ -1,0 +1,675 @@
+{
+  "schemaVersion": 1,
+  "target": {
+    "model": "Xiaomi Pro 2",
+    "firmware": "SHFW 3.12.4",
+    "source": "ScooterHacking Utility 4.3.1 build 80 accessibility snapshots",
+    "snapshotCount": 42,
+    "rawReadCoverage": "All 256 SHFW words are available from the validated capture; raw availability is not semantic decoding."
+  },
+  "readStates": [
+    "verified",
+    "candidate",
+    "raw-only",
+    "not-captured"
+  ],
+  "writeStates": [
+    "verified-restored",
+    "unmapped",
+    "owner-blocked"
+  ],
+  "global": [
+    {
+      "id": "global.activeProfile",
+      "label": "Active profile",
+      "read": "verified",
+      "write": "verified-restored",
+      "layoutRef": "global.activeProfile"
+    },
+    {
+      "id": "global.customProfileCombination1",
+      "label": "Custom profile combination 1 actions",
+      "read": "raw-only",
+      "write": "unmapped",
+      "note": "Nested Configure choices need enumeration."
+    },
+    {
+      "id": "global.customProfileCombination2",
+      "label": "Custom profile combination 2 actions",
+      "read": "raw-only",
+      "write": "unmapped",
+      "note": "Nested Configure choices need enumeration."
+    },
+    {
+      "id": "global.customProfileCombination3",
+      "label": "Custom profile combination 3 actions",
+      "read": "raw-only",
+      "write": "unmapped",
+      "note": "Nested Configure choices need enumeration."
+    },
+    {
+      "id": "global.profileAtBoot",
+      "label": "Profile at boot",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.profileAtBootBrake",
+      "label": "Profile at boot & brake",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.profileAtBootThrottle",
+      "label": "Profile at boot & throttle",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.profileAtBootBrakeThrottle",
+      "label": "Profile at boot, brake & throttle",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.profileWhenBrakeButton",
+      "label": "Profile when brake & button",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.profileWhenBrakeDoubleButton",
+      "label": "Profile when brake & double button",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.profileWhenHoldBrakeThrottle",
+      "label": "Profile when hold brake & throttle",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.normalShutdownMinutes",
+      "label": "Auto-shutdown delay",
+      "read": "verified",
+      "write": "verified-restored",
+      "layoutRef": "global.normalShutdownMinutes"
+    },
+    {
+      "id": "global.lockedShutdownMinutes",
+      "label": "Auto-shutdown delay when locked",
+      "read": "verified",
+      "write": "verified-restored",
+      "layoutRef": "global.lockedShutdownMinutes"
+    },
+    {
+      "id": "global.tailLightBrightness",
+      "label": "Tail light brightness",
+      "read": "candidate",
+      "write": "unmapped",
+      "layoutRef": "global.tailLightPercent"
+    },
+    {
+      "id": "global.noBrakeLightWithAutobraking",
+      "label": "No brake light with autobraking",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.spoofBleVersion.enabled",
+      "label": "Spoof BLE version",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.spoofBleVersion.components",
+      "label": "Spoof BLE version components 1–4",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.spoofDrvVersion.enabled",
+      "label": "Spoof DRV version",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.spoofDrvVersion.components",
+      "label": "Spoof DRV version components 1–4",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.spoofBmsVersion.enabled",
+      "label": "Spoof BMS version",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.spoofBmsVersion.components",
+      "label": "Spoof BMS version components 1–4",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.disableChargingMode",
+      "label": "Disable charging mode",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.useKeySwitch",
+      "label": "Enable the use of a key switch",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.errorSuppression.all",
+      "label": "Suppress all errors",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.errorSuppression.bmsTemperature",
+      "label": "Suppress BMS temperature errors",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.errorSuppression.bmsGeneral",
+      "label": "Suppress BMS general errors",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.errorSuppression.motorTemperature",
+      "label": "Suppress motor temperature errors",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.errorSuppression.motorGeneral",
+      "label": "Suppress motor general errors",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.errorSuppression.escTemperature",
+      "label": "Suppress ESC temperature errors",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.errorSuppression.escGeneral",
+      "label": "Suppress ESC general errors",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.errorSuppression.throttleBrake",
+      "label": "Suppress throttle/brake errors",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.pwmFrequency",
+      "label": "PWM frequency",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.adcDividerVoltage",
+      "label": "Max ADC resistor divider voltage",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.adcDividerReset",
+      "label": "Reset ADC resistor divider voltage to default",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.wheelSize",
+      "label": "Wheel size",
+      "read": "candidate",
+      "write": "verified-restored",
+      "layoutRef": "global.wheelSizeInches"
+    },
+    {
+      "id": "global.switchOffMotorWithoutThrottle",
+      "label": "Switch off motor without throttle",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.hall.throttleMinimum",
+      "label": "Minimum throttle Hall value",
+      "read": "raw-only",
+      "write": "owner-blocked",
+      "layoutRef": "global.throttleEndpoints"
+    },
+    {
+      "id": "global.hall.throttleMaximum",
+      "label": "Maximum throttle Hall value",
+      "read": "raw-only",
+      "write": "owner-blocked",
+      "layoutRef": "global.throttleEndpoints"
+    },
+    {
+      "id": "global.hall.brakeMinimum",
+      "label": "Minimum brake Hall value",
+      "read": "raw-only",
+      "write": "owner-blocked",
+      "layoutRef": "global.brakeEndpoints"
+    },
+    {
+      "id": "global.hall.brakeMaximum",
+      "label": "Maximum brake Hall value",
+      "read": "raw-only",
+      "write": "owner-blocked",
+      "layoutRef": "global.brakeEndpoints"
+    },
+    {
+      "id": "global.speedControl.kp",
+      "label": "Constant Kp",
+      "read": "candidate",
+      "write": "unmapped",
+      "layoutRef": "global.controlGains"
+    },
+    {
+      "id": "global.speedControl.ki",
+      "label": "Constant Ki",
+      "read": "candidate",
+      "write": "unmapped",
+      "layoutRef": "global.controlGains"
+    },
+    {
+      "id": "global.speedControl.kd",
+      "label": "Constant Kd",
+      "read": "candidate",
+      "write": "unmapped",
+      "layoutRef": "global.controlGains"
+    },
+    {
+      "id": "global.speedControl.lowerLimit",
+      "label": "Lower limit",
+      "read": "raw-only",
+      "write": "unmapped"
+    },
+    {
+      "id": "global.bmsEmulation.configuration",
+      "label": "Battery configuration / BMS emulation",
+      "read": "raw-only",
+      "write": "unmapped",
+      "note": "Conditional values/options not captured."
+    }
+  ],
+  "perProfile": {
+    "profiles": [
+      1,
+      2,
+      3
+    ],
+    "controls": [
+      {
+        "id": "profile.throttle.speedLimit",
+        "label": "Speed limit",
+        "modes": [
+          "Sports",
+          "Drive",
+          "Eco"
+        ],
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.<mode>.speedLimit"
+      },
+      {
+        "id": "profile.throttle.mode",
+        "label": "Throttle Mode: Speed-based / Power-based (DPC)",
+        "modes": [
+          "Sports",
+          "Drive",
+          "Eco"
+        ],
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.throttle.maxPower",
+        "label": "Max power",
+        "modes": [
+          "Sports",
+          "Drive",
+          "Eco"
+        ],
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.<mode>.maxPower"
+      },
+      {
+        "id": "profile.throttle.currentSmoothness",
+        "label": "Current smoothness",
+        "modes": [
+          "Sports",
+          "Drive",
+          "Eco"
+        ],
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.<mode>.smoothness"
+      },
+      {
+        "id": "profile.throttle.accelerationBoost",
+        "label": "Acceleration boost",
+        "modes": [
+          "Sports",
+          "Drive",
+          "Eco"
+        ],
+        "read": "candidate",
+        "write": "unmapped",
+        "note": "The visible control is present in all three modes; only Sports has an explicit candidate mapping."
+      },
+      {
+        "id": "profile.throttle.curveMode",
+        "label": "Speed-based curve and Power-based/DPC curve controls",
+        "modes": [
+          "Sports",
+          "Drive",
+          "Eco"
+        ],
+        "read": "raw-only",
+        "write": "unmapped",
+        "note": "Conditional curve builder and advanced points need discovery."
+      },
+      {
+        "id": "profile.throttle.enablePwmOvermodulation",
+        "label": "Enable PWM overmodulation",
+        "read": "raw-only",
+        "write": "unmapped",
+        "note": "Three controls co-vary across profiles and match six bits."
+      },
+      {
+        "id": "profile.throttle.useDpcSmoothing",
+        "label": "Use DPC smoothing",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.brake.minimumSpeed",
+        "label": "Brake min. speed",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.brake.curve",
+        "label": "Brake curve: Auto / Advanced",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.brake.buildCurve",
+        "label": "Build curve and advanced curve points",
+        "read": "not-captured",
+        "write": "unmapped",
+        "note": "Curve editor dialog was not captured."
+      },
+      {
+        "id": "profile.brake.overshootCurrent",
+        "label": "Brake overshoot current",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.brake.boost",
+        "label": "Brake boost",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.brake.autobraking",
+        "label": "Autobraking",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.motorStart.speed",
+        "label": "Motor start speed",
+        "read": "raw-only",
+        "write": "owner-blocked",
+        "note": "Never write 0; any later trial must preserve the existing 2 or use a higher value while owner is present."
+      },
+      {
+        "id": "profile.motorStart.negativeSpeeds",
+        "label": "Enable negative speeds",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.fieldWeakening.sports",
+        "label": "Enable in Sports mode",
+        "read": "raw-only",
+        "write": "unmapped",
+        "note": "Co-varies with two other switches in saved views."
+      },
+      {
+        "id": "profile.fieldWeakening.drive",
+        "label": "Enable in Drive mode",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.fieldWeakening.eco",
+        "label": "Enable in Eco mode",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.fieldWeakening.automatic",
+        "label": "Automatic mode",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.fieldWeakening.currentRiseLimit",
+        "label": "Current rise limit",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.cruise.mode",
+        "label": "Cruise control mode: Off / Time / Single tap / Double tap",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.cruise.throttleAdjust",
+        "label": "Increase/decrease CC speed with throttle",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.cruise.useThrottlePosition",
+        "label": "Use throttle position in speed-based",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.cruise.speedBasedDpc",
+        "label": "Speed-based CC in DPC mode",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.cruise.engageBeep",
+        "label": "Beep type when engaging",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.cruise.disengageBeep",
+        "label": "Beep type when disengaging",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.modes.entry",
+        "label": "Set mode when entering profile: Eco / Drive / Sports / Last",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.modes.disableEco",
+        "label": "Disable Eco mode",
+        "read": "raw-only",
+        "write": "unmapped",
+        "note": "Co-varies with two other switches in saved views."
+      },
+      {
+        "id": "profile.modes.disableDrive",
+        "label": "Disable Drive mode",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.modes.disableSports",
+        "label": "Disable Sport mode",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.lights.brakeMode.notBraking",
+        "label": "Brake light mode while not braking: Off / On / Flashing / Full brightness",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.lights.brakeMode.braking",
+        "label": "Brake light mode while braking: Off / On / Flashing / Full brightness",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.lights.brakeMode.notBrakingWithHeadlight",
+        "label": "Brake light mode while not braking with headlight on: Off / On / Flashing / Full brightness",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.lights.brakeMode.brakingWithHeadlight",
+        "label": "Brake light mode while braking with headlight on: Off / On / Flashing / Full brightness",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.lights.flashSpeed.notBraking",
+        "label": "Brake light flash speed while not braking",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.lights.flashSpeed.braking",
+        "label": "Brake light flash speed while braking",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.lights.smoothness",
+        "label": "Brake light smoothness",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.lights.alwaysOnHeadlight",
+        "label": "Always on headlight",
+        "read": "verified",
+        "write": "verified-restored",
+        "layoutRef": "profiles.alwaysOnHeadlight"
+      },
+      {
+        "id": "profile.ui.mainDash",
+        "label": "Main dash data",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.ui.idleDash",
+        "label": "Idle dash data",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.ui.alternatingDash",
+        "label": "Alternating dash data",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.ui.batteryBar",
+        "label": "Battery bar data",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.ui.entryBeep",
+        "label": "Beep type when entering profile",
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.entryBeep"
+      },
+      {
+        "id": "profile.ui.shutdownBeep",
+        "label": "No reboot/shutdown beep",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.ui.buttonActions.single",
+        "label": "Single-press actions",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.ui.buttonActions.double",
+        "label": "Double-press actions",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.ui.buttonActions.triple",
+        "label": "Triple-press actions",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.ui.buttonActions.quadruple",
+        "label": "Quadruple-press actions",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.currentLimits.torqueIq",
+        "label": "Max torque current (Iq)",
+        "read": "raw-only",
+        "write": "unmapped"
+      },
+      {
+        "id": "profile.currentLimits.fieldId",
+        "label": "Max field current (Id)",
+        "read": "raw-only",
+        "write": "unmapped"
+      }
+    ]
+  },
+  "limits": [
+    "Raw reads do not count as decoded reads.",
+    "Candidate reads do not count as verified reads.",
+    "No unmapped or candidate field may be added to the verified write builder from this ledger alone.",
+    "Never write any throttle or brake Hall-effect offset.",
+    "Never write motor-start speed 0; future writes require owner present, exact mapping, and value >= 2.",
+    "No pairing or reconnect until owner explicitly permits it.",
+    "No flashing or production integration."
+  ]
+}

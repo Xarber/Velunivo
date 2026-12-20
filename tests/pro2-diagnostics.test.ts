@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {cellSummary, decodeBattery, survey} from '../src/bluetooth/plugins/pro2Diagnostics';
 import {profileBooleanBitCandidates} from '../scripts/m365-inspection/profileBitCandidates';
 import {scalarWordCandidates} from '../scripts/m365-inspection/scalarCandidates';
@@ -19,6 +21,19 @@ test('Pro 2 layout keeps verified writes separate from candidate-only fields',()
   assert.equal(layout.global.normalShutdownMinutes.status,'verified-read-write-restore');
   assert.equal(layout.global.wheelSizeInches.status,'verified-write-restore-candidate-read');
   assert.equal(layout.profileCandidates.sports.speedLimit.status,'candidate-read');
+});
+
+test('Pro 2 mapping ledger has stable unique IDs and complete evidence states',()=>{
+  const ledger=JSON.parse(readFileSync(fileURLToPath(new URL('../docs/PRO2_MAPPING_LEDGER.json',import.meta.url)),'utf8'));
+  assert.equal(ledger.global.length,45);
+  assert.equal(ledger.perProfile.profiles.length,3);
+  assert.equal(ledger.perProfile.controls.length,51);
+  const ids=[...ledger.global,...ledger.perProfile.controls].map(({id})=>id);
+  assert.equal(new Set(ids).size,ids.length);
+  for(const control of [...ledger.global,...ledger.perProfile.controls]) {
+    assert.ok(ledger.readStates.includes(control.read),control.id);
+    assert.ok(ledger.writeStates.includes(control.write),control.id);
+  }
 });
 
 test('ten groups preserve ties and calculate unrounded deviations', () => {
