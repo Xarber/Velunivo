@@ -1,0 +1,122 @@
+[
+  {
+    "id": "UADS-QA-001",
+    "section": 42,
+    "title": "Regression tests",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review regression tests against docs/TESTING.md with target evidence",
+    "evidence": "docs/TESTING.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-SEC-001",
+    "section": 43,
+    "title": "Device trust boundaries",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review device trust boundaries against docs/SECURITY.md with target evidence",
+    "evidence": "docs/SECURITY.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-REL-001",
+    "section": 44,
+    "title": "Release identity",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review release identity against docs/RELEASES.md with target evidence",
+    "evidence": "docs/RELEASES.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-OPS-001",
+    "section": 45,
+    "title": "Deployment health",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review deployment health against docs/operations/MONITORING.md with target evidence",
+    "evidence": "docs/operations/MONITORING.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-DATA-001",
+    "section": 19,
+    "title": "Measured and candidate scooter data",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review measured and candidate scooter data against docs/M365_INSPECTION.md with target evidence",
+    "evidence": "docs/M365_INSPECTION.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-DOC-001",
+    "section": 4,
+    "title": "Project navigation",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review project navigation against docs/INDEX.md with target evidence",
+    "evidence": "docs/INDEX.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-DEV-001",
+    "section": 15,
+    "title": "Developer controls",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review developer controls against docs/features/DEVELOPER_IDEAS.md with target evidence",
+    "evidence": "docs/features/DEVELOPER_IDEAS.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-PLAT-001",
+    "section": 10,
+    "title": "Cross-platform behavior",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review cross-platform behavior against docs/TESTING.md with target evidence",
+    "evidence": "docs/TESTING.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-UI-001",
+    "section": 18,
+    "title": "Accessibility",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review accessibility against docs/TESTING.md with target evidence",
+    "evidence": "docs/TESTING.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-DIST-001",
+    "section": 25,
+    "title": "Release distribution",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Review release distribution against docs/RELEASES.md with target evidence",
+    "evidence": "docs/RELEASES.md",
+    "gate": "release review",
+    "dependencies": [],
+    "exception": "owner approval required"
+  }
+]

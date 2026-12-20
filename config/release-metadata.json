@@ -1,0 +1,1 @@
+{"integration":"development","prerelease":"testing","stable":"main","version":"package.json","workflow":".github/workflows/release.yml","metadataTag":"1.0","identity":["version","channel","commit","buildNumber","deliveryId"]}

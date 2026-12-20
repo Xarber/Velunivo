@@ -1,0 +1,2 @@
+# Evidence registry
+The [registry](../config/uads-requirements.json) tracks the current subset by section of the owner-supplied 52-section baseline. The repository standards snapshot predates that baseline. Run node scripts/validate-uads.mjs to validate structure, paths and identifiers. Pending entries require functional evidence. No automatic waiver applies. Existing development branch and unsigned signing rules are documented in AGENTS.md. Expand coverage as other areas are verified.

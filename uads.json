@@ -1,0 +1,98 @@
+{
+  "manifestVersion": 1,
+  "uadsVersion": "owner-sections-0-52",
+  "project": {
+    "name": "Velunivo",
+    "repository": "Xarber/Velunivo",
+    "profiles": [
+      "mobile-app",
+      "web-app"
+    ],
+    "framework": "Expo 57",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "hosting": "X-Center"
+  },
+  "features": [
+    "BLE",
+    "PWA",
+    "PeerServer",
+    "X-Center ID"
+  ],
+  "distribution": [
+    "GitHub Releases",
+    "AltSource",
+    "Obtainium"
+  ],
+  "quality": [
+    "lint",
+    "typecheck",
+    "test"
+  ],
+  "requirements": [
+    {
+      "id": "UADS-QA-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/TESTING.md"
+    },
+    {
+      "id": "UADS-SEC-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/SECURITY.md"
+    },
+    {
+      "id": "UADS-REL-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/RELEASES.md"
+    },
+    {
+      "id": "UADS-OPS-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/operations/MONITORING.md"
+    },
+    {
+      "id": "UADS-DATA-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/M365_INSPECTION.md"
+    },
+    {
+      "id": "UADS-DOC-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/INDEX.md"
+    },
+    {
+      "id": "UADS-DEV-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features/DEVELOPER_IDEAS.md"
+    },
+    {
+      "id": "UADS-PLAT-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/TESTING.md"
+    },
+    {
+      "id": "UADS-UI-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/TESTING.md"
+    },
+    {
+      "id": "UADS-DIST-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/RELEASES.md"
+    }
+  ],
+  "exceptions": []
+}

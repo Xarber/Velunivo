@@ -1,12 +1,12 @@
 name: Verify
 on:
   pull_request:
-    branches: [main, testing]
+    branches: [main, testing, development]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   check:
-    if: github.head_ref != 'development'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,10 +15,24 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: node scripts/validate-uads.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - run: node --import tsx --experimental-test-coverage --test-coverage-include='**/pro2Diagnostics.ts' --test-coverage-lines=80 --test-coverage-branches=70 --test tests/pro2-diagnostics.test.ts
+      - run: npm audit --omit=dev --audit-level=high
+  exports:
+    if: github.event_name == 'pull_request' && github.base_ref != 'development' && github.head_ref != 'development'
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - run: node scripts/generate-pwa.mjs
       - run: npx expo export --platform web --output-dir dist
       - run: node scripts/build-pwa.mjs dist

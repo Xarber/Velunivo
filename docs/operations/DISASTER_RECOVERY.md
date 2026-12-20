@@ -1,0 +1,2 @@
+# Recovery
+Retain the prior validated static release. Restore its selector on failure and repeat [verification](MONITORING.md) without restarting healthy signaling. Static delivery targets the last validated revision within one hour. This target is untested. Account storage recovery requires separately verified backups and an isolated restore before replacement. Diagnostic observations cannot restore scooter configuration.

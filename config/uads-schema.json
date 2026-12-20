@@ -1,0 +1,154 @@
+{
+  "type": "object",
+  "properties": {
+    "manifestVersion": {
+      "const": 1
+    },
+    "uadsVersion": {
+      "const": "owner-sections-0-52"
+    },
+    "project": {
+      "const": {
+        "name": "Velunivo",
+        "repository": "Xarber/Velunivo",
+        "profiles": [
+          "mobile-app",
+          "web-app"
+        ],
+        "framework": "Expo 57",
+        "platforms": [
+          "ios",
+          "android",
+          "web"
+        ],
+        "hosting": "X-Center"
+      }
+    },
+    "features": {
+      "const": [
+        "BLE",
+        "PWA",
+        "PeerServer",
+        "X-Center ID"
+      ]
+    },
+    "distribution": {
+      "const": [
+        "GitHub Releases",
+        "AltSource",
+        "Obtainium"
+      ]
+    },
+    "quality": {
+      "const": [
+        "lint",
+        "typecheck",
+        "test"
+      ]
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^UADS-[A-Z]+-[0-9]{3}$"
+          },
+          "applicability": {
+            "enum": [
+              "required",
+              "conditional",
+              "optional",
+              "not-applicable"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "passed",
+              "blocked",
+              "failed",
+              "not-applicable"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "applicability",
+          "status",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "risk": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mitigation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approvedAt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiresAt": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "reason",
+          "risk",
+          "mitigation",
+          "approval",
+          "approvedAt",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "manifestVersion",
+    "uadsVersion",
+    "project",
+    "features",
+    "distribution",
+    "quality",
+    "requirements",
+    "exceptions"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}
