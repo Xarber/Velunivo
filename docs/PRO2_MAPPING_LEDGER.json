@@ -671,5 +671,39 @@
     "Never write motor-start speed 0; future writes require owner present, exact mapping, and value >= 2.",
     "No pairing or reconnect until owner explicitly permits it.",
     "No flashing or production integration."
+  ],
+  "notYetEnumeratedOperations": [
+    {
+      "id": "profile.actions.rename",
+      "label": "Profile action: rename",
+      "scope": "each of profiles 1–3",
+      "read": "not-captured",
+      "write": "unmapped",
+      "note": "Profile actions menu was collapsed in saved snapshots."
+    },
+    {
+      "id": "profile.actions.copyInto",
+      "label": "Profile action: copy settings into another profile",
+      "scope": "each of profiles 1–3",
+      "read": "not-captured",
+      "write": "unmapped",
+      "note": "Profile actions menu was collapsed in saved snapshots."
+    },
+    {
+      "id": "profile.actions.reset",
+      "label": "Profile action: reset profile settings",
+      "scope": "each of profiles 1–3",
+      "read": "not-captured",
+      "write": "unmapped",
+      "note": "Profile actions menu was collapsed in saved snapshots."
+    },
+    {
+      "id": "global.configActions",
+      "label": "Scooter-wide Config actions menu",
+      "scope": "global",
+      "read": "not-captured",
+      "write": "unmapped",
+      "note": "Config actions menu was collapsed; entries and effects are unknown."
+    }
   ]
 }

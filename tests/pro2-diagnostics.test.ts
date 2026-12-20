@@ -28,11 +28,30 @@ test('Pro 2 mapping ledger has stable unique IDs and complete evidence states',(
   assert.equal(ledger.global.length,45);
   assert.equal(ledger.perProfile.profiles.length,3);
   assert.equal(ledger.perProfile.controls.length,51);
-  const ids=[...ledger.global,...ledger.perProfile.controls].map(({id})=>id);
+  assert.equal(ledger.notYetEnumeratedOperations.length,4);
+  const controls=[...ledger.global,...ledger.perProfile.controls,...ledger.notYetEnumeratedOperations];
+  const ids=controls.map(({id})=>id);
   assert.equal(new Set(ids).size,ids.length);
-  for(const control of [...ledger.global,...ledger.perProfile.controls]) {
+  for(const control of controls) {
     assert.ok(ledger.readStates.includes(control.read),control.id);
     assert.ok(ledger.writeStates.includes(control.write),control.id);
+    if(control.layoutRef) {
+      const refs=control.layoutRef.includes('<mode>')
+        ? ['sports','drive','eco'].map(mode=>control.layoutRef.replace('<mode>',mode))
+        : [control.layoutRef];
+      for(const path of refs) {
+        let target:unknown=PRO2_SHFW_3124_LAYOUT;
+        for(const key of (path as string).split('.')) {
+          target=target!==null&&typeof target==='object'&&key in target ? (target as Record<string,unknown>)[key] : undefined;
+        }
+        assert.notEqual(target,undefined,`${control.id} references unknown layout path ${path}`);
+        const status=(target as {status?:string}).status;
+        if(control.read==='verified') assert.match(status??'',/verified/,control.id);
+        if(control.read==='candidate') assert.match(status??'',/candidate/,control.id);
+        if(control.write==='owner-blocked') assert.match(status??'',/owner-protected/,control.id);
+        if(control.write==='verified-restored') assert.match(status??'',/verified/,control.id);
+      }
+    }
   }
 });
 
