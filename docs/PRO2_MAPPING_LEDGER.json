@@ -401,8 +401,10 @@
       {
         "id": "profile.brake.minimumSpeed",
         "label": "Brake min. speed",
-        "read": "raw-only",
-        "write": "unmapped"
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.braking.minimumSpeed",
+        "note": "Low byte at relative word 27 is 2 in all profiles, matching the saved Utility value. Other words also contain 2; the paired overshoot match strengthens this candidate but no one-field change was captured."
       },
       {
         "id": "profile.brake.curve",
@@ -420,8 +422,10 @@
       {
         "id": "profile.brake.overshootCurrent",
         "label": "Brake overshoot current",
-        "read": "raw-only",
-        "write": "unmapped"
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.braking.overshootCurrent",
+        "note": "High byte at relative word 27 is 55 in all profiles, matching the saved Utility value and sharing a word with the minimum-speed candidate. No one-field change was captured."
       },
       {
         "id": "profile.brake.boost",
@@ -659,14 +663,18 @@
       {
         "id": "profile.currentLimits.torqueIq",
         "label": "Max torque current (Iq)",
-        "read": "raw-only",
-        "write": "unmapped"
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.currentLimits.torqueIq",
+        "note": "High byte at relative word 31 is 65 in all profiles, matching the saved Utility value. One static configuration only."
       },
       {
         "id": "profile.currentLimits.fieldId",
         "label": "Max field current (Id)",
-        "read": "raw-only",
-        "write": "unmapped"
+        "read": "candidate",
+        "write": "unmapped",
+        "layoutRef": "profileCandidates.currentLimits.fieldId",
+        "note": "Low byte at relative word 31 is 30 in all profiles, matching the saved Utility value. One static configuration only."
       }
     ]
   },

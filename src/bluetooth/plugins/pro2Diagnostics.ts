@@ -101,6 +101,8 @@ function editorCandidates(words: number[]) {
   const entrySoundCode=words[candidates.entryBeep.relativeWord] >>> 8;
   const mainIdleWord=words[candidates.display.mainAndIdle.relativeWord];
   const alternatingWord=words[candidates.display.alternating.relativeWord];
+  const brakingWord=words[candidates.braking.minimumSpeed.relativeWord];
+  const currentLimitWord=words[candidates.currentLimits.torqueIq.relativeWord];
   return {
     sports: {...mode(candidates.sports), boostPercent: words[candidates.sports.accelerationBoost.relativeWord] >>> 8},
     drive: mode(candidates.drive),
@@ -113,5 +115,7 @@ function editorCandidates(words: number[]) {
       alternating:{code:alternatingWord&255,label:displayLabel(alternatingWord&255)},
       alternatingSourceCode:alternatingWord>>>8,
     },
+    brakingCandidates:{minimumSpeedValue:brakingWord&255,overshootCurrentValue:brakingWord>>>8},
+    currentLimitCandidates:{torqueIqValue:currentLimitWord>>>8,fieldIdValue:currentLimitWord&255},
   };
 }

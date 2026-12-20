@@ -37,6 +37,14 @@ export const PRO2_SHFW_3124_LAYOUT = Object.freeze({
       alternating:Object.freeze({relativeWord:23,representation:'low-byte',status:'candidate-read' as const}),
       knownLabels:Object.freeze({0:'Off',5:'Speed (km/h)',8:'Battery level'}),
     }),
+    braking:Object.freeze({
+      minimumSpeed:Object.freeze({relativeWord:27,representation:'low-byte',status:'candidate-read' as const}),
+      overshootCurrent:Object.freeze({relativeWord:27,representation:'high-byte',status:'candidate-read' as const}),
+    }),
+    currentLimits:Object.freeze({
+      torqueIq:Object.freeze({relativeWord:31,representation:'high-byte',status:'candidate-read' as const}),
+      fieldId:Object.freeze({relativeWord:31,representation:'low-byte',status:'candidate-read' as const}),
+    }),
   }),
 });
 
