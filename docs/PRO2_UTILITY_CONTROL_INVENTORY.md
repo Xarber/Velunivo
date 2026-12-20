@@ -1,0 +1,40 @@
+# Pro 2 Utility control inventory
+
+This is the UI-level checklist extracted from the owner's December ScooterHacking Utility 4.3.1 session. It records labels and scopes only, not saved setting values or raw configuration. Utility implementation code was not inspected or copied. The inventory says what must be covered; it does not prove that the local probe can read, decode, or write each control.
+
+Evidence state is tracked in the [field coverage matrix](PRO2_SETTINGS_COVERAGE.md). “Candidate read” means a passive value comparison only. No UI item becomes writeable from this inventory alone.
+
+## Scooter-wide pages
+
+| Utility page | Visible controls and choices to account for | Mapping status |
+| --- | --- | --- |
+| Profile triggers | Active profile; three custom profile combinations; boot profile; boot with brake; boot with throttle; boot with brake and throttle; brake plus button; brake plus double button; hold brake plus throttle | Active profile selector has a live write/read/restore trial. Other triggers remain raw or conditional; custom-combination subdialogs need separate enumeration. |
+| System settings | Normal and locked auto-shutdown; tail-light brightness; version spoofing for BLE, DRV and BMS; other system toggles; error suppression selections; PWM frequency; precise ADC resistor divider voltage and reset | Shutdown values are write/read/restore tested. Tail brightness, version overrides, other toggles, error bits, PWM and ADC are not fully mapped. |
+| Motor settings | Wheel size; other motor settings | Wheel size is a passive candidate read. Other motor toggle and write semantics are unknown. |
+| Hall sensor settings | Minimum/maximum throttle values; minimum/maximum brake values | Candidate raw words only; no live writes. |
+| Speed control settings | Constant Kp, Ki and Kd; lower limit | Candidate gain correlations exist; lower-limit and exact field semantics remain unresolved. |
+| BMS emulation | Battery configuration, with additional conditional values to enumerate | Battery configuration selector is unmapped. Do not write it. Battery telemetry readouts are documented separately. |
+
+## Profile pages, repeated for Profiles 1–3
+
+| Profile page | Visible controls and conditional choices | Mapping status |
+| --- | --- | --- |
+| Throttle | Sports, Drive and Eco subpages; speed limit; speed-based versus power-based/DPC; maximum power; current smoothness; acceleration boost; all-modes/shared controls; additional switches | Speed limit, smoothing, maximum power and Sports boost have passive candidate correlations across all nine profile/mode pages. Speed-versus-power selection and conditional/shared fields remain unmapped. |
+| Brake | Minimum speed; Auto/Advanced curve; curve builder; brake overshoot current; brake boost; autobraking | Raw only; curve builder and advanced curve points need separate enumeration. No writes. |
+| Motor start speed | Start-speed value and an additional toggle | Raw only; toggle label/semantics and units need further evidence. |
+| Field weakening | Enable by mode; mode-specific switches; current rise limit | Raw only; this setting may affect hardware stress. No writes until semantics and recovery are independently established. |
+| Cruise control | Off, Time, Single tap, Double tap; three switches; engaging and disengaging beep choices | Raw only; exact toggle labels, state encodings and dependencies need mapping. |
+| Modes | Eco, Drive, Sports or Last on profile entry; three mode-related switches | Ordinary controller riding mode is read/button-verified separately. These profile-entry and disable settings are unmapped; no mode write. |
+| Lights | Brake light mode while not braking, while braking, and both cases with headlight on; four choices per condition (Off/On/Flashing/Full brightness); flash speeds; smoothness; Always-on headlight | Always-on flag bit 2 is independently read/write/restored on all profiles. One other bit trial on Profile 3 is unclassified. Other choices and fields remain raw/unmapped. |
+| User interface | Main, idle and alternating dash data; battery bar data; entry beep; power-button actions; single, double, triple and quadruple press mappings | Raw only, except entry-beep passive profile correlation. No dashboard or button-action writes. |
+| Current limits | Maximum torque current (Iq); maximum field current (Id) | Raw only. High consequence; no writes. |
+
+The December session contains 42 accessibility snapshots: 27 profile-section views, nine profile-mode throttle views, and six scooter-wide global views. It does not show every possible hidden dialog, curve editor, dropdown value, or disabled conditional panel. Those are explicit remaining discovery work, not assumed absent.
+
+## Separate command and telemetry surface
+
+Device details, rename, region, activation, locking, automation, power/reboot/ping and custom commands need their own request/response and side-effect map. A Utility menu entry does not prove an independent command path. Battery status, pack, cell groups, specification and usage are readout groups in the [coverage matrix](PRO2_SETTINGS_COVERAGE.md); battery emulation/configuration controls remain a separate write scope.
+
+## Acceptance rule
+
+For each visible control and each applicable profile/mode, record the exact firmware/model scope, conditional visibility, raw field/address, encoding, units, range, labels, source captures, confidence, and independent read/write evidence. Configuration writes require a one-field mutation, full baseline and restoration readback. Unnamed or conditionally hidden controls stay explicitly unresolved. Never use a saved profile copy or whole-block write as a shortcut.
