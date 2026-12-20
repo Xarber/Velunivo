@@ -13,7 +13,7 @@ The probe currently requires a complete 256-word survey, validates a candidate S
 
 ## Current hardware evidence
 
-The latest live survey at 14:23 UTC returned 26/26 configuration blocks and 5/5 battery responses. It read Profile 3, Eco (`0x75=1`), normal shutdown 30, locked shutdown disabled (`0`), and all three Always-on-headlight flags off. The owner had confirmed both lamps off after the prior trial; no scooter settings changed afterward. Speed was zero. Chrome later restarted and the reopened probe's Bluetooth chooser closed without finding a device, so the survey is a point-in-time baseline, not evidence of a current connection or complete field coverage.
+The latest live survey at 16:01 UTC returned 26/26 configuration blocks and 5/5 battery responses with one retry and zero failures. It read Profile 3 and Sports (`0x75=2`), with speed zero. The wheel-size write trial below was restored and a full capture comparison found no configuration-word or ordinary-mode differences from the 15:58 pre-test baseline. Both raw captures are preserved in the owner's context folder, outside Git.
 
 ## Matrix
 
@@ -30,10 +30,11 @@ The latest live survey at 14:23 UTC returned 26/26 configuration blocks and 5/5 
 | Profile triggers | Active switch, three combinations, boot modifiers, brake/button, brake/throttle shortcuts | Raw blocks, not decoded exhaustively | Unmapped | Map trigger enable/value pairs and interactions; do not activate unverified combinations on hardware |
 | Global shutdown | Normal and locked shutdown timers | Decoded and Utility-correlated | Verified, restored 30→29→30 and 0→10→0 | Acknowledge and restoration remain readback-based because command ACK timed out |
 | Global lighting/system | Tail brightness, autobrake light, version overrides, charging mode, key, error groups, PWM frequency, ADC divider | Tail brightness candidate at word 246; remaining fields raw or unclear | Unmapped | Differentially map each control, bit field and conditional state |
-| Global motor/input | Wheel size, motor idle behavior, throttle/brake endpoints | Candidate wheel size at word 249, endpoints words 244/245; some correlations only | Unmapped | Confirm every value/range and exact field encoding before writes |
+| Global motor/input | Wheel size, motor idle behavior, throttle/brake endpoints | Wheel size word 249 scaled by 0.1 and throttle/brake endpoints words 244/245 are passive candidates | Wheel size independently changed 9.5→9.4 and restored 9.4→9.5; both full readbacks showed only word 249 changed during the trial, with a final zero-difference comparison against the pre-test baseline. Both requests timed out waiting for an ACK. Motor-idle and endpoint writes remain untested | Map and test the remaining fields individually |
 | Global speed/current/battery configuration | PID terms, lower limit, BMS emulation selector | Candidate control gains words 242/243; remaining fields raw or unclear | Unmapped | Map all controls; keep motor-affecting values read-only until exact and safe rollback is proven |
 | Device/global commands | Details, naming, region, activation, lock, automation, power, reboot/ping, custom command, config/profile menus | Utility UI inventory exists; independent command semantics are not equivalent to settings words | Rename was tested in Utility only and original returned after reconnect/reboot. Other commands not independently tested | Separately map commands, responses, side effects and authentication. Do not equate menu visibility with BLE support |
 | Battery/BMS readouts | Status, pack, ten cell groups, specification/capacity, usage/cycles/sessions | Status, pack, cells and specification decoded in probe. Latest usage reply failed; earlier passes returned it. Hardware revision, nominal voltage and some estimates unresolved | No battery writes requested or allowed in this scope | Improve retry/validity evidence; keep battery configuration selector separate and read-only until mapped |
+| Complete raw configuration window | Every address 0–255 | Current capture merges to all 256 little-endian words; `survey` now exposes an address-keyed `rawWordMap` in addition to profile/global slices | No blanket write path or address semantics implied | Continue mapping every Utility control to exact address/mask/scale and verify reads in each profile/mode |
 
 ## Completion gates
 
@@ -56,7 +57,9 @@ All three profiles and every global/command section must pass applicable read an
 - Riding-mode state is read and button-verified; a riding-mode Bluetooth write has not been tested.
 - The raw request path has no accepted ACK in the live writes observed so far.
 - The latest complete battery snapshot returned 5/5 groups. This does not resolve other battery metrics' semantic accuracy or firmware-specific configuration fields.
-- There is no full profile-copy/reset evidence, and no global field beyond the scoped timers has a verified write.
+- There is no full profile-copy/reset evidence. One additional global field, wheel size, was tested as 9.5→9.4→9.5 while stationary. Both writes timed out waiting for an ACK; independent full reads confirmed the requested temporary and restored values. The final full capture matched the baseline, with no collateral word or mode changes. Private captures remain outside Git.
+- One additional global write family, wheel size, was tested as 9.5→9.4→9.5 while stationary. Each request timed out waiting for an ACK; independent full reads confirmed the requested values and the final full capture matched the baseline. No other word or mode changed. Private captures remain outside Git.
+- Raw read access now preserves the complete validated 256-word window by address. This is not complete semantic decoding or write support.
 - This matrix is research and test tooling only; no production Velunivo integration, deployment, or firmware flashing is in scope.
 
 ## External mapping leads

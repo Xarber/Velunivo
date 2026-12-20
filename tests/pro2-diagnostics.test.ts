@@ -34,6 +34,9 @@ test('configuration interpretation requires complete, consistent windows and bou
   assert.deepEqual(result.profiles.map(p => p.alwaysOnHeadlight), [false,true,false]);
   assert.equal(result.lockedMinutes,0);
   assert.equal(result.globalWords.length,78);
+  assert.equal(Object.keys(result.rawWordMap).length,256);
+  assert.equal(result.rawWordMap[0],0xfaaf);
+  assert.equal(result.rawWordMap[255],0);
   assert.equal(survey({}),null);
   assert.equal(survey({base:block(),bad:{register:178,bytes:[3,0]}}),null);
   assert.equal(survey({bad:{register:-1,bytes:[]}}),null);
@@ -66,9 +69,9 @@ test('all profile mode candidates preserve the three mode offsets and scale maxi
   const starts = [1,60,119];
   for (let profile=0; profile<3; profile++) {
     const start=starts[profile];
-    w[start+16]=((1000+profile*100)<<8) | (40-profile*10);
-    w[start+17]=((300+profile*100)<<8) | (23-profile*3);
-    w[start+18]=((100+profile*100)<<8) | (10-profile*2);
+    w[start+16]=(((1000+profile*100)/100)<<8) | (40-profile*10);
+    w[start+17]=(((300+profile*100)/100)<<8) | (23-profile*3);
+    w[start+18]=(((100+profile*100)/100)<<8) | (10-profile*2);
     w[start+3]=1500+profile*100; w[start+7]=2000; w[start+11]=3000;
     w[start+32]=((5+profile)<<8);
   }

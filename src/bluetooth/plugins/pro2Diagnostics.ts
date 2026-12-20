@@ -65,6 +65,10 @@ export function survey(blocks: Record<string, ConfigBlock>) {
   const december = versionCandidate === '3.12.4';
   return {
     provenance: 'candidate mapping; firmware-specific verification incomplete', versionCandidate,
+    // Preserve the complete observed 8-bit SHFW word-address window. These
+    // values are raw little-endian words; unknown addresses intentionally have
+    // no inferred setting names or write semantics.
+    rawWordMap: Object.fromEntries(words.map((value, address) => [address, value])),
     globalCandidates: december ? {
       wheelInches: words[249] / 10, tailLightPercent: words[246],
       throttleEndpoints: [words[244] & 255, words[244] >>> 8],
