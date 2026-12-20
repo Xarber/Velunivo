@@ -81,10 +81,10 @@ export function survey(blocks: Record<string, ConfigBlock>) {
 // Cross-sectional correlations only. Values that did not vary across the
 // three profiles cannot independently identify the encoding or scale.
 function editorCandidates(words: number[]) {
-  const mode = (limitIndex: number, curveEnd: number) => ({
+  const mode = (limitIndex: number, maxPowerIndex: number) => ({
     speedLimitKmh: words[limitIndex] & 255,
     smoothnessMA: (words[limitIndex] >>> 8) * 100,
-    curveEndpointA: words[curveEnd] / 100,
+    maxPowerA: words[maxPowerIndex] / 100,
   });
   return {
     sports: {...mode(16, 11), boostPercent: words[32] >>> 8},

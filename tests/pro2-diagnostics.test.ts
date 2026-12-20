@@ -53,10 +53,29 @@ test('editor correlations are firmware-specific, profile-relative and separate f
   assert.equal(decoded.globalCandidates?.wheelInches,8.5);
   assert.deepEqual(decoded.globalCandidates?.throttleEndpoints,[34,170]);
   assert.equal(decoded.profiles[0].editorCandidates?.sports.speedLimitKmh,0);
-  assert.equal(decoded.profiles[1].editorCandidates?.eco.curveEndpointA,11);
+  assert.equal(decoded.profiles[1].editorCandidates?.eco.maxPowerA,11);
   assert.deepEqual(decoded.profiles[1].editorCandidates?.sports,
-    {speedLimitKmh:18,smoothnessMA:500,curveEndpointA:0,boostPercent:9});
+    {speedLimitKmh:18,smoothnessMA:500,maxPowerA:0,boostPercent:9});
   w[240] = 2;
   assert.equal(read().profiles[1].editorCandidates,null);
   assert.equal(read().globalCandidates,null);
+});
+
+test('all profile mode candidates preserve the three mode offsets and scale maximum power in amperes', () => {
+  const w = Array(256).fill(0); w[0] = 0xfaaf; w[178] = 3; w.splice(238,3,3,12,4);
+  const starts = [1,60,119];
+  for (let profile=0; profile<3; profile++) {
+    const start=starts[profile];
+    w[start+16]=((1000+profile*100)<<8) | (40-profile*10);
+    w[start+17]=((300+profile*100)<<8) | (23-profile*3);
+    w[start+18]=((100+profile*100)<<8) | (10-profile*2);
+    w[start+3]=1500+profile*100; w[start+7]=2000; w[start+11]=3000;
+    w[start+32]=((5+profile)<<8);
+  }
+  const decoded=survey({window:{register:0,bytes:Array.from(bytes(...w))}})!;
+  assert.deepEqual(decoded.profiles.map(profile=>profile.editorCandidates), [
+    {sports:{speedLimitKmh:40,smoothnessMA:1000,maxPowerA:30,boostPercent:5},drive:{speedLimitKmh:23,smoothnessMA:300,maxPowerA:20},eco:{speedLimitKmh:10,smoothnessMA:100,maxPowerA:15},entrySoundCode:0},
+    {sports:{speedLimitKmh:30,smoothnessMA:1100,maxPowerA:30,boostPercent:6},drive:{speedLimitKmh:20,smoothnessMA:400,maxPowerA:20},eco:{speedLimitKmh:8,smoothnessMA:200,maxPowerA:16},entrySoundCode:0},
+    {sports:{speedLimitKmh:20,smoothnessMA:1200,maxPowerA:30,boostPercent:7},drive:{speedLimitKmh:17,smoothnessMA:500,maxPowerA:20},eco:{speedLimitKmh:6,smoothnessMA:300,maxPowerA:17},entrySoundCode:0},
+  ]);
 });
