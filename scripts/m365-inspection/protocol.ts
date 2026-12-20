@@ -65,9 +65,12 @@ export function parseRawSHFWBody(text: string): Uint8Array {
   }
   const bytes = Uint8Array.from(tokens, token => Number.parseInt(token.replace(/^0x/i, ''), 16));
   if (bytes[0] !== 0x20 || ![0x31, 0x32].includes(bytes[1])) throw new Error('Only SHFW UART read/write requests are accepted');
-  if (bytes[3] < 1 || bytes[3] > 58) throw new Error('Declared data length is outside the request limit');
   if (bytes[1] === 0x31 && (bytes.length !== 5 || bytes[4] !== 0)) throw new Error('SHFW read request shape is invalid');
-  if (bytes[1] === 0x32 && bytes.length !== 4 + bytes[3]) throw new Error('SHFW write length does not match the supplied bytes');
+  // Reads carry a byte count and a zero terminator. Writes carry data directly
+  // after the register. A prior experiment showed that treating byte 3 as a
+  // write length stores it in the scooter's setting value.
+  if (bytes[1] === 0x31 && (bytes[3] < 1 || bytes[3] > 58)) throw new Error('Declared read length is outside the request limit');
+  if (bytes[1] === 0x32 && bytes.length < 5) throw new Error('SHFW write requires at least one data byte');
   return bytes;
 }
 

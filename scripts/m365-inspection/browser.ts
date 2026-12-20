@@ -56,7 +56,7 @@ connect.onclick = () => {
       if (attempt !== generation || controller.signal.aborted) return;
       uart = authenticated;
       read.disabled = false; sendRaw.disabled = !rawConsent.checked;
-      message('Authenticated. Ready for allowlisted read-only inspection.');
+      message('Authenticated. Ready for independent reads and experimental one-shot SHFW requests.');
     } catch (error) {if (attempt !== generation) return; await close(); failure(error);}
   })();
 };
@@ -96,7 +96,7 @@ disconnect.onclick = () => {void close().then(() => message('Disconnected. Pairi
 download.onclick = () => {
   if (!result) return;
   const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
-  const a = document.createElement('a'); a.href = url; a.download = `velunivo-readonly-${Date.now()}.json`; a.click();
+  const a = document.createElement('a'); a.href = url; a.download = `velunivo-pro2-inspection-${Date.now()}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 window.addEventListener('pagehide', () => {void close(); credentials.clear();});
