@@ -25,7 +25,7 @@ export type ObservedProfile = {
  curves:{eco:number[];drive:number[];sports:number[];brake:number[]};
 };
 export function decodeObservedProfile(words:readonly number[]):ObservedProfile {
- if(words.length!==59 || words.some(w=>!Number.isInteger(w)||w<0||w>65535))throw new Error('Expected 59 unsigned profile words');
+ if(words.length!==59 || Array.from(words).some(w=>!Number.isInteger(w)||w<0||w>65535))throw new Error('Expected 59 unsigned profile words');
  const values:Record<string,number>={},booleans:Record<string,boolean>={};
  for(const [name,index,part,multiplier=1,offset=0] of fields){const raw=part==='lo'?words[index]&255:words[index]>>>8;values[name]=raw*multiplier+offset;}
  for(const [name,index,bit,inverted=false] of flags){const enabled=Boolean(words[index]&(1<<bit));booleans[name]=inverted?!enabled:enabled;}
@@ -40,7 +40,7 @@ export type ObservedGlobal = {
  customProfiles:number[][];
 };
 export function decodeObservedGlobal(words:readonly number[]):ObservedGlobal {
- if(words.length!==77 || words.some(w=>!Number.isInteger(w)||w<0||w>65535))throw new Error('Expected 77 unsigned global words');
+ if(words.length!==77 || Array.from(words).some(w=>!Number.isInteger(w)||w<0||w>65535))throw new Error('Expected 77 unsigned global words');
  const value:Record<string,number>={};
  const names=['selectedProfile','bootProfile','brakeProfile','throttleProfile','brakeThrottleProfile','brakeButtonProfile','brakeDoubleButtonProfile','throttleBrakeProfile'];
  names.forEach((name,index)=>{value[name]=words[index];});

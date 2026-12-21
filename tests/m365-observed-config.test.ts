@@ -10,7 +10,7 @@ test('research profile decoder keeps bytes, flags and scaling distinct',()=>{
  assert.equal(result.values.motorStartSpeed,2);assert.equal(result.values.brakeBoost,10);assert.equal(result.values.brakeFlashDriving,111);
  assert.equal(result.values.dashSpeed,8);assert.equal(result.values.dashIdle,5);assert.equal(result.flags.alwaysOnHeadlight,true);assert.equal(result.flags.sportsSpeedBased,true);assert.equal(result.flags.dpcSmoothing,true);
  assert.equal(result.values.buttonSingle,1);assert.equal(result.values.buttonDouble,2);
- assert.throws(()=>decodeObservedProfile(words.slice(1)),/59 unsigned/);words[3]=65536;assert.throws(()=>decodeObservedProfile(words),/59 unsigned/);
+ assert.throws(()=>decodeObservedProfile(words.slice(1)),/59 unsigned/);assert.throws(()=>decodeObservedProfile(Array(59)),/59 unsigned/);words[3]=65536;assert.throws(()=>decodeObservedProfile(words),/59 unsigned/);
 });
 
 test('research global decoder distinguishes Hall inputs, packed limits and scaled fields',async()=>{
@@ -20,5 +20,5 @@ test('research global decoder distinguishes Hall inputs, packed limits and scale
  assert.equal(result.values.selectedProfile,3);assert.equal(result.values.speedKd,15);assert.equal(result.values.speedLowerLimit,-2);
  assert.equal(result.values.minBrakeHall,55);assert.equal(result.values.maxBrakeHall,183);assert.equal(result.values.minThrottleHall,34);assert.equal(result.values.maxThrottleHall,166);
  assert.equal(result.values.wheelSize,9.5);assert.equal(result.values.cellMinVoltage,3.1);assert.equal(result.values.cellMaxVoltage,4.15);assert.equal(result.flags.noBrakeLightOnRelease,true);
- assert.throws(()=>decodeObservedGlobal(words.slice(1)),/77 unsigned/);
+ assert.throws(()=>decodeObservedGlobal(words.slice(1)),/77 unsigned/);assert.throws(()=>decodeObservedGlobal(Array(77)),/77 unsigned/);
 });
