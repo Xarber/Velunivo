@@ -2,7 +2,7 @@
 // Offline candidate planning only; no BLE sender or automatic recovery.
 import {observedThreeActionTrigger} from './customTriggerCandidate';
 import {parseRawSHFWBody} from './protocol';
-export type TriggerAction = 'brake' | 'throttle';
+export type TriggerAction = 'brake' | 'throttle' | 'button-single' | 'button-double';
 export type TriggerPlanStep = {purpose:string; request:Uint8Array};
 
 /**
@@ -12,8 +12,8 @@ export type TriggerPlanStep = {purpose:string; request:Uint8Array};
 export function customTriggerCandidatePlan(input:{slot:1|2; original:readonly number[]; target:1|2|3; actions:readonly [TriggerAction,TriggerAction,TriggerAction]}):{steps:TriggerPlanStep[];recovery:TriggerPlanStep[]} {
  const {slot,original,target,actions}=input;
  if((slot!==1&&slot!==2)||!observedThreeActionTrigger(original))throw new Error('A known observed slot and baseline record are required');
- if(![1,2,3].includes(target)||actions.length!==3||Array.from(actions).some(a=>a!=='brake'&&a!=='throttle'))throw new Error('Invalid target or actions');
- const actionCode=(a:TriggerAction)=>a==='brake'?1:2;
+ if(![1,2,3].includes(target)||actions.length!==3||Array.from(actions).some(a=>!['brake','throttle','button-single','button-double'].includes(a)))throw new Error('Invalid target or actions');
+ const actionCode=(a:TriggerAction)=>({brake:1,throttle:2,'button-single':3,'button-double':4})[a];
  const word0=target | (actionCode(actions[0])<<8) | (actionCode(actions[1])<<12), word1=actionCode(actions[2]);
  const address=0xba+(slot-1)*4, h=(n:number)=>n.toString(16).padStart(2,'0');
  const write=(purpose:string,a:number,value:number):TriggerPlanStep=>({purpose,request:parseRawSHFWBody(`20 32 ${h(a)} ${h(value&255)} ${h(value>>>8)}`)});
