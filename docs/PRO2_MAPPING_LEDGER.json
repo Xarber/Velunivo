@@ -511,11 +511,11 @@
       {
         "id": "profile.brake.buildCurve",
         "label": "Build curve and advanced curve points",
-        "read": "not-captured",
+        "read": "candidate",
         "write": "raw-restored",
-        "note": "Curve editor dialog was not captured.",
-        "observedLayout20261221": "relative words 12–15, unsigned values divided by 100",
-        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
+        "note": "One SHUT linear-builder comparison identified the four stored words; current scaling and other shapes remain unverified.",
+        "observedLayout20261221": "relative words 12–15; scale requires further verification",
+        "evidence20261221": "On inactive Profile 2, SHUT's linear 20 A builder changed words 0x48–0x4b from 1000/2000/3000/4000 to 244/488/732/976, with no other word-map differences. The probe independently wrote and read each observed value, restored and read each original, and a complete survey matched all 256 baseline entries. No riding behavior or general scaling was verified."
       },
       {
         "id": "profile.brake.overshootCurrent",

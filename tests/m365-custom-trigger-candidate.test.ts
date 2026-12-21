@@ -6,6 +6,7 @@ test('candidate distinguishes physical trigger observations from the SHUT compar
  assert.deepEqual(observedThreeActionTrigger([0x2101,2,0,0]),{targetProfile:1,actions:['brake','throttle','throttle'],provenance:'candidate-observed-patterns'});
  assert.deepEqual(observedThreeActionTrigger([0x1102,2,0,0]),{targetProfile:2,actions:['brake','brake','throttle'],provenance:'candidate-observed-patterns'});
  assert.deepEqual(observedThreeActionTrigger([0x2101,1,0,0]),{targetProfile:1,actions:['brake','throttle','brake'],provenance:'candidate-observed-patterns'});
+ assert.deepEqual(observedThreeActionTrigger([0x2101,3,0,0]),{targetProfile:1,actions:['brake','throttle','button-single'],provenance:'candidate-observed-patterns'});
  assert.deepEqual(observedThreeActionTrigger([0x2103,2,0,0]),{targetProfile:3,actions:['brake','throttle','throttle'],provenance:'candidate-observed-patterns'});
  assert.deepEqual(observedThreeActionTrigger([0x1201,2,0,0]),{targetProfile:1,actions:['throttle','brake','throttle'],provenance:'candidate-observed-patterns'});
  assert.deepEqual(observedThreeActionTrigger([0x4301,1,0,0]),{targetProfile:1,actions:['button-single','button-double','brake'],provenance:'candidate-observed-patterns'});
