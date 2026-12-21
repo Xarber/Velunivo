@@ -144,7 +144,8 @@
       "id": "global.spoofBleVersion.enabled",
       "label": "Spoof BLE version",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "raw-restored",
+      "evidence20261221": "SHUT switched each previously enabled override off; independent read returned zero for each word. Local probe separately wrote zero and restored the original nonzero word with independent reads. Other edge cases and all values remain unverified."
     },
     {
       "id": "global.spoofBleVersion.components",
@@ -157,7 +158,8 @@
       "id": "global.spoofDrvVersion.enabled",
       "label": "Spoof DRV version",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "raw-restored",
+      "evidence20261221": "SHUT switched each previously enabled override off; independent read returned zero for each word. Local probe separately wrote zero and restored the original nonzero word with independent reads. Other edge cases and all values remain unverified."
     },
     {
       "id": "global.spoofDrvVersion.components",
@@ -170,7 +172,8 @@
       "id": "global.spoofBmsVersion.enabled",
       "label": "Spoof BMS version",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "raw-restored",
+      "evidence20261221": "SHUT switched each previously enabled override off; independent read returned zero for each word. Local probe separately wrote zero and restored the original nonzero word with independent reads. Other edge cases and all values remain unverified."
     },
     {
       "id": "global.spoofBmsVersion.components",

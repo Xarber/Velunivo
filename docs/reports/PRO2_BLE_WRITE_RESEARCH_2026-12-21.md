@@ -92,3 +92,5 @@ SHUT 4.3.1 build 80's battery page simultaneously displayed individual cells nea
 Each nibble of the controller version-override word `0xea` was individually changed, read, and restored; the separate ordinary firmware response tracked all four changed values. The last full configuration survey matched all 254 baseline words. SHUT component labels, the enable toggle and full range remain unverified.
 
 All four nibbles of the Bluetooth and battery version-override words were separately changed and restored, with independent stored-word reads. During one battery override trial the BMS's own firmware response remained `0x0126`, so those must not be conflated. The final survey matched all 254 baseline words. Neither enable/disable semantics nor UI component labels were established by these tests.
+
+SHUT's three version-override switches were turned off together, and the independent probe read each corresponding word as zero. The probe restored the original words, then independently tested zero→original for each override with matching reads. The full survey matched all 254 baseline words. This establishes the tested off/original-on cases, not all version encodings.
