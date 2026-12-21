@@ -431,10 +431,10 @@
           "Eco"
         ],
         "read": "candidate",
-        "write": "unmapped",
+        "write": "verified-restored",
         "layoutRef": "profileCandidates.<mode>.smoothness",
         "observedLayout20261221": "relative 16/17/18 high byte multiplied by 100 mA",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.throttle.accelerationBoost",
@@ -596,57 +596,57 @@
         "id": "profile.cruise.mode",
         "label": "Cruise control mode: Off / Time / Single tap / Double tap",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "verified-restored",
         "observedLayout20261221": "relative 24 low byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.cruise.throttleAdjust",
         "label": "Increase/decrease CC speed with throttle",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "verified-restored",
         "observedLayout20261221": "relative 21 bit 9",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.cruise.useThrottlePosition",
         "label": "Use throttle position in speed-based",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "verified-restored",
         "observedLayout20261221": "relative 21 bit 10",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.cruise.speedBasedDpc",
         "label": "Speed-based CC in DPC mode",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "verified-restored",
         "observedLayout20261221": "relative 21 bit 8",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.cruise.engageBeep",
         "label": "Beep type when engaging",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "verified-restored",
         "observedLayout20261221": "relative 24 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.cruise.disengageBeep",
         "label": "Beep type when disengaging",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "verified-restored",
         "observedLayout20261221": "relative 25 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.modes.entry",
         "label": "Set mode when entering profile: Eco / Drive / Sports / Last",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "verified-restored",
         "observedLayout20261221": "relative 26 low byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.modes.disableEco",
@@ -736,7 +736,7 @@
         "write": "verified-restored",
         "layoutRef": "profiles.alwaysOnHeadlight",
         "observedLayout20261221": "relative 21 bit 2",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.ui.mainDash",
@@ -752,11 +752,11 @@
         "id": "profile.ui.idleDash",
         "label": "Idle dash data",
         "read": "candidate",
-        "write": "unmapped",
+        "write": "verified-restored",
         "layoutRef": "profileCandidates.display.mainAndIdle",
         "note": "Earlier low/high interpretation was reversed; see 21 December observed layout. Selection semantics remain candidate.",
         "observedLayout20261221": "relative 22 low byte; observed 5 = battery level",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: idle display code 5→4→5 with fresh readbacks. Write ACKs timed out; physical display meaning is not established by this trial."
       },
       {
         "id": "profile.ui.alternatingDash",
@@ -772,9 +772,9 @@
         "id": "profile.ui.batteryBar",
         "label": "Battery bar data",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "verified-restored",
         "observedLayout20261221": "relative 23 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.ui.entryBeep",
@@ -789,9 +789,9 @@
         "id": "profile.ui.shutdownBeep",
         "label": "No reboot/shutdown beep",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "verified-restored",
         "observedLayout20261221": "relative 21 bit 1",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
       {
         "id": "profile.ui.buttonActions.single",
