@@ -109,11 +109,13 @@ test('editor correlations are firmware-specific, profile-relative and separate f
   w[0] = 0xfaaf; w[178] = 1;
   w.splice(238,3,3,12,4);
   w[60 + 16] = 0x0512; w[60 + 3] = 1100; w[60 + 32] = 0x0900;
-  w[244] = 0xaa22; w[249] = 85;
+  w[242] = 0x7f0f; w[243] = 0x3214; w[244] = 0xaa22; w[245] = 0xbb33; w[249] = 85;
   const read = () => survey({window:{register:0,bytes:Array.from(bytes(...w))}})!;
   const decoded = read();
   assert.equal(decoded.globalCandidates?.wheelInches,8.5);
-  assert.deepEqual(decoded.globalCandidates?.throttleEndpoints,[34,170]);
+  assert.deepEqual(decoded.globalCandidates?.brakeEndpoints,[34,170]);
+  assert.deepEqual(decoded.globalCandidates?.throttleEndpoints,[51,187]);
+  assert.deepEqual(decoded.globalCandidates?.controlGains,[20,50,15]);
   assert.equal(decoded.profiles[0].editorCandidates?.sports.speedLimitKmh,0);
   assert.equal(decoded.profiles[1].editorCandidates?.eco.maxPowerA,11);
   assert.deepEqual(decoded.profiles[1].editorCandidates?.sports,
@@ -160,12 +162,12 @@ test('dashboard read candidates preserve display byte order and only known label
   for(const base of [1,60,119]) {w[base+22]=0x0805;w[base+23]=0;}
   const result=survey({window:{register:0,bytes:Array.from(bytes(...w))}})!;
   assert.deepEqual(result.profiles.map(p=>p.editorCandidates?.displayCandidates),[
-    {main:{code:5,label:'Speed (km/h)'},idle:{code:8,label:'Battery level'},alternating:{code:0,label:'Off'},alternatingSourceCode:0},
-    {main:{code:5,label:'Speed (km/h)'},idle:{code:8,label:'Battery level'},alternating:{code:0,label:'Off'},alternatingSourceCode:0},
-    {main:{code:5,label:'Speed (km/h)'},idle:{code:8,label:'Battery level'},alternating:{code:0,label:'Off'},alternatingSourceCode:0},
+    {main:{code:8,label:'Speed (km/h)'},idle:{code:5,label:'Battery level'},alternating:{code:0,label:'Off'},alternatingSourceCode:0},
+    {main:{code:8,label:'Speed (km/h)'},idle:{code:5,label:'Battery level'},alternating:{code:0,label:'Off'},alternatingSourceCode:0},
+    {main:{code:8,label:'Speed (km/h)'},idle:{code:5,label:'Battery level'},alternating:{code:0,label:'Off'},alternatingSourceCode:0},
   ]);
   w[1+22]=0x120b;
-  assert.deepEqual(survey({window:{register:0,bytes:Array.from(bytes(...w))}})?.profiles[0].editorCandidates?.displayCandidates.main,{code:11,label:null});
+  assert.deepEqual(survey({window:{register:0,bytes:Array.from(bytes(...w))}})?.profiles[0].editorCandidates?.displayCandidates.main,{code:18,label:null});
 });
 
 test('profile Boolean correlations enumerate ambiguities without assigning a setting name',()=>{
