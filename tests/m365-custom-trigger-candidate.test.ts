@@ -8,6 +8,7 @@ test('candidate distinguishes physical trigger observations from the SHUT compar
  assert.deepEqual(observedThreeActionTrigger([0x2101,1,0,0]),{targetProfile:1,actions:['brake','throttle','brake'],provenance:'candidate-observed-patterns'});
  assert.deepEqual(observedThreeActionTrigger([0x2103,2,0,0]),{targetProfile:3,actions:['brake','throttle','throttle'],provenance:'candidate-observed-patterns'});
  assert.deepEqual(observedThreeActionTrigger([0x1201,2,0,0]),{targetProfile:1,actions:['throttle','brake','throttle'],provenance:'candidate-observed-patterns'});
+ assert.deepEqual(observedThreeActionTrigger([0x4301,1,0,0]),{targetProfile:1,actions:['button-single','button-double','brake'],provenance:'candidate-observed-patterns'});
  assert.deepEqual(observedThreeActionTrigger([0x4303,1,0,0]),{targetProfile:3,actions:['button-single','button-double','brake'],provenance:'candidate-shut-comparison'});
  assert.equal(observedThreeActionTrigger([0,0,0,0]),null);
  assert.equal(observedThreeActionTrigger([0x2201,2,0,0]),null);

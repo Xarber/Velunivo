@@ -52,7 +52,7 @@
       "read": "raw-only",
       "write": "raw-restored",
       "note": "Nested Configure choices need enumeration.",
-      "evidence20261221": "Individual raw action nibbles in the corresponding four-word custom-trigger record were changed and restored with independent reads. The meaning and actual physical gesture for each nibble remain unverified."
+      "evidence20261221": "Temporary record 0x4301/0x0001/0/0 selected Profile 1 when the owner performed single button, double button, brake; the probe confirmed the selected profile. The slot was restored to zero and the full configuration word map matched baseline. Other sequences remain unverified."
     },
     {
       "id": "global.profileAtBoot",
