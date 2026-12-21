@@ -7,7 +7,7 @@
     "snapshotCount": 42,
     "rawReadCoverage": "All 256 SHFW words are available from the validated capture; raw availability is not semantic decoding.",
     "latestResearchReport": "docs/reports/PRO2_BLE_WRITE_RESEARCH_2026-12-21.md",
-    "statusCaveat": "Legacy read/write status fields remain conservative. observedLayout20261221 and evidence20261221 record later observations; raw stored values do not prove physical behavior or all enum values."
+    "statusCaveat": "raw-restored records stationary experimental write and restore readbacks; it does not assert a production named writer, full value coverage or physical behavior."
   },
   "readStates": [
     "verified",
@@ -17,6 +17,7 @@
   ],
   "writeStates": [
     "verified-restored",
+    "raw-restored",
     "candidate-unverified",
     "unmapped",
     "owner-blocked"
@@ -57,57 +58,57 @@
       "id": "global.profileAtBoot",
       "label": "Profile at boot",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 179,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.profileAtBootBrake",
       "label": "Profile at boot & brake",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 180,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.profileAtBootThrottle",
       "label": "Profile at boot & throttle",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 181,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.profileAtBootBrakeThrottle",
       "label": "Profile at boot, brake & throttle",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 182,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.profileWhenBrakeButton",
       "label": "Profile when brake & button",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 183,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.profileWhenBrakeDoubleButton",
       "label": "Profile when brake & double button",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 184,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.profileWhenHoldBrakeThrottle",
       "label": "Profile when hold brake & throttle",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 185,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.normalShutdownMinutes",
@@ -127,16 +128,17 @@
       "id": "global.tailLightBrightness",
       "label": "Tail light brightness",
       "read": "candidate",
-      "write": "unmapped",
+      "write": "raw-restored",
       "layoutRef": "global.tailLightPercent",
       "observedWord20261221": 246,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.noBrakeLightWithAutobraking",
       "label": "No brake light with autobraking",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "raw-restored",
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.spoofBleVersion.enabled",
@@ -178,97 +180,97 @@
       "id": "global.disableChargingMode",
       "label": "Disable charging mode",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 254,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.useKeySwitch",
       "label": "Enable the use of a key switch",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 254,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.errorSuppression.all",
       "label": "Suppress all errors",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 237,
-      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
+      "evidence20261221": "Each bit 0–7 was individually written and read, then restored to zero and read. No physical faults were induced; error-handling behavior is unverified. Write ACKs timed out."
     },
     {
       "id": "global.errorSuppression.bmsTemperature",
       "label": "Suppress BMS temperature errors",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 237,
-      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
+      "evidence20261221": "Each bit 0–7 was individually written and read, then restored to zero and read. No physical faults were induced; error-handling behavior is unverified. Write ACKs timed out."
     },
     {
       "id": "global.errorSuppression.bmsGeneral",
       "label": "Suppress BMS general errors",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 237,
-      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
+      "evidence20261221": "Each bit 0–7 was individually written and read, then restored to zero and read. No physical faults were induced; error-handling behavior is unverified. Write ACKs timed out."
     },
     {
       "id": "global.errorSuppression.motorTemperature",
       "label": "Suppress motor temperature errors",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 237,
-      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
+      "evidence20261221": "Each bit 0–7 was individually written and read, then restored to zero and read. No physical faults were induced; error-handling behavior is unverified. Write ACKs timed out."
     },
     {
       "id": "global.errorSuppression.motorGeneral",
       "label": "Suppress motor general errors",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 237,
-      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
+      "evidence20261221": "Each bit 0–7 was individually written and read, then restored to zero and read. No physical faults were induced; error-handling behavior is unverified. Write ACKs timed out."
     },
     {
       "id": "global.errorSuppression.escTemperature",
       "label": "Suppress ESC temperature errors",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 237,
-      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
+      "evidence20261221": "Each bit 0–7 was individually written and read, then restored to zero and read. No physical faults were induced; error-handling behavior is unverified. Write ACKs timed out."
     },
     {
       "id": "global.errorSuppression.escGeneral",
       "label": "Suppress ESC general errors",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 237,
-      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
+      "evidence20261221": "Each bit 0–7 was individually written and read, then restored to zero and read. No physical faults were induced; error-handling behavior is unverified. Write ACKs timed out."
     },
     {
       "id": "global.errorSuppression.throttleBrake",
       "label": "Suppress throttle/brake errors",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 237,
-      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
+      "evidence20261221": "Each bit 0–7 was individually written and read, then restored to zero and read. No physical faults were induced; error-handling behavior is unverified. Write ACKs timed out."
     },
     {
       "id": "global.pwmFrequency",
       "label": "PWM frequency",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 241,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.adcDividerVoltage",
       "label": "Max ADC resistor divider voltage",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 251,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.adcDividerReset",
@@ -289,9 +291,9 @@
       "id": "global.switchOffMotorWithoutThrottle",
       "label": "Switch off motor without throttle",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 254,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.hall.throttleMinimum",
@@ -333,45 +335,45 @@
       "id": "global.speedControl.kp",
       "label": "Constant Kp",
       "read": "candidate",
-      "write": "unmapped",
+      "write": "raw-restored",
       "layoutRef": "global.controlGains",
       "observedWord20261221": 243,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.speedControl.ki",
       "label": "Constant Ki",
       "read": "candidate",
-      "write": "unmapped",
+      "write": "raw-restored",
       "layoutRef": "global.controlGains",
       "observedWord20261221": 243,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.speedControl.kd",
       "label": "Constant Kd",
       "read": "candidate",
-      "write": "unmapped",
+      "write": "raw-restored",
       "layoutRef": "global.controlGains",
       "observedWord20261221": 242,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.speedControl.lowerLimit",
       "label": "Lower limit",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "observedWord20261221": 242,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     },
     {
       "id": "global.bmsEmulation.configuration",
       "label": "Battery configuration / BMS emulation",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "note": "Conditional values/options not captured.",
       "observedWord20261221": 250,
-      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
+      "evidence20261221": "Selected stored values independently changed and restored with strict readbacks on SHFW 3.12.4. This does not verify physical behavior, every enum or a production named writer; write ACKs timed out. See ACTIVE_TASKS and the research report."
     }
   ],
   "perProfile": {
@@ -390,10 +392,10 @@
           "Eco"
         ],
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.<mode>.speedLimit",
         "observedLayout20261221": "relative 16/17/18 low byte for Sports/Drive/Eco",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.throttle.mode",
@@ -404,9 +406,9 @@
           "Eco"
         ],
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 21 bits 7/6/5 for Sports/Drive/Eco",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "Eco, Drive and Sports mode flags, all three profiles: independent target and restoration reads on the restarted probe. Stored values only; physical riding behavior not tested."
       },
       {
         "id": "profile.throttle.maxPower",
@@ -417,10 +419,10 @@
           "Eco"
         ],
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.<mode>.maxPower",
         "observedLayout20261221": "relative 11/7/3 unsigned word divided by 100 for Sports/Drive/Eco",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.throttle.currentSmoothness",
@@ -431,7 +433,7 @@
           "Eco"
         ],
         "read": "candidate",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.<mode>.smoothness",
         "observedLayout20261221": "relative 16/17/18 high byte multiplied by 100 mA",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
@@ -445,10 +447,10 @@
           "Eco"
         ],
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "note": "21 December evidence includes Eco and Drive as well as Sports.",
         "observedLayout20261221": "relative 32 high for Sports; relative 39 high/low for Drive/Eco",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.throttle.curveMode",
@@ -468,28 +470,28 @@
         "id": "profile.throttle.enablePwmOvermodulation",
         "label": "Enable PWM overmodulation",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "note": "Three controls co-vary across profiles and match six bits.",
         "observedLayout20261221": "relative 33 bits 1/2/3 for Sports/Drive/Eco",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.throttle.useDpcSmoothing",
         "label": "Use DPC smoothing",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 33 bit 5, inverted",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.brake.minimumSpeed",
         "label": "Brake min. speed",
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.braking.minimumSpeed",
         "note": "Low byte at relative word 27 is 2 in all profiles, matching the saved Utility value. Other words also contain 2; the paired overshoot match strengthens this candidate but no one-field change was captured.",
         "observedLayout20261221": "relative 27 low byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.brake.curve",
@@ -503,45 +505,45 @@
         "id": "profile.brake.buildCurve",
         "label": "Build curve and advanced curve points",
         "read": "not-captured",
-        "write": "unmapped",
+        "write": "raw-restored",
         "note": "Curve editor dialog was not captured.",
         "observedLayout20261221": "relative words 12–15, unsigned values divided by 100",
-        "evidence20261221": "Individual stored curve points were changed and restored; automatic/advanced editor behavior is not established."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.brake.overshootCurrent",
         "label": "Brake overshoot current",
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.braking.overshootCurrent",
         "note": "High byte at relative word 27 is 55 in all profiles, matching the saved Utility value and sharing a word with the minimum-speed candidate. No one-field change was captured.",
         "observedLayout20261221": "relative 27 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.brake.boost",
         "label": "Brake boost",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 19 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.brake.autobraking",
         "label": "Autobraking",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 28 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.motorStart.speed",
         "label": "Motor start speed",
         "read": "raw-only",
-        "write": "owner-blocked",
+        "write": "raw-restored",
         "note": "Never write 0; any later trial must preserve the existing 2 or use a higher value while owner is present.",
         "observedLayout20261221": "relative 19 low byte; tested 2→3→2 km/h only",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: only 2→3→2 km/h tested and restored with independent reads. Owner prohibits values below 2 km/h; no other value or physical behavior is verified."
       },
       {
         "id": "profile.motorStart.negativeSpeeds",
@@ -555,48 +557,48 @@
         "id": "profile.fieldWeakening.sports",
         "label": "Enable in Sports mode",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "note": "Co-varies with two other switches in saved views.",
         "observedLayout20261221": "relative 21 bit 11",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.fieldWeakening.drive",
         "label": "Enable in Drive mode",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 21 bit 12",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.fieldWeakening.eco",
         "label": "Enable in Eco mode",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 21 bit 13",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.fieldWeakening.automatic",
         "label": "Automatic mode",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 33 bit 4",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.fieldWeakening.currentRiseLimit",
         "label": "Current rise limit",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 36 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.cruise.mode",
         "label": "Cruise control mode: Off / Time / Single tap / Double tap",
         "read": "raw-only",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 24 low byte",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
@@ -604,7 +606,7 @@
         "id": "profile.cruise.throttleAdjust",
         "label": "Increase/decrease CC speed with throttle",
         "read": "raw-only",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 21 bit 9",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
@@ -612,7 +614,7 @@
         "id": "profile.cruise.useThrottlePosition",
         "label": "Use throttle position in speed-based",
         "read": "raw-only",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 21 bit 10",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
@@ -620,7 +622,7 @@
         "id": "profile.cruise.speedBasedDpc",
         "label": "Speed-based CC in DPC mode",
         "read": "raw-only",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 21 bit 8",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
@@ -628,7 +630,7 @@
         "id": "profile.cruise.engageBeep",
         "label": "Beep type when engaging",
         "read": "raw-only",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 24 high byte",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
@@ -636,7 +638,7 @@
         "id": "profile.cruise.disengageBeep",
         "label": "Beep type when disengaging",
         "read": "raw-only",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 25 high byte",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
@@ -644,7 +646,7 @@
         "id": "profile.modes.entry",
         "label": "Set mode when entering profile: Eco / Drive / Sports / Last",
         "read": "raw-only",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 26 low byte",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
@@ -652,82 +654,82 @@
         "id": "profile.modes.disableEco",
         "label": "Disable Eco mode",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "note": "Co-varies with two other switches in saved views.",
         "observedLayout20261221": "relative 33 bit 6",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.modes.disableDrive",
         "label": "Disable Drive mode",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 33 bit 7",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.modes.disableSports",
         "label": "Disable Sport mode",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 33 bit 8",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.lights.brakeMode.notBraking",
         "label": "Brake light mode while not braking: Off / On / Flashing / Full brightness",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 34 low byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.lights.brakeMode.braking",
         "label": "Brake light mode while braking: Off / On / Flashing / Full brightness",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 34 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.lights.brakeMode.notBrakingWithHeadlight",
         "label": "Brake light mode while not braking with headlight on: Off / On / Flashing / Full brightness",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 35 low byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.lights.brakeMode.brakingWithHeadlight",
         "label": "Brake light mode while braking with headlight on: Off / On / Flashing / Full brightness",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 35 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.lights.flashSpeed.notBraking",
         "label": "Brake light flash speed while not braking",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 20 low byte; 125 minus raw value",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.lights.flashSpeed.braking",
         "label": "Brake light flash speed while braking",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 20 high byte; 125 minus raw value",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.lights.smoothness",
         "label": "Brake light smoothness",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 30 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.lights.alwaysOnHeadlight",
@@ -742,17 +744,17 @@
         "id": "profile.ui.mainDash",
         "label": "Main dash data",
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.display.mainAndIdle",
         "note": "Earlier low/high interpretation was reversed; see 21 December observed layout. Selection semantics remain candidate.",
         "observedLayout20261221": "relative 22 high byte; observed 8 = speed km/h",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: independent target and restoration readbacks using the restarted research probe. Selected stored values only; physical meaning of every code was not tested."
       },
       {
         "id": "profile.ui.idleDash",
         "label": "Idle dash data",
         "read": "candidate",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.display.mainAndIdle",
         "note": "Earlier low/high interpretation was reversed; see 21 December observed layout. Selection semantics remain candidate.",
         "observedLayout20261221": "relative 22 low byte; observed 5 = battery level",
@@ -762,17 +764,17 @@
         "id": "profile.ui.alternatingDash",
         "label": "Alternating dash data",
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.display.alternating",
         "note": "Across three saved profiles, UI reports Off and the low byte at relative word 23 is 0. One static configuration only.",
         "observedLayout20261221": "relative 23 low byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.ui.batteryBar",
         "label": "Battery bar data",
         "read": "raw-only",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 23 high byte",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
@@ -780,16 +782,16 @@
         "id": "profile.ui.entryBeep",
         "label": "Beep type when entering profile",
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.entryBeep",
         "observedLayout20261221": "relative 26 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: independent target and restoration readbacks using the restarted research probe. Selected stored values only; physical meaning of every code was not tested."
       },
       {
         "id": "profile.ui.shutdownBeep",
         "label": "No reboot/shutdown beep",
         "read": "raw-only",
-        "write": "verified-restored",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 21 bit 1",
         "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
       },
@@ -797,53 +799,53 @@
         "id": "profile.ui.buttonActions.single",
         "label": "Single-press actions",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 37 low byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.ui.buttonActions.double",
         "label": "Double-press actions",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 37 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.ui.buttonActions.triple",
         "label": "Triple-press actions",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 38 low byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.ui.buttonActions.quadruple",
         "label": "Quadruple-press actions",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "raw-restored",
         "observedLayout20261221": "relative 38 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.currentLimits.torqueIq",
         "label": "Max torque current (Iq)",
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.currentLimits.torqueIq",
         "note": "High byte at relative word 31 is 65 in all profiles, matching the saved Utility value. One static configuration only.",
         "observedLayout20261221": "relative 31 high byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       },
       {
         "id": "profile.currentLimits.fieldId",
         "label": "Max field current (Id)",
         "read": "candidate",
-        "write": "unmapped",
+        "write": "raw-restored",
         "layoutRef": "profileCandidates.currentLimits.fieldId",
         "note": "Low byte at relative word 31 is 30 in all profiles, matching the saved Utility value. One static configuration only.",
         "observedLayout20261221": "relative 31 low byte",
-        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
+        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
       }
     ]
   },
@@ -894,8 +896,8 @@
       "label": "Riding mode: Drive / Eco / Sport",
       "scope": "vehicle-global runtime state",
       "read": "verified",
-      "write": "verified-restored",
-      "note": "Ordinary UART 0x75 decoded and button-verified (Drive=0, Eco=1, Sport=2). On this scooter, Sports-to-Drive-to-Sports and Sports-to-Eco-to-Sports were verified by independent register readbacks. Physical dashboard confirmation of these writes and production integration remain outstanding."
+      "write": "candidate-unverified",
+      "note": "Controller register 0x75 was changed and restored, but the owner saw no dashboard change during a five-second direct mode trial. A profile switch changed the dashboard to Drive; the controller Sports recovery readback did not restore the display. Owner manually restored Sports. A working dashboard mode write is not established."
     }
   ]
 }

@@ -32,17 +32,17 @@ test('Pro 2 mapping ledger has stable unique IDs and complete evidence states',(
   assert.equal(ledger.perProfile.profiles.length,3);
   assert.equal(ledger.perProfile.controls.length,51);
   assert.equal(ledger.notYetEnumeratedOperations.length,5);
-  assert.deepEqual(ledger.notYetEnumeratedOperations.find((item:{id:string})=>item.id==='global.ridingMode'),{
-    id:'global.ridingMode',label:'Riding mode: Drive / Eco / Sport',scope:'vehicle-global runtime state',
-    read:'verified',write:'verified-restored',
-    note:'Ordinary UART 0x75 decoded and button-verified (Drive=0, Eco=1, Sport=2). On this scooter, Sports-to-Drive-to-Sports and Sports-to-Eco-to-Sports were verified by independent register readbacks. Physical dashboard confirmation of these writes and production integration remain outstanding.',
-  });
+  const ridingMode=ledger.notYetEnumeratedOperations.find((item:{id:string})=>item.id==='global.ridingMode');
+  assert.equal(ridingMode.read,'verified');
+  assert.equal(ridingMode.write,'candidate-unverified');
+  assert.match(ridingMode.note,/dashboard/i);
   const controls=[...ledger.global,...ledger.perProfile.controls,...ledger.notYetEnumeratedOperations];
   const ids=controls.map(({id})=>id);
   assert.equal(new Set(ids).size,ids.length);
   for(const control of controls) {
     assert.ok(ledger.readStates.includes(control.read),control.id);
     assert.ok(ledger.writeStates.includes(control.write),control.id);
+    if(control.write==='raw-restored') assert.ok(control.evidence20261221,`${control.id} lacks raw write evidence`);
     if(control.layoutRef) {
       const refs=control.layoutRef.includes('<mode>')
         ? ['sports','drive','eco'].map(mode=>control.layoutRef.replace('<mode>',mode))
