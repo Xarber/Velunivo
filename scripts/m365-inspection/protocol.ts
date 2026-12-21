@@ -2,6 +2,7 @@
 // Independent diagnostic reads; research provenance and uncertainty: docs/M365_INSPECTION.md.
 import {batteryReads, BatteryRead, decodeBattery, survey} from '../../src/bluetooth/plugins/pro2Diagnostics';
 import {batteryDateCandidate} from './batteryDateCandidate';
+import {batteryHealthCandidate, balancingGroupsCandidate} from './batteryExtraCandidates';
 import type {BLELink} from '../../src/bluetooth/types';
 import {MiUART} from '../../src/bluetooth/plugins/miAuth';
 import {NUS, TX, RX, PacketStream} from '../../src/bluetooth/plugins/m365Packets';
@@ -244,6 +245,7 @@ export interface InspectionResult {
   battery: Partial<Record<BatteryRead, {capturedAt: string; reading: ReturnType<typeof decodeBattery>}>>;
   batteryFailures: BatteryRead[];
   batteryDateCandidate: {rawWord: number; date: string | null; capturedAt: string; provenance: 'unverified-candidate'} | null;
+  batteryExtraCandidates: Partial<Record<'health' | 'balancing', {rawWord: number; interpretation: number | number[] | null; capturedAt: string; provenance: 'unverified-candidate'}>>;
 }
 
 /** Uses existing authenticated transport and framing. Keep tentative interpretations separate from measured bytes. */
@@ -303,7 +305,7 @@ export async function inspectMiSession(link: BLELink, uart: MiUART, signal: Abor
     const lightPreference = await optionalWord(0x7d);
     const controllerStatus = await optionalWord(0xb2);
     const result: InspectionResult = {schema: 1, probeRevision: 'readonly-shfw-7', capturedAt: new Date().toISOString(),
-      provenance: 'authenticated-vehicle-response', retries, firmwareBytes, ridingMode, lightPreference, controllerStatus, batteryPercent, speedMetresPerSecond, configuration: null, battery: {}, batteryFailures: [], batteryDateCandidate: null, blocks: {}, failures: []};
+      provenance: 'authenticated-vehicle-response', retries, firmwareBytes, ridingMode, lightPreference, controllerStatus, batteryPercent, speedMetresPerSecond, configuration: null, battery: {}, batteryFailures: [], batteryDateCandidate: null, batteryExtraCandidates: {}, blocks: {}, failures: []};
     for (const name of Object.keys(inspectionReads) as InspectionRead[]) {
       try {
         const response = await exchange(inspectionReadBody(name), b => inspectionReply(name, b) !== undefined);
@@ -334,6 +336,13 @@ export async function inspectMiSession(link: BLELink, uart: MiUART, signal: Abor
       const rawWord=response[3]|(response[4]<<8);
       result.batteryDateCandidate={rawWord,date:batteryDateCandidate(rawWord),capturedAt:new Date().toISOString(),provenance:'unverified-candidate'};
     } catch(error) {if(signal.aborted||disconnected) throw error;}
+    for(const [name,register] of [['health',0x3b],['balancing',0x36]] as const) {
+      try {
+        const response=await exchange(Uint8Array.of(0x22,1,register,2),b=>b.length===5&&b[0]===0x25&&b[1]===1&&b[2]===register);
+        const rawWord=response[3]|(response[4]<<8);
+        result.batteryExtraCandidates[name]={rawWord,interpretation:name==='health'?batteryHealthCandidate(rawWord):balancingGroupsCandidate(rawWord),capturedAt:new Date().toISOString(),provenance:'unverified-candidate'};
+      } catch(error) {if(signal.aborted||disconnected) throw error;}
+    }
     return result;
   } finally {
     signal.removeEventListener('abort', cancel);
