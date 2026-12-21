@@ -34,25 +34,25 @@
       "id": "global.customProfileCombination1",
       "label": "Custom profile combination 1 actions",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "note": "Nested Configure choices need enumeration.",
-      "evidence20261221": "Raw trigger-record fields were changed and restored; actual gesture sequences remain unverified."
+      "evidence20261221": "Individual raw action nibbles in the corresponding four-word custom-trigger record were changed and restored with independent reads. The meaning and actual physical gesture for each nibble remain unverified."
     },
     {
       "id": "global.customProfileCombination2",
       "label": "Custom profile combination 2 actions",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "note": "Nested Configure choices need enumeration.",
-      "evidence20261221": "Raw trigger-record fields were changed and restored; actual gesture sequences remain unverified."
+      "evidence20261221": "Individual raw action nibbles in the corresponding four-word custom-trigger record were changed and restored with independent reads. The meaning and actual physical gesture for each nibble remain unverified."
     },
     {
       "id": "global.customProfileCombination3",
       "label": "Custom profile combination 3 actions",
       "read": "raw-only",
-      "write": "unmapped",
+      "write": "raw-restored",
       "note": "Nested Configure choices need enumeration.",
-      "evidence20261221": "Raw trigger-record fields were changed and restored; actual gesture sequences remain unverified."
+      "evidence20261221": "Individual raw action nibbles in the corresponding four-word custom-trigger record were changed and restored with independent reads. The meaning and actual physical gesture for each nibble remain unverified."
     },
     {
       "id": "global.profileAtBoot",
@@ -282,7 +282,8 @@
       "id": "global.adcDividerReset",
       "label": "Reset ADC resistor divider voltage to default",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "raw-restored",
+      "evidence20261221": "On this scooter SHUT reset displayed 28.36 V and independent word 0xfb read 2836. Direct write to 2836 matched, then saved value 5652 was restored and read. Reset side effects and other models are unverified."
     },
     {
       "id": "global.wheelSize",
@@ -467,10 +468,10 @@
           "Eco"
         ],
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "candidate-unverified",
         "note": "Conditional curve builder and advanced points need discovery.",
         "observedLayout20261221": "relative words 0–3 Eco, 4–7 Drive, 8–11 Sports; unsigned values divided by 100",
-        "evidence20261221": "Individual stored curve points were changed and restored; automatic/advanced editor behavior is not established."
+        "evidence20261221": "SHUT displayed Auto and Advanced editor choices; the brake card reopened in Auto after leaving Advanced. Two editor operations were not individually isolated by BLE reads, so persistent selector semantics are not established."
       },
       {
         "id": "profile.throttle.enablePwmOvermodulation",
@@ -503,9 +504,9 @@
         "id": "profile.brake.curve",
         "label": "Brake curve: Auto / Advanced",
         "read": "raw-only",
-        "write": "unmapped",
+        "write": "candidate-unverified",
         "observedLayout20261221": "relative words 12–15; editor mode is not separately established",
-        "evidence20261221": "Individual stored curve points were changed and restored; automatic/advanced editor behavior is not established."
+        "evidence20261221": "SHUT displayed Auto and Advanced editor choices; the brake card reopened in Auto after leaving Advanced. Two editor operations were not individually isolated by BLE reads, so persistent selector semantics are not established."
       },
       {
         "id": "profile.brake.buildCurve",
