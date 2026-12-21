@@ -5,7 +5,9 @@
     "firmware": "SHFW 3.12.4",
     "source": "ScooterHacking Utility 4.3.1 build 80 accessibility snapshots",
     "snapshotCount": 42,
-    "rawReadCoverage": "All 256 SHFW words are available from the validated capture; raw availability is not semantic decoding."
+    "rawReadCoverage": "All 256 SHFW words are available from the validated capture; raw availability is not semantic decoding.",
+    "latestResearchReport": "docs/reports/PRO2_BLE_WRITE_RESEARCH_2026-12-21.md",
+    "statusCaveat": "Row states below predate the 21 December physical trials and have not yet been individually reconciled. The research report and active queue contain newer scoped observations; raw storage changes do not establish physical behavior."
   },
   "readStates": [
     "verified",
