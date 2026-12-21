@@ -150,7 +150,8 @@
       "id": "global.spoofBleVersion.components",
       "label": "Spoof BLE version components 1–4",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "raw-restored",
+      "evidence20261221": "Each of four nibbles of the candidate override word was independently changed and restored with fresh reads. UI component labels, enabled state, complete range and BLE version-report effects were not verified."
     },
     {
       "id": "global.spoofDrvVersion.enabled",
@@ -162,7 +163,8 @@
       "id": "global.spoofDrvVersion.components",
       "label": "Spoof DRV version components 1–4",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "raw-restored",
+      "evidence20261221": "Each of the four nibbles of word 0xea was changed separately and read; the separately reported controller firmware word followed each value. Original 0x5155 was restored and read. UI component labels and all values remain unverified."
     },
     {
       "id": "global.spoofBmsVersion.enabled",
@@ -174,7 +176,8 @@
       "id": "global.spoofBmsVersion.components",
       "label": "Spoof BMS version components 1–4",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "raw-restored",
+      "evidence20261221": "Each of four nibbles of the candidate override word was independently changed and restored with fresh reads. UI component labels, enabled state, complete range and BLE version-report effects were not verified."
     },
     {
       "id": "global.disableChargingMode",
