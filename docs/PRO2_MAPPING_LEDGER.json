@@ -7,7 +7,7 @@
     "snapshotCount": 42,
     "rawReadCoverage": "All 256 SHFW words are available from the validated capture; raw availability is not semantic decoding.",
     "latestResearchReport": "docs/reports/PRO2_BLE_WRITE_RESEARCH_2026-12-21.md",
-    "statusCaveat": "Row states below predate the 21 December physical trials and have not yet been individually reconciled. The research report and active queue contain newer scoped observations; raw storage changes do not establish physical behavior."
+    "statusCaveat": "Legacy read/write status fields remain conservative. observedLayout20261221 and evidence20261221 record later observations; raw stored values do not prove physical behavior or all enum values."
   },
   "readStates": [
     "verified",
@@ -34,63 +34,80 @@
       "label": "Custom profile combination 1 actions",
       "read": "raw-only",
       "write": "unmapped",
-      "note": "Nested Configure choices need enumeration."
+      "note": "Nested Configure choices need enumeration.",
+      "evidence20261221": "Raw trigger-record fields were changed and restored; actual gesture sequences remain unverified."
     },
     {
       "id": "global.customProfileCombination2",
       "label": "Custom profile combination 2 actions",
       "read": "raw-only",
       "write": "unmapped",
-      "note": "Nested Configure choices need enumeration."
+      "note": "Nested Configure choices need enumeration.",
+      "evidence20261221": "Raw trigger-record fields were changed and restored; actual gesture sequences remain unverified."
     },
     {
       "id": "global.customProfileCombination3",
       "label": "Custom profile combination 3 actions",
       "read": "raw-only",
       "write": "unmapped",
-      "note": "Nested Configure choices need enumeration."
+      "note": "Nested Configure choices need enumeration.",
+      "evidence20261221": "Raw trigger-record fields were changed and restored; actual gesture sequences remain unverified."
     },
     {
       "id": "global.profileAtBoot",
       "label": "Profile at boot",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 179,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.profileAtBootBrake",
       "label": "Profile at boot & brake",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 180,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.profileAtBootThrottle",
       "label": "Profile at boot & throttle",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 181,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.profileAtBootBrakeThrottle",
       "label": "Profile at boot, brake & throttle",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 182,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.profileWhenBrakeButton",
       "label": "Profile when brake & button",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 183,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.profileWhenBrakeDoubleButton",
       "label": "Profile when brake & double button",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 184,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.profileWhenHoldBrakeThrottle",
       "label": "Profile when hold brake & throttle",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 185,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.normalShutdownMinutes",
@@ -111,7 +128,9 @@
       "label": "Tail light brightness",
       "read": "candidate",
       "write": "unmapped",
-      "layoutRef": "global.tailLightPercent"
+      "layoutRef": "global.tailLightPercent",
+      "observedWord20261221": 246,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.noBrakeLightWithAutobraking",
@@ -159,73 +178,97 @@
       "id": "global.disableChargingMode",
       "label": "Disable charging mode",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 254,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.useKeySwitch",
       "label": "Enable the use of a key switch",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 254,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.errorSuppression.all",
       "label": "Suppress all errors",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 237,
+      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
     },
     {
       "id": "global.errorSuppression.bmsTemperature",
       "label": "Suppress BMS temperature errors",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 237,
+      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
     },
     {
       "id": "global.errorSuppression.bmsGeneral",
       "label": "Suppress BMS general errors",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 237,
+      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
     },
     {
       "id": "global.errorSuppression.motorTemperature",
       "label": "Suppress motor temperature errors",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 237,
+      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
     },
     {
       "id": "global.errorSuppression.motorGeneral",
       "label": "Suppress motor general errors",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 237,
+      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
     },
     {
       "id": "global.errorSuppression.escTemperature",
       "label": "Suppress ESC temperature errors",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 237,
+      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
     },
     {
       "id": "global.errorSuppression.escGeneral",
       "label": "Suppress ESC general errors",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 237,
+      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
     },
     {
       "id": "global.errorSuppression.throttleBrake",
       "label": "Suppress throttle/brake errors",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 237,
+      "evidence20261221": "Individual bit changes and restoration observed on stationary scooter; physical error suppression not tested."
     },
     {
       "id": "global.pwmFrequency",
       "label": "PWM frequency",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 241,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.adcDividerVoltage",
       "label": "Max ADC resistor divider voltage",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 251,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.adcDividerReset",
@@ -238,75 +281,97 @@
       "label": "Wheel size",
       "read": "candidate",
       "write": "verified-restored",
-      "layoutRef": "global.wheelSizeInches"
+      "layoutRef": "global.wheelSizeInches",
+      "observedWord20261221": 249,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.switchOffMotorWithoutThrottle",
       "label": "Switch off motor without throttle",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 254,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.hall.throttleMinimum",
       "label": "Minimum throttle Hall value",
       "read": "raw-only",
       "write": "owner-blocked",
-      "layoutRef": "global.throttleEndpoints"
+      "layoutRef": "global.throttleEndpoints",
+      "observedWord20261221": 245,
+      "evidence20261221": "Read-only SHUT observation. Owner prohibits Hall writes."
     },
     {
       "id": "global.hall.throttleMaximum",
       "label": "Maximum throttle Hall value",
       "read": "raw-only",
       "write": "owner-blocked",
-      "layoutRef": "global.throttleEndpoints"
+      "layoutRef": "global.throttleEndpoints",
+      "observedWord20261221": 245,
+      "evidence20261221": "Read-only SHUT observation. Owner prohibits Hall writes."
     },
     {
       "id": "global.hall.brakeMinimum",
       "label": "Minimum brake Hall value",
       "read": "raw-only",
       "write": "owner-blocked",
-      "layoutRef": "global.brakeEndpoints"
+      "layoutRef": "global.brakeEndpoints",
+      "observedWord20261221": 244,
+      "evidence20261221": "Read-only SHUT observation. Owner prohibits Hall writes."
     },
     {
       "id": "global.hall.brakeMaximum",
       "label": "Maximum brake Hall value",
       "read": "raw-only",
       "write": "owner-blocked",
-      "layoutRef": "global.brakeEndpoints"
+      "layoutRef": "global.brakeEndpoints",
+      "observedWord20261221": 244,
+      "evidence20261221": "Read-only SHUT observation. Owner prohibits Hall writes."
     },
     {
       "id": "global.speedControl.kp",
       "label": "Constant Kp",
       "read": "candidate",
       "write": "unmapped",
-      "layoutRef": "global.controlGains"
+      "layoutRef": "global.controlGains",
+      "observedWord20261221": 243,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.speedControl.ki",
       "label": "Constant Ki",
       "read": "candidate",
       "write": "unmapped",
-      "layoutRef": "global.controlGains"
+      "layoutRef": "global.controlGains",
+      "observedWord20261221": 243,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.speedControl.kd",
       "label": "Constant Kd",
       "read": "candidate",
       "write": "unmapped",
-      "layoutRef": "global.controlGains"
+      "layoutRef": "global.controlGains",
+      "observedWord20261221": 242,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.speedControl.lowerLimit",
       "label": "Lower limit",
       "read": "raw-only",
-      "write": "unmapped"
+      "write": "unmapped",
+      "observedWord20261221": 242,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     },
     {
       "id": "global.bmsEmulation.configuration",
       "label": "Battery configuration / BMS emulation",
       "read": "raw-only",
       "write": "unmapped",
-      "note": "Conditional values/options not captured."
+      "note": "Conditional values/options not captured.",
+      "observedWord20261221": 250,
+      "evidence20261221": "Observed SHUT mapping; see research report for raw trial and limits."
     }
   ],
   "perProfile": {
@@ -326,7 +391,9 @@
         ],
         "read": "candidate",
         "write": "unmapped",
-        "layoutRef": "profileCandidates.<mode>.speedLimit"
+        "layoutRef": "profileCandidates.<mode>.speedLimit",
+        "observedLayout20261221": "relative 16/17/18 low byte for Sports/Drive/Eco",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.throttle.mode",
@@ -337,7 +404,9 @@
           "Eco"
         ],
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 21 bits 7/6/5 for Sports/Drive/Eco",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.throttle.maxPower",
@@ -349,7 +418,9 @@
         ],
         "read": "candidate",
         "write": "unmapped",
-        "layoutRef": "profileCandidates.<mode>.maxPower"
+        "layoutRef": "profileCandidates.<mode>.maxPower",
+        "observedLayout20261221": "relative 11/7/3 unsigned word divided by 100 for Sports/Drive/Eco",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.throttle.currentSmoothness",
@@ -361,7 +432,9 @@
         ],
         "read": "candidate",
         "write": "unmapped",
-        "layoutRef": "profileCandidates.<mode>.smoothness"
+        "layoutRef": "profileCandidates.<mode>.smoothness",
+        "observedLayout20261221": "relative 16/17/18 high byte multiplied by 100 mA",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.throttle.accelerationBoost",
@@ -373,7 +446,9 @@
         ],
         "read": "candidate",
         "write": "unmapped",
-        "note": "The visible control is present in all three modes; only Sports has an explicit candidate mapping."
+        "note": "21 December evidence includes Eco and Drive as well as Sports.",
+        "observedLayout20261221": "relative 32 high for Sports; relative 39 high/low for Drive/Eco",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.throttle.curveMode",
@@ -385,20 +460,26 @@
         ],
         "read": "raw-only",
         "write": "unmapped",
-        "note": "Conditional curve builder and advanced points need discovery."
+        "note": "Conditional curve builder and advanced points need discovery.",
+        "observedLayout20261221": "relative words 0–3 Eco, 4–7 Drive, 8–11 Sports; unsigned values divided by 100",
+        "evidence20261221": "Individual stored curve points were changed and restored; automatic/advanced editor behavior is not established."
       },
       {
         "id": "profile.throttle.enablePwmOvermodulation",
         "label": "Enable PWM overmodulation",
         "read": "raw-only",
         "write": "unmapped",
-        "note": "Three controls co-vary across profiles and match six bits."
+        "note": "Three controls co-vary across profiles and match six bits.",
+        "observedLayout20261221": "relative 33 bits 1/2/3 for Sports/Drive/Eco",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.throttle.useDpcSmoothing",
         "label": "Use DPC smoothing",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 33 bit 5, inverted",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.brake.minimumSpeed",
@@ -406,20 +487,26 @@
         "read": "candidate",
         "write": "unmapped",
         "layoutRef": "profileCandidates.braking.minimumSpeed",
-        "note": "Low byte at relative word 27 is 2 in all profiles, matching the saved Utility value. Other words also contain 2; the paired overshoot match strengthens this candidate but no one-field change was captured."
+        "note": "Low byte at relative word 27 is 2 in all profiles, matching the saved Utility value. Other words also contain 2; the paired overshoot match strengthens this candidate but no one-field change was captured.",
+        "observedLayout20261221": "relative 27 low byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.brake.curve",
         "label": "Brake curve: Auto / Advanced",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative words 12–15; editor mode is not separately established",
+        "evidence20261221": "Individual stored curve points were changed and restored; automatic/advanced editor behavior is not established."
       },
       {
         "id": "profile.brake.buildCurve",
         "label": "Build curve and advanced curve points",
         "read": "not-captured",
         "write": "unmapped",
-        "note": "Curve editor dialog was not captured."
+        "note": "Curve editor dialog was not captured.",
+        "observedLayout20261221": "relative words 12–15, unsigned values divided by 100",
+        "evidence20261221": "Individual stored curve points were changed and restored; automatic/advanced editor behavior is not established."
       },
       {
         "id": "profile.brake.overshootCurrent",
@@ -427,173 +514,229 @@
         "read": "candidate",
         "write": "unmapped",
         "layoutRef": "profileCandidates.braking.overshootCurrent",
-        "note": "High byte at relative word 27 is 55 in all profiles, matching the saved Utility value and sharing a word with the minimum-speed candidate. No one-field change was captured."
+        "note": "High byte at relative word 27 is 55 in all profiles, matching the saved Utility value and sharing a word with the minimum-speed candidate. No one-field change was captured.",
+        "observedLayout20261221": "relative 27 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.brake.boost",
         "label": "Brake boost",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 19 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.brake.autobraking",
         "label": "Autobraking",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 28 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.motorStart.speed",
         "label": "Motor start speed",
         "read": "raw-only",
         "write": "owner-blocked",
-        "note": "Never write 0; any later trial must preserve the existing 2 or use a higher value while owner is present."
+        "note": "Never write 0; any later trial must preserve the existing 2 or use a higher value while owner is present.",
+        "observedLayout20261221": "relative 19 low byte; tested 2→3→2 km/h only",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.motorStart.negativeSpeeds",
         "label": "Enable negative speeds",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "owner-blocked",
+        "observedLayout20261221": "relative 33 bit 0; owner blocks negative start",
+        "evidence20261221": "Observed only. Negative start remains owner-blocked and was not tested."
       },
       {
         "id": "profile.fieldWeakening.sports",
         "label": "Enable in Sports mode",
         "read": "raw-only",
         "write": "unmapped",
-        "note": "Co-varies with two other switches in saved views."
+        "note": "Co-varies with two other switches in saved views.",
+        "observedLayout20261221": "relative 21 bit 11",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.fieldWeakening.drive",
         "label": "Enable in Drive mode",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 21 bit 12",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.fieldWeakening.eco",
         "label": "Enable in Eco mode",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 21 bit 13",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.fieldWeakening.automatic",
         "label": "Automatic mode",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 33 bit 4",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.fieldWeakening.currentRiseLimit",
         "label": "Current rise limit",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 36 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.cruise.mode",
         "label": "Cruise control mode: Off / Time / Single tap / Double tap",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 24 low byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.cruise.throttleAdjust",
         "label": "Increase/decrease CC speed with throttle",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 21 bit 9",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.cruise.useThrottlePosition",
         "label": "Use throttle position in speed-based",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 21 bit 10",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.cruise.speedBasedDpc",
         "label": "Speed-based CC in DPC mode",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 21 bit 8",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.cruise.engageBeep",
         "label": "Beep type when engaging",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 24 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.cruise.disengageBeep",
         "label": "Beep type when disengaging",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 25 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.modes.entry",
         "label": "Set mode when entering profile: Eco / Drive / Sports / Last",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 26 low byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.modes.disableEco",
         "label": "Disable Eco mode",
         "read": "raw-only",
         "write": "unmapped",
-        "note": "Co-varies with two other switches in saved views."
+        "note": "Co-varies with two other switches in saved views.",
+        "observedLayout20261221": "relative 33 bit 6",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.modes.disableDrive",
         "label": "Disable Drive mode",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 33 bit 7",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.modes.disableSports",
         "label": "Disable Sport mode",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 33 bit 8",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.lights.brakeMode.notBraking",
         "label": "Brake light mode while not braking: Off / On / Flashing / Full brightness",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 34 low byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.lights.brakeMode.braking",
         "label": "Brake light mode while braking: Off / On / Flashing / Full brightness",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 34 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.lights.brakeMode.notBrakingWithHeadlight",
         "label": "Brake light mode while not braking with headlight on: Off / On / Flashing / Full brightness",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 35 low byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.lights.brakeMode.brakingWithHeadlight",
         "label": "Brake light mode while braking with headlight on: Off / On / Flashing / Full brightness",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 35 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.lights.flashSpeed.notBraking",
         "label": "Brake light flash speed while not braking",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 20 low byte; 125 minus raw value",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.lights.flashSpeed.braking",
         "label": "Brake light flash speed while braking",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 20 high byte; 125 minus raw value",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.lights.smoothness",
         "label": "Brake light smoothness",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 30 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.lights.alwaysOnHeadlight",
         "label": "Always on headlight",
         "read": "verified",
         "write": "verified-restored",
-        "layoutRef": "profiles.alwaysOnHeadlight"
+        "layoutRef": "profiles.alwaysOnHeadlight",
+        "observedLayout20261221": "relative 21 bit 2",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.mainDash",
@@ -601,7 +744,9 @@
         "read": "candidate",
         "write": "unmapped",
         "layoutRef": "profileCandidates.display.mainAndIdle",
-        "note": "Across three saved profiles, UI reports Speed (km/h), while the low byte at relative word 22 is 5, matching a third-party code list. One static configuration only."
+        "note": "Earlier low/high interpretation was reversed; see 21 December observed layout. Selection semantics remain candidate.",
+        "observedLayout20261221": "relative 22 high byte; observed 8 = speed km/h",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.idleDash",
@@ -609,7 +754,9 @@
         "read": "candidate",
         "write": "unmapped",
         "layoutRef": "profileCandidates.display.mainAndIdle",
-        "note": "Across three saved profiles, UI reports Battery level, while the high byte at relative word 22 is 8, matching a third-party code list. One static configuration only."
+        "note": "Earlier low/high interpretation was reversed; see 21 December observed layout. Selection semantics remain candidate.",
+        "observedLayout20261221": "relative 22 low byte; observed 5 = battery level",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.alternatingDash",
@@ -617,50 +764,66 @@
         "read": "candidate",
         "write": "unmapped",
         "layoutRef": "profileCandidates.display.alternating",
-        "note": "Across three saved profiles, UI reports Off and the low byte at relative word 23 is 0. One static configuration only."
+        "note": "Across three saved profiles, UI reports Off and the low byte at relative word 23 is 0. One static configuration only.",
+        "observedLayout20261221": "relative 23 low byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.batteryBar",
         "label": "Battery bar data",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 23 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.entryBeep",
         "label": "Beep type when entering profile",
         "read": "candidate",
         "write": "unmapped",
-        "layoutRef": "profileCandidates.entryBeep"
+        "layoutRef": "profileCandidates.entryBeep",
+        "observedLayout20261221": "relative 26 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.shutdownBeep",
         "label": "No reboot/shutdown beep",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 21 bit 1",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.buttonActions.single",
         "label": "Single-press actions",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 37 low byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.buttonActions.double",
         "label": "Double-press actions",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 37 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.buttonActions.triple",
         "label": "Triple-press actions",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 38 low byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.ui.buttonActions.quadruple",
         "label": "Quadruple-press actions",
         "read": "raw-only",
-        "write": "unmapped"
+        "write": "unmapped",
+        "observedLayout20261221": "relative 38 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.currentLimits.torqueIq",
@@ -668,7 +831,9 @@
         "read": "candidate",
         "write": "unmapped",
         "layoutRef": "profileCandidates.currentLimits.torqueIq",
-        "note": "High byte at relative word 31 is 65 in all profiles, matching the saved Utility value. One static configuration only."
+        "note": "High byte at relative word 31 is 65 in all profiles, matching the saved Utility value. One static configuration only.",
+        "observedLayout20261221": "relative 31 high byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       },
       {
         "id": "profile.currentLimits.fieldId",
@@ -676,7 +841,9 @@
         "read": "candidate",
         "write": "unmapped",
         "layoutRef": "profileCandidates.currentLimits.fieldId",
-        "note": "Low byte at relative word 31 is 30 in all profiles, matching the saved Utility value. One static configuration only."
+        "note": "Low byte at relative word 31 is 30 in all profiles, matching the saved Utility value. One static configuration only.",
+        "observedLayout20261221": "relative 31 low byte",
+        "evidence20261221": "SHUT editor observation and stationary raw write/read/restore trials; selected values only. See research report for scope and provisional earlier reads."
       }
     ]
   },
