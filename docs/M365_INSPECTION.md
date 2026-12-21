@@ -76,3 +76,7 @@ The isolated controlLab.ts module compares hypothetical single-field changes and
 Run node scripts/m365-inspection/updates.mjs 4.3.1 80 3.12.4 to check Utility metadata and the recent public announcements for explicit SHFW 3 releases. Versions are compared locally. Recent announcements are incomplete, so the checker never declares scooter compatibility or offers packages. A missing result means unknown.
 
 Use compareLights in scripts/m365-inspection/lightComparison.ts for three time-ordered stationary snapshots with confirmed physical states (off, on, off). It separately reports configuration and mode equality, controller bits that changed and returned, and differences remaining after restoration. Missing controller words or incomplete configuration coverage invalidate the comparison. The function cannot verify physical lights or distinguish two lamps toggled together.
+
+### 21 December research guard update
+
+The raw SHFW path rejects writes that touch either Hall endpoint word, wrap beyond the eight-bit address space, set a profile's motor-start byte below 2 km/h, or enable its negative-start flag. These checks cover writes spanning multiple words. A new raw request clears the previous output before transmission, so a failed read cannot leave a previous response looking current. The focused raw parser suite and TypeScript check passed. Existing browser tabs continue running the code loaded when opened; reload and reconnect to use these updates. Readback and recovery are still required because writes can time out without an acknowledgement.
