@@ -655,7 +655,7 @@
         "read": "raw-only",
         "write": "raw-restored",
         "observedLayout20261221": "relative 26 low byte",
-        "evidence20261221": "All three profiles: stationary independent target and restoration readbacks; selected values only. Write acknowledgements timed out. Physical behavior and complete enum ranges are not established. See PRO2_BLE_WRITE_RESEARCH_2026-12-21.md."
+        "evidence20261221": "On this scooter, Profile 2 entry raw values 0, 1 and 2 coincided with dashboard Drive, Eco and Sports respectively, observed by the owner on separate profile switches. Profile 3 value 3, configured Last used by the owner, preserved Eco and Sports on two returns. Profile 2 entry and Profile 3 active selection were restored and all 254 configuration words matched baseline. This is profile-entry behavior, not a proven direct mode-write command."
       },
       {
         "id": "profile.modes.disableEco",
@@ -904,7 +904,7 @@
       "scope": "vehicle-global runtime state",
       "read": "verified",
       "write": "candidate-unverified",
-      "note": "Controller register 0x75 was changed and restored, but the owner saw no dashboard change during a five-second direct mode trial. A profile switch changed the dashboard to Drive; the controller Sports recovery readback did not restore the display. Owner manually restored Sports. A working dashboard mode write is not established."
+      "note": "Direct controller register 0x75 writes changed the readback but did not change the dashboard in the five-second trial. A separate profile-entry sequence physically changed Sports→Drive→Sports while the owner observed; Profile 3 and its Last used entry word were restored. This is a multi-step profile workaround, not a proven direct mode write; interruption recovery and safe production use remain unverified."
     }
   ]
 }
