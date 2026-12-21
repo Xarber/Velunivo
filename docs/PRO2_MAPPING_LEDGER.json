@@ -469,9 +469,9 @@
         ],
         "read": "raw-only",
         "write": "candidate-unverified",
-        "note": "Conditional curve builder and advanced points need discovery.",
-        "observedLayout20261221": "relative words 0–3 Eco, 4–7 Drive, 8–11 Sports; unsigned values divided by 100",
-        "evidence20261221": "SHUT displayed Auto and Advanced editor choices; the brake card reopened in Auto after leaving Advanced. Two editor operations were not individually isolated by BLE reads, so persistent selector semantics are not established."
+        "note": "One Sports power-based builder comparison identifies stored points. Editor-mode semantics, other shapes and scaling remain unverified.",
+        "observedLayout20261221": "candidate relative words 0–3 Eco, 4–7 Drive, 8–11 Sports; general scaling remains unverified",
+        "evidence20261221": "Profile 2 Sports: switching to DPC, applying a linear builder displayed as 22 A, then switching back to speed-based produced 294/588/882/1176 in words 0x44–0x47. SHUT displayed 12 A for max power afterward. The probe independently wrote and restored each observed point; full baseline restoration also required recovering 0x51 from 0x00e2 to 0x03e2. These combined UI actions do not isolate which action cleared the flags or establish curve scaling or riding behavior."
       },
       {
         "id": "profile.throttle.enablePwmOvermodulation",
