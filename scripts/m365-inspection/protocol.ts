@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Independent diagnostic reads; research provenance and uncertainty: docs/M365_INSPECTION.md.
 import {batteryReads, BatteryRead, decodeBattery, survey} from '../../src/bluetooth/plugins/pro2Diagnostics';
+import {batteryDateCandidate} from './batteryDateCandidate';
 import type {BLELink} from '../../src/bluetooth/types';
 import {MiUART} from '../../src/bluetooth/plugins/miAuth';
 import {NUS, TX, RX, PacketStream} from '../../src/bluetooth/plugins/m365Packets';
@@ -242,6 +243,7 @@ export interface InspectionResult {
   configuration: ReturnType<typeof survey>;
   battery: Partial<Record<BatteryRead, {capturedAt: string; reading: ReturnType<typeof decodeBattery>}>>;
   batteryFailures: BatteryRead[];
+  batteryDateCandidate: {rawWord: number; date: string | null; capturedAt: string; provenance: 'unverified-candidate'} | null;
 }
 
 /** Uses existing authenticated transport and framing. Keep tentative interpretations separate from measured bytes. */
@@ -301,7 +303,7 @@ export async function inspectMiSession(link: BLELink, uart: MiUART, signal: Abor
     const lightPreference = await optionalWord(0x7d);
     const controllerStatus = await optionalWord(0xb2);
     const result: InspectionResult = {schema: 1, probeRevision: 'readonly-shfw-7', capturedAt: new Date().toISOString(),
-      provenance: 'authenticated-vehicle-response', retries, firmwareBytes, ridingMode, lightPreference, controllerStatus, batteryPercent, speedMetresPerSecond, configuration: null, battery: {}, batteryFailures: [], blocks: {}, failures: []};
+      provenance: 'authenticated-vehicle-response', retries, firmwareBytes, ridingMode, lightPreference, controllerStatus, batteryPercent, speedMetresPerSecond, configuration: null, battery: {}, batteryFailures: [], batteryDateCandidate: null, blocks: {}, failures: []};
     for (const name of Object.keys(inspectionReads) as InspectionRead[]) {
       try {
         const response = await exchange(inspectionReadBody(name), b => inspectionReply(name, b) !== undefined);
@@ -325,6 +327,13 @@ export async function inspectMiSession(link: BLELink, uart: MiUART, signal: Abor
         result.batteryFailures.push(name);
       }
     }
+    // Older M365 documents identify this BMS word as a packed production date.
+    // Keep the raw value and candidate interpretation separate from verified telemetry.
+    try {
+      const response=await exchange(Uint8Array.of(0x22,1,0x20,2),b=>b.length===5&&b[0]===0x25&&b[1]===1&&b[2]===0x20);
+      const rawWord=response[3]|(response[4]<<8);
+      result.batteryDateCandidate={rawWord,date:batteryDateCandidate(rawWord),capturedAt:new Date().toISOString(),provenance:'unverified-candidate'};
+    } catch(error) {if(signal.aborted||disconnected) throw error;}
     return result;
   } finally {
     signal.removeEventListener('abort', cancel);
