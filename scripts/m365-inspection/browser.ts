@@ -107,8 +107,8 @@ testMode.onclick = () => {
   const requested=Number(modeTarget.value) as CandidateRidingMode;
   const currentLink=link,currentUART=uart,signal=abort.signal,attempt=generation;
   read.disabled=true;sendRaw.disabled=true;testMode.disabled=true;restoreSports.disabled=true;download.disabled=true;
-  message('Testing one controller mode, reading it back, then restoring and verifying the original…');
-  void trialRidingModeWrite(currentLink,currentUART,requested,signal).then(trial=>{
+  message('Testing one controller mode. If read back successfully, it stays selected for five seconds before automatic restoration…');
+  void trialRidingModeWrite(currentLink,currentUART,requested,signal,5000).then(trial=>{
     if(attempt!==generation||signal.aborted)return;
     output.textContent=JSON.stringify({provenance:'authenticated-vehicle-response',trial,acknowledgement:'Not assumed; target and restoration are verified through independent reads of register 0x75.'},null,2);
     message(trial.observedRequested===trial.requested&&trial.restored===trial.before

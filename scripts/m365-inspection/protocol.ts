@@ -182,7 +182,7 @@ export async function restoreRidingMode(link:BLELink,uart:MiUART,mode:CandidateR
  * configuration word is touched. Command acknowledgement is not assumed;
  * independent 0x75 reads are the evidence.
  */
-export async function trialRidingModeWrite(link:BLELink,uart:MiUART,requested:CandidateRidingMode,signal:AbortSignal):Promise<RidingModeTrialResult> {
+export async function trialRidingModeWrite(link:BLELink,uart:MiUART,requested:CandidateRidingMode,signal:AbortSignal,observationMs=0):Promise<RidingModeTrialResult> {
   const body=buildRidingModeWriteBody(requested);
   if(signal.aborted) throw new Error('Request cancelled');
   const stream=new PacketStream();let disconnected=false;
@@ -209,6 +209,7 @@ export async function trialRidingModeWrite(link:BLELink,uart:MiUART,requested:Ca
       observedRequested=await read();
       if(observedRequested!==requested) targetError=`Requested ${requested}, read back ${observedRequested}`;
     } catch(error) {targetError=error instanceof Error?error.message:'Mode write or readback failed';}
+    if(observedRequested===requested && observationMs>0) await new Promise<void>(resolve=>setTimeout(resolve,Math.min(observationMs,5000)));
     // Once a target write was attempted, send the known baseline even when the
     // target acknowledgement/readback was lost; then independently verify it.
     try {
