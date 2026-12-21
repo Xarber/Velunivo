@@ -36,7 +36,7 @@
       "read": "raw-only",
       "write": "raw-restored",
       "note": "Nested Configure choices need enumeration.",
-      "evidence20261221": "Individual raw action nibbles in the corresponding four-word custom-trigger record were changed and restored with independent reads. The meaning and actual physical gesture for each nibble remain unverified."
+      "evidence20261221": "Raw action nibbles changed/restored with reads. Owner physically used brake–throttle–throttle to select Profile 1; probe confirmed 1. Baseline record 0x2101/0x0002/0/0 is a narrow correlation, not a complete gesture encoding."
     },
     {
       "id": "global.customProfileCombination2",
@@ -44,7 +44,7 @@
       "read": "raw-only",
       "write": "raw-restored",
       "note": "Nested Configure choices need enumeration.",
-      "evidence20261221": "Individual raw action nibbles in the corresponding four-word custom-trigger record were changed and restored with independent reads. The meaning and actual physical gesture for each nibble remain unverified."
+      "evidence20261221": "Raw action nibbles changed/restored with reads. Owner physically used brake–brake–throttle to select Profile 2; probe confirmed 2. Baseline record 0x1102/0x0002/0/0 is a narrow correlation, not a complete gesture encoding."
     },
     {
       "id": "global.customProfileCombination3",
@@ -832,7 +832,7 @@
         "read": "raw-only",
         "write": "raw-restored",
         "observedLayout20261221": "relative 38 high byte",
-        "evidence20261221": "All three profiles: selected raw field changes and restorations independently read with strict response checks, as recorded in ACTIVE_TASKS and the research report. Write acknowledgements timed out. No claim for all values, enum meanings, persistence or physical riding behavior."
+        "evidence20261221": "Raw byte writes/restores were read in all profiles. The owner physically selected Profile 3 from Profile 2 with four button presses; Profile 2 saved action byte was 6. Other action codes remain unverified."
       },
       {
         "id": "profile.currentLimits.torqueIq",
