@@ -1,5 +1,7 @@
 # Pro 2 configuration coverage
 
+> **21 December update:** Later physical write and restoration results are recorded in [the research report](reports/PRO2_BLE_WRITE_RESEARCH_2026-12-21.md) and [active tasks](ACTIVE_TASKS.md). Earlier status entries below may be stale. The newer results establish stored-value behavior on this scooter, not complete semantic or riding verification.
+
 Status as of 20 December 2026. This is the working acceptance matrix for VN-PRO2-12: full read and write support for every SHFW mode, per-profile setting, and global control, without firmware flashing or production integration.
 
 ## Evidence labels

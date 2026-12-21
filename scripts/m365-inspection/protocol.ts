@@ -60,6 +60,22 @@ function touchesHallOffset(register:number, dataBytes:number) {
   return Array.from({length:wordCount},(_,index)=>register+index).some(address=>address===0xf4 || address===0xf5);
 }
 
+/** Enforce the owner's minimum on every motor-start byte, including multiword writes. */
+function enforceOwnerWriteLimits(body:Uint8Array) {
+  if (body[1] !== 0x32) return;
+  const start = body[2], dataLength = body.length - 3;
+  if (start + Math.ceil(dataLength / 2) > 256) throw new Error('Write crosses the SHFW address boundary');
+  if (touchesHallOffset(start, dataLength)) throw new Error('Throttle and brake Hall-effect offsets are blocked by owner instruction');
+  for (const address of [20, 79, 138]) {
+    const offset = (address - start) * 2;
+    if (offset >= 0 && offset < dataLength && body[3 + offset] < 2) throw new Error('Motor start speed must be at least 2 km/h');
+  }
+  for (const address of [34, 93, 152]) {
+    const offset = (address - start) * 2;
+    if (offset >= 0 && offset < dataLength && (body[3 + offset] & 1)) throw new Error('Negative motor start is blocked by owner instruction');
+  }
+}
+
 /** Parse a caller-supplied SHFW UART request. Only ordinary SHFW read/write opcodes are accepted.
  * Firmware transfer uses a different transport path and is deliberately unavailable here. */
 export function parseRawSHFWBody(text: string): Uint8Array {
@@ -76,14 +92,14 @@ export function parseRawSHFWBody(text: string): Uint8Array {
   // write length stores it in the scooter's setting value.
   if (bytes[1] === 0x31 && (bytes[3] < 1 || bytes[3] > 58)) throw new Error('Declared read length is outside the request limit');
   if (bytes[1] === 0x32 && bytes.length < 5) throw new Error('SHFW write requires at least one data byte');
-  if (bytes[1] === 0x32 && touchesHallOffset(bytes[2],bytes.length-3)) throw new Error('Throttle and brake Hall-effect offsets are blocked by owner instruction');
+  enforceOwnerWriteLimits(bytes);
   return bytes;
 }
 
 /** One authenticated UART exchange with no automatic retry. The body is a single 0x20 SHFW read/write request. */
 export async function exchangeRawSHFW(link: BLELink, uart: MiUART, body: Uint8Array, signal: AbortSignal): Promise<Uint8Array> {
   if (body.length < 5 || body.length > 64 || body[0] !== 0x20 || ![0x31,0x32].includes(body[1])) throw new Error('Unsupported SHFW request');
-  if (body[1] === 0x32 && touchesHallOffset(body[2],body.length-3)) throw new Error('Throttle and brake Hall-effect offsets are blocked by owner instruction');
+  enforceOwnerWriteLimits(body);
   if (signal.aborted) throw new Error('Request cancelled');
   const stream = new PacketStream();
   let disconnected = false;

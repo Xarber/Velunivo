@@ -12,6 +12,13 @@ test('raw SHFW writes put setting bytes immediately after the register', () => {
   assert.throws(() => parseRawSHFWBody('20 32 f4 37 00'), /Hall-effect offsets are blocked/);
   assert.throws(() => parseRawSHFWBody('20 32 f5 37 00'), /Hall-effect offsets are blocked/);
   assert.throws(() => parseRawSHFWBody('20 32 f3 01 00 02 00'), /Hall-effect offsets are blocked/);
+  for (const address of ['14', '4f', '8a']) {
+    assert.throws(() => parseRawSHFWBody(`20 32 ${address} 01 00`), /at least 2 km\/h/);
+    assert.doesNotThrow(() => parseRawSHFWBody(`20 32 ${address} 02 00`));
+  }
+  assert.throws(() => parseRawSHFWBody('20 32 13 06 01 01 0a'), /at least 2 km\/h/);
+  assert.throws(() => parseRawSHFWBody('20 32 22 01 00'), /Negative motor start/);
+  assert.throws(() => parseRawSHFWBody('20 32 ff 01 00 01 00'), /address boundary/);
 });
 
 test('raw SHFW rejects other targets and opcodes', () => {

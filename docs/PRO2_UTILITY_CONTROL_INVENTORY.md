@@ -1,5 +1,7 @@
 # Pro 2 Utility control inventory
 
+> **21 December update:** Later physical write and restoration results are recorded in [the research report](reports/PRO2_BLE_WRITE_RESEARCH_2026-12-21.md) and [active tasks](ACTIVE_TASKS.md). Earlier status entries below may be stale. The newer results establish stored-value behavior on this scooter, not complete semantic or riding verification.
+
 This is the UI-level checklist extracted from the owner's December ScooterHacking Utility 4.3.1 session. It records labels and scopes only, not saved setting values or raw configuration. Utility implementation code was not inspected or copied. The inventory says what must be covered; it does not prove that the local probe can read, decode, or write each control.
 
 Evidence state is tracked in the [field coverage matrix](PRO2_SETTINGS_COVERAGE.md). “Candidate read” means a passive value comparison only. No UI item becomes writeable from this inventory alone.

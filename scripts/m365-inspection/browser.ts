@@ -124,6 +124,7 @@ sendRaw.onclick = () => {
   const currentLink = link, currentUART = uart, signal = abort.signal, attempt = generation;
   sendRaw.disabled = true; read.disabled = true; testMode.disabled = true; restoreSports.disabled = true; download.disabled = true;
   const hex = (bytes: Uint8Array) => Array.from(bytes, value => value.toString(16).padStart(2,'0')).join(' ');
+  output.textContent = 'Awaiting the current request; previous output cleared.';
   message('Sending one authenticated SHFW UART request. No retry will be attempted…');
   void exchangeRawSHFW(currentLink,currentUART,body,signal).then(response => {
     if (attempt !== generation || signal.aborted) return;

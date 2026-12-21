@@ -1,0 +1,65 @@
+# Pro 2 SHFW 3.12.4 configuration research, 21 December 2026
+
+This research applies to the owner's Xiaomi Pro 2 running SHFW 3.12.4. It is not a production implementation or evidence for other versions. The local probe used the existing authenticated connection. It sent independent SHFW word writes and separate reads. Write acknowledgements timed out, so outcomes below rely on reads. A setting's stored value changing is not proof of its physical behavior, the validity of every possible value, persistence across reboot, or compatibility with another scooter.
+
+## Address conventions
+
+Profile base word addresses for profiles 1, 2 and 3 are respectively 1, 60 and 119. Add the relative offset in the table to the selected base. A word is two bytes in little-endian order. `lo` is the lower byte, `hi` the upper byte, and `bit n` is bit n of the 16-bit word. Preserve other fields when modifying a shared word. Curves contain four consecutive unsigned words scaled by 0.01 A per unit. Field names and locations were observed against the SHUT editor and the independent reads; behavioral claims remain qualified below.
+
+| Relative offset | Storage | Candidate field |
+| --- | --- | --- |
+| 0–3, 4–7, 8–11 | four words each | Eco, Drive and Sports throttle curves |
+| 12–15 | four words | Brake curve |
+| 16, 17, 18 | lo / hi | Sports, Drive, Eco speed limit / smoothing |
+| 19 | lo / hi | Motor start speed / brake boost |
+| 20 | lo / hi | Brake-light driving / braking frequency, encoded with inverted 125 offset |
+| 21 | bits 0,1,2 | Button swap, no power beep, always-on headlight |
+| 21 | bits 5,6,7 | Eco, Drive, Sports speed-based mode |
+| 21 | bits 8,9,10 | Cruise speed-based, variable speed, throttle position |
+| 21 | bits 11,12,13 | Field weakening for Sports, Drive, Eco |
+| 22 | lo / hi | Idle dashboard data / speed dashboard data |
+| 23 | lo / hi | Alternating dashboard data / battery-bar data |
+| 24 | lo / hi | Cruise mode / activation sound |
+| 25 | lo / hi | Cruise delay / deactivation sound |
+| 26 | lo / hi | Mode on profile entry / entry sound |
+| 27 | lo / hi | Brake minimum speed / overshoot current |
+| 28 | lo / hi | Cruise speed change time / automatic braking |
+| 29 | lo / hi | Field-weakening start speed / start current |
+| 30 | lo / hi | Field-weakening variable current, scaled by 10 / brake-light smoothing |
+| 31 | lo / hi | Maximum field current / maximum torque current |
+| 32 | lo / hi | Field-weakening torque compensation / Sports acceleration boost |
+| 33 | bits 0–8 | Negative start; Sports, Drive, Eco modulation; automatic field weakening; inverted DPC smoothing; disable Eco, Drive, Sports |
+| 34 | lo / hi | Brake-light driving / braking mode |
+| 35 | lo / hi | Brake-light driving / braking mode with headlight on |
+| 36 | lo / hi | Continuous positive battery-current limit / automatic field-current rise limit |
+| 37 | lo / hi | Power-button single / double action |
+| 38 | lo / hi | Power-button triple / quadruple action |
+| 39 | lo / hi | Eco / Drive acceleration boost |
+
+## Global words
+
+| Address | Candidate field |
+| --- | --- |
+| 178–185 | Active, boot and physical-trigger profile selections |
+| 186–197 | Three custom profile trigger records, four words each |
+| 233–235 | BLE, DRV and BMS version override words |
+| 236 | Cruise speed, write attempts did not persist |
+| 237 | Error-selection flags, bits 0–7 |
+| 238–240 | SHFW version metadata, read only in this research |
+| 241 | PWM frequency in low byte |
+| 242 | Speed-control Kd / inverted lower limit in low / high byte |
+| 243 | Speed-control Kp / Ki in low / high byte |
+| 244–245 | Brake and throttle Hall endpoints. Owner prohibited writes |
+| 246–249 | Tail-light brightness, normal shutdown, locked shutdown, wheel size |
+| 250–253 | BMS emulation configuration, ADC voltage, capacity, cell minimum / maximum |
+| 254 | Global behavior flags including charging, zero-throttle, brake light, key switch and motor option |
+
+## Evidence and limits
+
+The active task ledger records the tested profile words, flag masks and global fields, including interruptions. Trials used a baseline read, a small target mutation, a fresh read, restoration, and a fresh restoration read. Before a batch-helper correction, a timed-out read could leave previous response text on screen. Those early individual claims are provisional unless separately corroborated. The final authenticated survey matched all 254 profile and global words in the saved pre-test SHUT snapshot. It returned 26/26 configuration blocks and 5/5 battery blocks. A later survey did not provide an ordinary riding-mode sample, so it cannot establish a current mode. Raw snapshots stay in the owner's private context folder.
+
+The motor start speed was tested only 2→3→2 km/h. The negative-start flag was not tested because the owner prohibits motor start below 2 km/h. Hall fields were never written. All controller and braking trials were stationary and do not measure riding behavior. The owner should check the scooter's normal controls and configuration before riding after experimental testing.
+
+Raw custom-trigger storage was exercised with individual nibble changes and restoration. That does not verify each button sequence, gesture code, or full profile-copy operation. The BMS emulator selector and individual parameters were changed and restored as stored values, without testing actual battery-emulation operation. Device details, rename, additional commands, full enum semantics, actual lamp state, current control while riding, reboot persistence, transport interruptions and write acknowledgements require separate evidence. Cruise-speed word 236 remained zero after attempted values of 1 and 1000. Treat it as unverified, possibly runtime-controlled, without assuming why.
+
+No production integration, firmware flashing, or deployment was performed. The probe's per-request notification subscription and intermittent missing responses caused several interruptions. A successful response status and matching request address must be checked before interpreting the displayed output. The live tool's generic writes also need a motor-start guard before wider use.
