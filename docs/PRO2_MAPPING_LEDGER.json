@@ -513,9 +513,9 @@
         "label": "Build curve and advanced curve points",
         "read": "candidate",
         "write": "raw-restored",
-        "note": "The first brake point has a two-value SHUT display correlation; other points, ranges and physical braking remain unverified.",
+        "note": "All four brake points have SHUT display correlations on Profile 2; ranges and physical braking remain unverified.",
         "observedLayout20261221": "relative words 12–15; scale requires further verification",
-        "evidence20261221": "On inactive Profile 2, SHUT's linear 20 A builder changed words 0x48–0x4b from 1000/2000/3000/4000 to 244/488/732/976. The probe independently wrote and restored each observed value. In a separate comparison the baseline word 0x48 value 1000 displayed as 10.00 A; probe-written 1100 displayed as 11.00 A in SHUT. The original was restored and a complete survey matched all 256 baseline entries. No riding behavior, other point scaling or full range was verified."
+        "evidence20261221": "On inactive Profile 2, SHUT's linear 20 A builder changed words 0x48–0x4b from 1000/2000/3000/4000 to 244/488/732/976. The probe independently wrote and restored each observed value. In separate display comparisons, 0x48 value 1000 displayed as 10.00 A and probe-written 1100 as 11.00 A; probe-written 0x49–0x4b values 2100/3100/4100 displayed as 21.00/31.00/41.00 A. Originals were restored and a complete survey matched all 256 baseline entries. No riding behavior or full range was verified."
       },
       {
         "id": "profile.brake.overshootCurrent",
