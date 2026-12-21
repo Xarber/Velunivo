@@ -6,6 +6,7 @@ import {VehicleApprovalRequiredError} from '../../src/bluetooth/approvalRetry';
 import type {BLELink} from '../../src/bluetooth/types';
 import {inspectMiSession, inspectionReads, InspectionResult, exchangeRawSHFW, parseRawSHFWBody, trialRidingModeWrite, restoreRidingMode, CandidateRidingMode} from './protocol';
 import {pairingStorageKey, parseSavedPairings, savedPairingsJSON} from './pairings';
+import {retainVehicleNotifications} from './persistentNotifications';
 
 const transport = new WebBLETransport();
 const credentials = parseSavedPairings(localStorage.getItem(pairingStorageKey()));
@@ -57,8 +58,9 @@ function beginConnection(useChooser: boolean) {
       message('Connecting to selected scooter…');
       const connected = await transport.connect(device);
       if (controller.signal.aborted || attempt !== generation) {await connected.disconnect(); return;}
-      link = connected;
-      link.onDisconnect(() => {if (link !== connected) return; controller.abort(); uart = undefined; link = undefined; read.disabled = true; sendRaw.disabled = true; testMode.disabled = true; restoreSports.disabled = true; connect.disabled = false; disconnect.disabled = true; message('Disconnected.');});
+      const retained = retainVehicleNotifications(connected);
+      link = retained;
+      link.onDisconnect(() => {if (link !== retained) return; controller.abort(); uart = undefined; link = undefined; read.disabled = true; sendRaw.disabled = true; testMode.disabled = true; restoreSports.disabled = true; connect.disabled = false; disconnect.disabled = true; message('Disconnected.');});
       const saved = credentials.get(device.id) ?? {};
       credentials.set(device.id, saved);
       const authenticated = await authenticateMi(link, {credentials: saved, signal: controller.signal, emit() {}, phase: message,
