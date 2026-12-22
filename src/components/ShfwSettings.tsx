@@ -103,7 +103,7 @@ function SpeedEditor({profile,hardware,state,disabled,limit}:Context & {profile:
             {confirmedCaps(state.limits!).map(cap=>{
               const selected=editing.next===cap;
               return <PressMotion key={cap} accessibilityRole="radio" accessibilityLabel={cap+' km/h'}
-                accessibilityState={{selected,checked:selected}} onPress={()=>setEditing({...editing,next:cap})}
+                aria-checked={selected} accessibilityState={{selected}} onPress={()=>setEditing({...editing,next:cap})}
                 style={[s.choice,{flexGrow:1,backgroundColor:p.card,borderColor:selected?p.accent:p.line}]}>
                 <Text translate={false} style={{color:selected?p.accent:p.text,fontWeight:'700'}}>{cap}</Text>
               </PressMotion>;

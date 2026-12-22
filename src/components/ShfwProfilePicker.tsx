@@ -54,7 +54,7 @@ export default function ShfwProfilePicker({value,labels,onSelect,disabled=false,
           const description=[...new Set([t('Profile')+' '+number,title,...(item?.icon?[t(PROFILE_ICONS[item.icon])]:[])])].join(', ');
           const color=selected?p.accent:p.text;
           return <Pressable key={number} accessibilityRole="radio" accessibilityLabel={description}
-            accessibilityState={{checked:selected,selected,disabled}} disabled={disabled}
+            aria-checked={selected} accessibilityState={{selected,disabled}} disabled={disabled}
             onPress={()=>{if(!selected)onSelect(number);}}
             style={({pressed})=>[s.option,{opacity:pressed?.64:disabled&&!selected?.58:1}]}>
             {item?.icon ? <Ionicons name={item.icon} size={22} color={color} accessible={false}/> :

@@ -102,7 +102,7 @@ export default function ProximitySettings({id}:{id:string}){
           {place&&<>
             <View style={s.controls}>
               {TRUST_RADII.map(radius=><PressMotion key={radius} disabled={disabled}
-                accessibilityRole="radio" accessibilityState={{checked:radius===rule.radius}}
+                accessibilityRole="radio" aria-checked={radius===rule.radius}
                 accessibilityLabel={place.name+', '+radius+' m'} onPress={()=>change(placeId,{radius})}
                 style={[s.choice,{backgroundColor:p.card,borderColor:radius===rule.radius?p.accent:p.line}]}>
                 <Text style={{color:p.text,fontWeight:radius===rule.radius?'700':'400'}}>{radius+' m'}</Text>

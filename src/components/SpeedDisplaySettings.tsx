@@ -21,7 +21,7 @@ export default function SpeedDisplaySettings(){
       style={{flexDirection:'row',borderRadius:15,padding:4,gap:4,backgroundColor:p.bg}}>
       {(['gps','dashboard'] as const).map(source=>{
         const active=n.preferredSpeed===source,color=active?p.bg:p.text;
-        return <PressMotion key={source} accessibilityRole="radio" accessibilityState={{checked:active}}
+        return <PressMotion key={source} accessibilityRole="radio" aria-checked={active}
           onPress={()=>update({preferredSpeed:source})}
           style={{flex:1,minHeight:44,backgroundColor:active?p.accent:'transparent',padding:6,borderRadius:12,
             flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6}}>
