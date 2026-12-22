@@ -1,15 +1,51 @@
 /** Web-only AsyncStorage adapter. One atomic migration; no large values remain in localStorage. */
+import {WEB_ENTRY_KEY} from '../core/webEntry';
+
+const databaseName='velunivo-data';
+
+// Check only the old marker. A visit to the landing page must not create
+// storage or migrate unrelated app records before the visitor opens the app.
+export function readPreviousWebEntry():Promise<string|null>{
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(databaseName);
+  request.onupgradeneeded=()=>request.transaction?.abort();
+  request.onblocked=()=>resolve(null);
+  request.onerror=()=>resolve(null);
+  request.onsuccess=()=>{
+   const db=request.result;
+   try{
+    if(!db.objectStoreNames.contains('values')){resolve(null);return;}
+    const get=db.transaction('values','readonly').objectStore('values').get(WEB_ENTRY_KEY);
+    get.onsuccess=()=>resolve(get.result==='true'?'true':null);
+    get.onerror=()=>resolve(null);
+   }catch(error){reject(error);}
+   finally{db.close();}
+  };
+ });
+}
+
+// The web shell needs this small marker synchronously, before mounting providers.
+export function legacyStorageEntries(source: Pick<Storage,'key'|'length'|'getItem'>) {
+ const entries:[string,string][]=[];
+ for(let i=0;i<source.length;i++){
+  const key=source.key(i);
+  if(key===null||key===WEB_ENTRY_KEY)continue;
+  const value=source.getItem(key);
+  if(value!==null)entries.push([key,value]);
+ }
+ return entries;
+}
 let ready:Promise<IDBDatabase>|undefined;
 const listeners=new Set<(keys:string[])=>void>();
 const channel=typeof window!=='undefined'&&typeof BroadcastChannel!=='undefined'?new BroadcastChannel('velunivo-storage-v1'):null;
 if(channel)channel.onmessage=e=>{if(e.data===null&&typeof window!=='undefined'){window.dispatchEvent(new StorageEvent('storage',{key:null}));return;}if(!Array.isArray(e.data))return;for(const key of e.data)if(typeof key==='string'&&typeof window!=='undefined')window.dispatchEvent(new StorageEvent('storage',{key}));};
 function database(){return ready??=new Promise<IDBDatabase>((resolve,reject)=>{
  if(typeof indexedDB==='undefined'){reject(new Error('Browser storage is unavailable. Use a browser with IndexedDB enabled.'));return;}
- const request=indexedDB.open('velunivo-data',1);
+ const request=indexedDB.open(databaseName,1);
  request.onupgradeneeded=()=>request.result.createObjectStore('values');
  request.onerror=()=>{ready=undefined;reject(request.error);};
- request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();ready=undefined;};const legacy:[string,string][]=[];
- try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k!==null){const v=localStorage.getItem(k);if(v!==null)legacy.push([k,v]);}}}catch{/* IndexedDB can still work when legacy storage is inaccessible. */}
+ request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();ready=undefined;};let legacy:[string,string][]=[];
+ try{legacy=legacyStorageEntries(localStorage);}catch{/* IndexedDB can still work when legacy storage is inaccessible. */}
  if(!legacy.length){resolve(db);return;}
  const tx=db.transaction('values','readwrite'),store=tx.objectStore('values');
  for(const [k,v] of legacy){const old=store.get(k);old.onsuccess=()=>{if(old.result===undefined)store.put(v,k);};}

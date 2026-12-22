@@ -12,6 +12,13 @@ The web Velunivo logo is an accessible About Velunivo button. It reopens the int
 - `/share/*`, `/offline`, `/settings` and root navigation/screenshot parameters bypass the introduction. Ordinary source/UTM marketing parameters do not. `/?landing=1` explicitly requests it even after prior entry.
 - Existing app/deep-link URLs, PWA identity, routing and separate marketing/app cache keys stay intact. The small entry script participates in cache versioning/precache. No server/PeerServer runtime change or new hosting service is needed.
 
+## Web links and returning visitors in 2.9.0
+
+- GitHub blocks embedded navigation. The landing frame opens the repository, release page, guide, documentation and license in an independent tab with no opener. The host resolves stable IPA and APK assets at `/api/releases/latest`. It validates the repository, stable version and artifact sizes. The release page remains available if discovery fails. Neither private build artifacts nor the metadata tag are downloads.
+- The top-level page retains the browser install prompt. Only an install request from the current same-origin landing frame with active user interaction can invoke it. A dismissal does not enter the app or record a completed installation.
+- The web storage adapter leaves the small browser entry marker in localStorage. Older clients could transfer it into IndexedDB on app startup and then return to the landing page on a subsequent visit. On an undecided root visit the gate looks up just that marker in a read-only transaction before mounting the app. It aborts creation of an absent store and falls back to the introduction after 600 ms if the lookup stalls. An old positive result restores the local marker, while explicit entry links, deep links and `?landing=1` take priority. No app records are removed by recovery.
+- Test ordinary first entry, two reloads, a visit through Settings, the logo shortcut, an old IndexedDB-only marker, a blocked storage provider and a failed release lookup. Checking one reload alone may miss the previous storage migration race.
+
 ## Validation
 
 Lint, type checking and all 557 JavaScript tests passed. Added tests for first/repeat visits, explicit entry/reopen URLs, deep-link bypass, and rejecting foreign-frame/wrong-origin/malformed open requests. Existing offline cache isolation tests passed.

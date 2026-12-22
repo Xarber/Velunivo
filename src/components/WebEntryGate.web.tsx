@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useEffect,useRef,useSyncExternalStore} from 'react';
-import {SHOW_WEB_LANDING,WEB_ENTRY_KEY,shouldShowWebLanding,validWebEntryMessage} from '../core/webEntry';
+import {SHOW_WEB_LANDING,WEB_ENTRY_KEY,webEntryTarget,recoverWebEntry,validWebEntryMessage} from '../core/webEntry';
+import {readPreviousWebEntry} from '../services/webAsyncStorage';
 import {t} from '../i18n/core';
 import {installPwa, pwaState, startPwa, subscribePwa} from '../services/pwa.web';
 type Entry={showLanding:boolean;appMounted:boolean};
@@ -9,8 +10,10 @@ const listeners=new Set<()=>void>();
 const subscribe=(notify:()=>void)=>{listeners.add(notify);return()=>{listeners.delete(notify);};};
 function snapshot(){
  if(!entry&&typeof window!=='undefined'){
-  let opened=false;try{opened=window.localStorage.getItem(WEB_ENTRY_KEY)==='true';}catch{/* Storage may be blocked. */}
-  const showLanding=shouldShowWebLanding(window.location.pathname,window.location.search,opened);entry={showLanding,appMounted:!showLanding};
+  let stored:string|null=null;
+  try{stored=window.localStorage.getItem(WEB_ENTRY_KEY);}catch{/* Storage may be blocked. */}
+  const target=webEntryTarget(window.location.pathname,window.location.search,stored);
+  entry={showLanding:target==='landing',appMounted:target==='app'};
  }
  return entry;
 }
@@ -26,6 +29,14 @@ function announceInstall(frame: HTMLIFrameElement | null, failed = false) {
 }
 export default function WebEntryGate({children}:{children:React.ReactNode}){
  const frame=useRef<HTMLIFrameElement>(null),state=useSyncExternalStore(subscribe,snapshot,()=>null);
+ useEffect(()=>{
+  if(!state||state.appMounted||state.showLanding)return;
+  let active=true;
+  void recoverWebEntry(readPreviousWebEntry).then(opened=>{
+   if(active&&entry===state)update({showLanding:!opened,appMounted:opened});
+  });
+  return()=>{active=false;};
+ },[state]);
  useEffect(()=>{
   if(state?.appMounted){rememberOpen();const url=new URL(window.location.href);if(url.searchParams.has('landing')||url.searchParams.has('openApp')){url.searchParams.delete('landing');url.searchParams.delete('openApp');window.history.replaceState(window.history.state,'',url);}}
  },[state?.appMounted]);

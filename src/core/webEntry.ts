@@ -12,3 +12,23 @@ export function shouldShowWebLanding(pathname:string,search:string,opened:boolea
  return !opened;
 }
 export function validWebEntryMessage(event:{origin:string;source:unknown;data:unknown},origin:string,frame:unknown){return !!frame&&event.origin===origin&&event.source===frame&&event.data===OPEN_WEB_APP;}
+
+/** A previous web adapter moved the local entry marker into IndexedDB. Only
+ * ordinary visits with no decision yet need the one-key compatibility read. */
+export function webEntryTarget(pathname:string, search:string, stored:string|null) {
+ if(!shouldShowWebLanding(pathname,search,stored==='true'))return 'app';
+ if(stored!==null||shouldShowWebLanding(pathname,search,true))return 'landing';
+ return 'recover';
+}
+
+/** A blocked database must never trap a new visitor on a blank page. */
+export async function recoverWebEntry(read:()=>Promise<string|null>,timeoutMs=600) {
+ let timer: ReturnType<typeof setTimeout> | undefined;
+ try{
+  return await Promise.race([
+   read().then(value=>value==='true'),
+   new Promise<boolean>(resolve=>{timer=setTimeout(()=>resolve(false),timeoutMs);}),
+  ]);
+ }catch{return false;}
+ finally{clearTimeout(timer);}
+}
