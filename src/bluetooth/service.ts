@@ -21,10 +21,10 @@ import { XiaomiM365Plugin } from './plugins/XiaomiM365Plugin';
 import { SimulatorPlugin } from './plugins/SimulatorPlugin';
 import { transport } from './transport';
 import {takePendingKey} from './accountKeyCache';
-import { associationStorage,lockedCredentialAccessEnabled } from './persistence';
+import { associationStorage,syncedCredentialAccessEnabled } from './persistence';
 export const registry=new PluginRegistry().register(XiaomiM365Plugin).register(SimulatorPlugin);
 export const bluetoothBridge=new BluetoothVehicleBridge(registry,transport,associationStorage,n=>Crypto.getRandomBytes(n),shfwJournal,
-  id=>takePendingKey(id,lockedCredentialAccessEnabled),storeFor);
+  id=>takePendingKey(id,syncedCredentialAccessEnabled),storeFor);
 // Includes automatically re-established connections. Discovery never starts a recovery.
 bluetoothBridge.subscribe(()=>{
  const id=bluetoothBridge.getSnapshot().vehicleId;

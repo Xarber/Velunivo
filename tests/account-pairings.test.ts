@@ -19,7 +19,7 @@ const association:Association={
   credentials:{miToken:key.miToken,otherSecret:'private'},associatedAt:key.associatedAt,
 };
 
-test('only iOS with local reduced protection, Vehicles and optional key sync can exchange a key',()=>{
+test('native exchange requires iOS reduced protection, Vehicles and optional key sync',()=>{
   for(const [ios,unsafe,vehicles] of [[false,true,true],[true,false,true],[true,true,false]]){
     assert(!scooterKeySyncAllowed(ios,unsafe,vehicles,'on'));
   }
@@ -81,9 +81,9 @@ test('scooter key envelope is isolated by account and application and rejects co
 
 test('broker gates access before contacting ID, uses private revisioned storage and exposes only metadata for removal',async()=>{
   const app=express(),send=globalThis.fetch;
-  let native=true;
+  let native=true,webPairingAccess=false;
   const session={canSync:true,subject:'one',binding:'test',portableSync:true,token:'fixture',profile:{},accessExpiresAt:0,expiresAt:0};
-  app.all('/pairings',express.json(),(req,res)=>accountPairings(req,res,{...session,native},'client','fixture'));
+  app.all('/pairings',express.json(),(req,res)=>accountPairings(req,res,{...session,native,webPairingAccess},'client','fixture'));
   const server=createServer(app).listen(0,'127.0.0.1');
   await once(server,'listening');
   try{
@@ -121,8 +121,37 @@ test('broker gates access before contacting ID, uses private revisioned storage 
     assert.deepEqual(await (await send(url,{headers})).json(),{revision:1,data});
     assert.deepEqual(await (await send(url+'?metadata=1',{headers:auth})).json(),{revision:1});
     assert.equal((await put(1)).status,412);
+    native=false;
+    const browserHeaders={'Sec-Fetch-Site':'same-origin','X-Sync-Binding':'test','X-Pairing-Consent':'enabled'};
+    const getWeb=(extra={})=>send(url,{headers:{...browserHeaders,...extra}});
+    assert.equal((await getWeb()).status,403);
+    webPairingAccess=true;
+    const n=calls;
+    for(const bad of [{...auth},{'Sec-Fetch-Site':'same-site'},{'Sec-Fetch-Site':'cross-site'},
+      {'X-Sync-Binding':'another'},{'X-Pairing-Consent':'no'},{Origin:'https://other.example'}]){
+      assert.equal((await getWeb(bad)).status,403);
+    }
+    assert.equal(calls,n);
+    assert.deepEqual(await (await getWeb()).json(),{revision:1,data});
+    assert.equal((await send(url,{method:'PUT',headers:{...browserHeaders,Origin:'https://velunivo.xcenter.it',
+      'If-Match':'"0"','Content-Type':'application/json'},body:JSON.stringify(data)})).status,200);
+    webPairingAccess=false;
+    assert.equal((await getWeb()).status,403);
+    native=true;
     shared=true;
     assert.equal((await send(url,{headers})).status,503);
     assert.equal((await send(url,{method:'DELETE',headers:{...auth,'If-Match':'"1"'}})).status,204);
   }finally{globalThis.fetch=send;server.close();server.closeAllConnections();}
+});
+
+test('a browser needs account consent, usable local storage, Vehicles and its own explicit permission',async()=>{
+  for(const [ready,vehicles,preference,grant] of [
+    [false,true,'on',true],[true,false,'on',true],[true,true,null,true],
+    [true,true,'off',true],[true,true,'on',false],
+  ] as const)assert(!scooterKeySyncAllowed(false,ready,vehicles,preference,grant));
+  assert(scooterKeySyncAllowed(false,true,true,'on',true));
+  stagePendingKeys([key],async()=>false);
+  assert(!await takePendingKey(key.vehicleId,async()=>true));
+  stagePendingKeys([key],async()=>{clearPendingKeys();return true;});
+  assert(!await takePendingKey(key.vehicleId,async()=>true));
 });

@@ -13,6 +13,7 @@ const secureStorage:AssociationStorage={async load(){const ids:string[]=JSON.par
 // Only this local consent controls accessibility and file export; never synchronized.
 const consentKey='velunivo-ble-locked-access-v1';
 export async function lockedCredentialAccessEnabled(){return await SecureStore.getItemAsync(consentKey)==='true';}
+export const syncedCredentialAccessEnabled=lockedCredentialAccessEnabled;
 async function accessibility(){return {keychainAccessible:await lockedCredentialAccessEnabled()?SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY:SecureStore.WHEN_UNLOCKED};}
 let pending:Promise<unknown>=Promise.resolve();
 function serialized<T>(work:()=>Promise<T>):Promise<T>{const next=pending.then(work,work);pending=next.catch(()=>{});return next;}

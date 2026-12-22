@@ -106,13 +106,23 @@ export class BluetoothVehicleBridge {
   try{const result=selection;if(abort.signal.aborted || generation!==this.generation)return;
    const device=result.device;const candidates=eligible.filter(p=>p.detect(device).compatible || p.detect(device).uncertain);
    if(candidates.length!==1)throw new Error('The selected device is not a recognized vehicle candidate.');
-   const plugin=candidates[0];const credentials=this.discoveryCredentials.get(device.id) ?? {};this.discoveryCredentials.set(device.id,credentials);link=await this.transport.connect(device,abort.signal);if(abort.signal.aborted)throw new Error('Selection cancelled');
+   const plugin=candidates[0];
+   // A chooser grant is browser-local. Never cache an unverified cloud token
+   // against a selected device or persist it until its serial is confirmed.
+   const staged=vehicleId&&type==='electric_scooter'&&plugin.id==='xiaomi-m365-v1'&&!this.links.has(vehicleId)
+     ?await this.claimAccountKey?.(vehicleId):undefined;
+   if(abort.signal.aborted||generation!==this.generation)return;
+   const credentials=staged?{miToken:staged.miToken}:this.discoveryCredentials.get(device.id)??{};
+   if(!staged)this.discoveryCredentials.set(device.id,credentials);
+   link=await this.transport.connect(device,abort.signal);if(abort.signal.aborted)throw new Error('Selection cancelled');
    const opened=await openWithApprovalRetry(plugin,link,this.transport,{signal:abort.signal,shfwStorage:this.shfwStorage,random:this.random,credentials,phase:message=>this.publish({message}),emit:update=>{discoveryFields=normalize(update,plugin.capabilities.fields,discoveryFields);if(adopted)this.publish({fields:discoveryFields,extensions:{...this.snapshot.extensions,...update.extensions}});}},next=>{link=next;});link=opened.link;session=opened.session;
    if(abort.signal.aborted || generation!==this.generation)return;
+   if(staged&&session.identity.serial!==staged.serial)
+     throw new Error('That is a different vehicle. Choose the originally paired vehicle.');
    // Proof is added only after a real protocol identity and telemetry exchange succeeds.
    const verified={...device,verifiedProtocol:plugin.id};
    if(vehicleId){
-    const association:Association={schema:1,vehicleId,vehicleType:type,device:verified,pluginId:plugin.id,credentials,identity:session.identity,associatedAt:Date.now()};
+    const association:Association={schema:1,vehicleId,vehicleType:type,device:verified,pluginId:plugin.id,credentials,identity:session.identity,associatedAt:staged?.associatedAt??Date.now()};
     await this.storage.save([...this.links.values()].filter(a=>a.vehicleId!==vehicleId).concat(association));
     this.links.set(vehicleId,association);this.target=association;this.manual=false;this.link=link;this.session=session;adopted=true;this.attempt=0;
     this.disconnectListener=link.onDisconnect(()=>{void this.lostConnection(generation);});

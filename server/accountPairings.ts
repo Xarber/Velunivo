@@ -32,11 +32,19 @@ export function pairingEnvelope(client:string,secret:string,subject:string){
   };
 }
 
+export function sameBrowser(req:Request,session:AccountSession){
+  return session.native===false&&!req.get('authorization')&&req.get('x-sync-binding')===session.binding&&
+    req.get('sec-fetch-site')==='same-origin'&&
+    ((!req.get('origin')&&req.method==='GET')||req.get('origin')==='https://velunivo.xcenter.it');
+}
+
 export async function accountPairings(req:Request,res:Response,session:AccountSession,clientId:string,secret:string){
-  // A web cookie must never be able to read a native pairing. Legacy native
-  // sessions also have a bearer token bound to the returning install.
-  if(!session.canSync||!session.portableSync||session.native===false||req.get('origin')||
-    !/^Bearer [a-f0-9]{64}$/.test(req.get('authorization')??'')){res.sendStatus(403);return;}
+  // Ordinary web sessions have no pairing access. A browser grant is issued
+  // only after a new, account-bound authorization and never accepts a bearer.
+  const allowed=session.native===false
+    ?session.webPairingAccess===true&&sameBrowser(req,session)&&req.get('x-pairing-consent')==='enabled'
+    :!req.get('origin')&&/^Bearer [a-f0-9]{64}$/.test(req.get('authorization')??'');
+  if(!session.canSync||!session.portableSync||!allowed){res.sendStatus(403);return;}
   if(req.method==='GET'&&req.query.metadata!=='1'&&req.get('x-pairing-consent')!=='enabled'){
     res.sendStatus(403);return;
   }

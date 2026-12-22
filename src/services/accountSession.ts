@@ -46,12 +46,15 @@ async function openAccountBrowser(url: string) {
   await Linking.openURL(url);
 }
 
-export async function startAccountSignIn(onBrowserReady: () => void, returnToSettings: boolean, trackedVehicles = false) {
+export async function startAccountSignIn(onBrowserReady: () => void, returnToSettings: boolean, trackedVehicles = false, pairingBinding?:string) {
   const web = Platform.OS === 'web';
   const verifier = web ? '' : Array.from(await Crypto.getRandomBytesAsync(32), value => value.toString(16).padStart(2, '0')).join('');
   const challenge = web ? '' : await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier);
   const response = await accountRequest(web ? 'start' : 'native/start', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challenge, portableSync: true, returnToSettings, trackedVehicles }),
+    method: 'POST', headers: { 'Content-Type': 'application/json',...(web&&pairingBinding
+      ?{'X-Sync-Binding':pairingBinding,'X-Pairing-Consent':'enabled'}:{}) },
+    body: JSON.stringify({ challenge, portableSync: true, returnToSettings, trackedVehicles,
+      ...(web&&pairingBinding?{webPairingAccess:true}:{}) }),
   });
   const { url, transaction } = await response.json();
   const destination = new URL(url);

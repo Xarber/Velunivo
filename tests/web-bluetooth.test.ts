@@ -44,3 +44,60 @@ test('connection timeout immediately disconnects the pending radio operation and
 });
 test('disconnect waits for the real browser event before a fresh connection and never reopens the chooser',async()=>{const f=fixture();const info=await f.transport.chooseDevice([NUS]),link=await f.transport.connect(info);let finish!:()=>void;f.device.gatt!.disconnect=()=>{finish=()=>{f.device.gatt!.connected=false;f.callbacks.get('gattserverdisconnected')?.();};};let done=false;const closing=link.disconnect().then(()=>{done=true;});await Promise.resolve();assert.equal(done,false);assert.equal(f.device.gatt!.connected,true);finish();await closing;assert.equal(done,true);await f.transport.connect(info);assert.equal(f.choosers,1);});
 test('missing browser grant stops retries but an explicit reconnect preserves the association',async()=>{const f=fixture(XiaomiM365Plugin.manufacturerFilters),storage=createBrowserAssociationStorage({getItem:async()=>null,setItem:async()=>{}});let saved:Association[]=[];storage.load=async()=>saved;storage.save=async a=>{saved=a;};const registry=new PluginRegistry().register(XiaomiM365Plugin);const bridge=new BluetoothVehicleBridge(registry,f.transport,storage,n=>new Uint8Array(n).fill(3));const device={id:'granted',name:'Renamed Pro 2',rssi:null,services:[NUS],verifiedProtocol:XiaomiM365Plugin.id};const callbacks=f.callbacks;f.char.writeValueWithoutResponse=async bytes=>{const reg=bytes[5],size=bytes[6],data=new Uint8Array(size);if(reg===16)data.set(Buffer.from('12345/12345678'));if(reg===0xb4)new DataView(data.buffer).setUint16(0,65,true);const body=Uint8Array.from([data.length+2,0x23,1,reg,...data]),crc=body.reduce((s,b)=>s+b,0)^65535;const response=Uint8Array.from([0x55,0xaa,...body,crc&255,crc>>>8]);f.char.value=new DataView(response.buffer);callbacks.get('characteristicvaluechanged')?.();};await bridge.pair('personal','electric_scooter',device,XiaomiM365Plugin.id);await bridge.disconnect();const reboot=new BluetoothVehicleBridge(registry,new WebBLETransport(()=>({...f.api,getDevices:async()=>[]}),()=>true),storage,n=>new Uint8Array(n).fill(3));await reboot.initialize();await assert.rejects(reboot.reconnect('personal'),/permission/);assert.equal(saved.length,1);await reboot.reconnectFromUser('personal');assert.equal(reboot.getSnapshot().state,'connected');assert.equal(saved.length,1);await reboot.disconnect();});
+
+test('web discovery calls the chooser first, then accepts a staged key only for the matching verified serial',async()=>{
+  for(const match of [true,false]){
+    const f=fixture(XiaomiM365Plugin.manufacturerFilters);
+    let probe=0;
+    const plugin={...XiaomiM365Plugin,open:async(...args:Parameters<typeof XiaomiM365Plugin.open>)=>{
+      probe++;
+      assert.equal(args[1].credentials?.miToken,'de'.repeat(12));
+      return {identity:{serial:match?'serial-1':'other',model:'test'},capabilities:XiaomiM365Plugin.capabilities,close:async()=>{}};
+    }};
+    const registry=new PluginRegistry().register(plugin);
+    let stored:Association[]=[];
+    const bridge=new BluetoothVehicleBridge(registry,f.transport,{load:async()=>stored,save:async v=>{stored=v;}},
+      n=>new Uint8Array(n),undefined,async vehicleId=>{
+        assert.equal(f.choosers,1);
+        return {vehicleId,serial:'serial-1',miToken:'de'.repeat(12),associatedAt:42};
+      });
+    const discovery=bridge.discover('electric_scooter',()=>{},'personal');
+    if(match){
+      await discovery;
+      assert.equal(stored[0].associatedAt,42);
+      assert.equal(stored[0].device.id,'granted');
+      assert.equal(stored[0].credentials?.miToken,'de'.repeat(12));
+    }else{
+      await assert.rejects(discovery,/different vehicle/);
+      assert.equal(stored.length,0);
+      assert(!bridge.association('personal'));
+    }
+    assert.equal(probe,1);
+    await bridge.disconnect();
+  }
+});
+
+test('browser-local credential migration is encrypted, survives reload and never erases a damaged envelope',async()=>{
+  const {browserVault}=await import('../src/bluetooth/browserKeyVault');
+  const get=()=>crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const master=await get();
+  const testVault=()=>browserVault(async()=>master);
+  const credentials={miToken:'ab'.repeat(12)};
+  let raw=JSON.stringify([{schema:1,vehicleId:'my-scooter',pluginId:XiaomiM365Plugin.id,device:{id:'local'},credentials}]);
+  const storage={getItem:async()=>raw,setItem:async(_:string,next:string)=>{raw=next;}};
+  const records=await createBrowserAssociationStorage(storage,testVault()).load();
+  assert.equal(records.length,1);
+  assert(!raw.includes(credentials.miToken));
+  const first=raw;
+  const reloaded=createBrowserAssociationStorage(storage,testVault());
+  assert.deepEqual((await reloaded.load())[0].credentials,credentials);
+  await reloaded.save(records);
+  assert.notEqual(raw,first);
+  await assert.rejects(createBrowserAssociationStorage(storage,browserVault(get)).load());
+  raw=raw.slice(0,20)+(raw[20]==='a'?'b':'a')+raw.slice(21);
+  const corrupted=raw;
+  await assert.rejects(reloaded.load());
+  assert.equal(raw,corrupted);
+  await reloaded.save([]);
+  assert.deepEqual(await reloaded.load(),[]);
+});

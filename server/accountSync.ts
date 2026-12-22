@@ -1,5 +1,5 @@
 import { accountTrackedVehicles } from './accountTrackedVehicles';
-import { accountPairings } from './accountPairings';
+import { accountPairings,sameBrowser } from './accountPairings';
 import { sharesArchive, updateSharedArchive } from './accountSharing';
 import { createAccountSessions, idleSessionMilliseconds } from './accountSessions';
 import { accountArchive, archiveCategories, ArchiveError, ARCHIVE_LIMIT } from './accountArchive';
@@ -36,7 +36,7 @@ class ExpiringStore<T> {
 export function accountSync(clientId?: string, secret?: string, sessionDirectory?: string) {
   const router = Router();
   const enabled = !!secret && !!clientId && /^[a-zA-Z0-9_-]{1,100}$/.test(clientId);
-  const transactions = new ExpiringStore<{ state: string; nonce: string; verifier: string; nativeChallenge?: string; portableSync: boolean; staySignedIn: boolean; returnToSettings: boolean }>();
+  const transactions = new ExpiringStore<{ state: string; nonce: string; verifier: string; nativeChallenge?: string; portableSync: boolean; pairingFor?: string; staySignedIn: boolean; returnToSettings: boolean }>();
   const handoffs = new ExpiringStore<{ session?: string; challenge: string; failed?: boolean }>();
   const browserLaunches = new ExpiringStore<{ authorization: string; key: string }>();
   const sessions = createAccountSessions(clientId ?? '', secret ?? '', enabled ? sessionDirectory : undefined);
@@ -72,7 +72,7 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   router.get('/status', async (req, res) => {
     const session = req.query.renew === '1' ? await currentSession(req, res) : sessions.get(sessionKey(req));
-    res.json({ enabled, ...(sessions.persistent ? { persistentSignIn: true } : {}), signedIn: !!session, binding: session?.binding, profile: session?.profile, canSync: session?.canSync, canTrack: session?.canTrack, portableSync: session?.portableSync, account: session && createHash('sha256').update(session.subject).digest('hex') });
+    res.json({ enabled, ...(sessions.persistent ? { persistentSignIn: true } : {}), signedIn: !!session, ...(session?.native===false?{webPairingAccess:session.webPairingAccess===true}:{}), binding: session?.binding, profile: session?.profile, canSync: session?.canSync, canTrack: session?.canTrack, portableSync: session?.portableSync, account: session && createHash('sha256').update(session.subject).digest('hex') });
   });
   router.use((req, res, next) => {
     if (!enabled) { res.sendStatus(503); return; }
@@ -84,6 +84,15 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
   router.post(['/start', '/native/start'], json({ limit: '1kb' }), async (req, res) => {
     const native = req.path === '/native/start';
     const nativeChallenge = native ? req.body?.challenge : undefined;
+    let pairingFor:string|undefined;
+    if(req.body?.webPairingAccess===true){
+      const previous=await currentSession(req,res);
+      if(native||!previous?.canSync||!previous.portableSync||!sameBrowser(req,previous)||
+         req.body?.portableSync!==true||req.get('x-pairing-consent')!=='enabled'){
+        res.sendStatus(403);return;
+      }
+      pairingFor=previous.binding;
+    }
     if (native && (typeof nativeChallenge !== 'string' || !/^[a-f0-9]{64}$/.test(nativeChallenge))) { res.sendStatus(400); return; }
     const configuration = await config();
     const metadata = configuration.serverMetadata();
@@ -91,7 +100,7 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
       !!metadata.grant_types_supported?.includes('refresh_token') && !!metadata.scopes_supported?.includes('offline_access');
     const requestTracking=req.body?.trackedVehicles===true;
     if(requestTracking&&!metadata.scopes_supported?.includes('tracked_own')){res.sendStatus(503);return;}
-    const transaction = { staySignedIn, state: id(), nonce: id(), verifier: oidc.randomPKCECodeVerifier(), nativeChallenge, portableSync: req.body?.portableSync === true, returnToSettings: !native && req.body?.returnToSettings === true };
+    const transaction = { pairingFor, staySignedIn, state: id(), nonce: id(), verifier: oidc.randomPKCECodeVerifier(), nativeChallenge, portableSync: req.body?.portableSync === true, returnToSettings: !native && req.body?.returnToSettings === true };
     const key = id();
     const url = oidc.buildAuthorizationUrl(configuration, {
       redirect_uri: redirect, response_type: 'code', scope: 'openid profile email age_range app_data' + (requestTracking ? ' tracked_own' : '') + (staySignedIn ? ' offline_access' : ''),
@@ -165,7 +174,14 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
       const duration = refreshToken ? idleSessionMilliseconds : accessDuration;
       const session = id();
       if (transaction.nativeChallenge && !handoffs.get(key)) throw new Error('Canceled native sign-in');
-      sessions.save(session, { subject, native: !!transaction.nativeChallenge, token: tokens.access_token, refreshToken, binding: id(), profile,
+      if(transaction.pairingFor){
+        const previous=sessions.get(sessionKey(req));
+        if(native||previous?.native!==false||previous.binding!==transaction.pairingFor||
+            previous.subject!==subject||!previous.canSync||!granted.has('app_data')){
+          throw new Error('Account changed during authorization');
+        }
+      }
+      sessions.save(session, { subject, webPairingAccess:!!transaction.pairingFor, native: !!transaction.nativeChallenge, token: tokens.access_token, refreshToken, binding: id(), profile,
         portableSync: transaction.portableSync, canSync: granted.has('app_data'), canTrack: granted.has('tracked_own'), accessExpiresAt: Date.now() + accessDuration, expiresAt: Date.now() + duration });
       if (transaction.nativeChallenge) {
         handoffs.delete(key);
@@ -252,6 +268,12 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
     await accountTrackedVehicles(req,res,session,clientId!);
   });
 
+  router.post('/pairings/disable',async(req,res)=>{
+    const session=await currentSession(req,res);
+    if(!session||!sameBrowser(req,session)){res.sendStatus(403);return;}
+    sessions.save(sessionKey(req),{...session,webPairingAccess:false});
+    res.sendStatus(204);
+  });
   router.all('/pairings',json({limit:'48kb'}),async(req,res)=>{
     const session=await currentSession(req,res);
     if(!session||req.get('x-sync-binding')!==session.binding){res.sendStatus(401);return;}

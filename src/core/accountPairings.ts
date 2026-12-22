@@ -3,8 +3,10 @@ import type {Association} from '../bluetooth/types';
 import type {Garage} from './vehicles';
 import {parsePairingData,type ScooterKey} from '../../server/shared/pairingData';
 
-export function scooterKeySyncAllowed(nativeIOS:boolean,unsafe:boolean,vehicles:boolean,preference:string|null){
-  return nativeIOS&&unsafe&&vehicles&&preference!=='off';
+export function scooterKeySyncAllowed(nativeIOS:boolean,protectedStorage:boolean,vehicles:boolean,
+    preference:string|null,browserGrant=false){
+  if(!protectedStorage||!vehicles)return false;
+  return nativeIOS?preference!=='off':browserGrant&&preference==='on';
 }
 
 export function pairedGarage(garage:Garage,installation:string){

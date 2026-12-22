@@ -42,6 +42,7 @@ export type AccountStatus = {
   canSync?: boolean;
   canTrack?: boolean;
   portableSync?: boolean;
+  webPairingAccess?: boolean;
   signedIn: boolean;
   binding?: string;
   account?: string;

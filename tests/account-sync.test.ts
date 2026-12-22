@@ -49,6 +49,10 @@ test('account sync rejects untrusted origins, unauthenticated access and unbound
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ challenge: 'not-a-sha256' }),
     })).status, 400);
+    const headers={'Content-Type':'application/json',origin:'https://velunivo.xcenter.it','Sec-Fetch-Site':'same-origin',
+      'X-Pairing-Consent':'enabled','X-Sync-Binding':'not-an-account'};
+    assert.equal((await fetch(base+'/start',{method:'POST',headers,body:JSON.stringify({portableSync:true,webPairingAccess:true})})).status,403);
+    assert.equal((await fetch(base+'/pairings/disable',{method:'POST',headers})).status,403);
     const callback = await fetch(base + '/callback?code=unbound', { redirect: 'manual' });
     assert.equal(callback.status, 303);
     assert.equal(callback.headers.get('location'), '/settings/xcenter-id?account=failed');

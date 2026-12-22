@@ -15,6 +15,7 @@ export type AccountSession = {
   canSync: boolean;
   canTrack?: boolean;
   native?: boolean;
+  webPairingAccess?: boolean;
 };
 
 export function createAccountSessions(client: string, secret: string, directory?: string, now = Date.now) {
