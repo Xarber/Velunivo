@@ -34,3 +34,7 @@ Some older documents describe historical snapshots, not current guarantees. The 
 
 - [Pro 2 local testing handoff and checkpoint](context/pro2/README.md)
 - [Owner-supplied Pro 2 telemetry/control requirements and verified gap analysis](PRO2_TELEMETRY_REQUIREMENTS.md).
+
+### Recording camera
+
+In a real ride recording without an exploration route, `useRideHeading` and `CameraTracker.recording` respond directly to the live compass. Small position and heading dead zones reject jitter. Position follow and heading follow have independent anchors, so a turn need not wait for another GPS sample. GPS course still handles a missing or persistently misaligned compass. Interactive map browsing pauses automatic follow. Web asks for orientation access on the start gesture when necessary. Navigation and exploration keep their route-specific camera rules. See `tests/camera.test.ts` and `tests/free-heading.test.ts` for fixture coverage.

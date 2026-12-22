@@ -24,3 +24,15 @@ test('camera handles compass wraparound and deliberate mode changes immediately'
   assert.equal(camera.next(sample(1), 'tilted', 1600, true)?.duration, 0);
   camera.reset(); assert.equal(camera.next(sample(50), 'tilted', 1700)?.duration, 900);
 });
+test('free recording follows the first deliberate compass turn without camera cooldown, filters jitter and eases independent GPS advances',()=>{
+ const tracker=new CameraTracker();
+ assert.equal(tracker.recording(sample(359),'free',1000)?.duration,0);
+ assert.equal(tracker.recording(sample(.2,9.000001),'free',1005),null);
+ const turn=tracker.recording(sample(25,9.000001),'free',1050)!;
+ assert.equal(turn.heading,25);assert.equal(turn.duration,65);assert.deepEqual(turn.position,[9,45]);
+ const advance=tracker.recording(sample(25.5,9.0001),'free',2000)!;
+ assert.equal(advance.heading,25);assert.equal(advance.duration,800);assert.deepEqual(advance.position,[9.0001,45]);
+ assert.equal(tracker.recording(sample(85),'free',2010,true)?.duration,0);
+ assert.equal(tracker.recording(sample(85),'landscape',2020)?.duration,0);
+ tracker.reset();assert.equal(tracker.recording(sample(89),'free',2025)?.duration,0);
+});

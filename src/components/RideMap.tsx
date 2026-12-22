@@ -31,7 +31,7 @@ export default function RideMap(props: MapProps & { offlineMap?: string }) {
   if (props.offlineMap || Platform.OS === 'android') return <OfflineRideMap {...props} offlineStyle={props.offlineMap} />;
   return <DeviceMap {...props} />;
 }
-function DeviceMap({ routes, selected, position, follow, onPick, traffic, startPoint, endPoint, fitPadding, heading = 0, navigating = false, followPadding, tilted = false, overviewRequest = 0, overview = false, onPan, trace, completedMeters, transit,positionLabel,positionAt,planningStops,areaSelection,groupRiders=[],showGhosts=false,bookmarks=[],scratchContext,scratchHighlight,onScratchTile,mapBounds,scratchIndexOverride }: MapProps) {
+function DeviceMap({ routes, selected, position, follow, onPick, traffic, startPoint, endPoint, fitPadding, heading = 0, navigating = false, recordingFollow=false, followPadding, tilted = false, overviewRequest = 0, overview = false, onPan, trace, completedMeters, transit,positionLabel,positionAt,planningStops,areaSelection,groupRiders=[],showGhosts=false,bookmarks=[],scratchContext,scratchHighlight,onScratchTile,mapBounds,scratchIndexOverride }: MapProps) {
  const initial=useInitialMapLocation(position);
  const positionOpacity=useMarkerOpacity(positionAt,undefined,positionLabel?.includes('Last known')?.45:1);
   const p=usePalette(),cosmetic=useDisplayCosmetics(useStore().navigationOptions);
@@ -45,14 +45,18 @@ function DeviceMap({ routes, selected, position, follow, onPick, traffic, startP
   const updateBearing=()=>{if(samplingCamera.current||Date.now()-sampledAt.current<60)return;samplingCamera.current=true;sampledAt.current=Date.now();void map.current?.getCamera().then(c=>{cameraBearing.current=c.heading;rotation.setValue(headingRef.current-c.heading);}).catch(()=>{}).finally(()=>{samplingCamera.current=false;});};
   const reportArea=useMapArea(areaSelection,ready,async(x,y)=>{if(!map.current)throw new Error('Map unavailable');const c=await map.current.coordinateForPoint({x,y});return [c.longitude,c.latitude];});
   const hasPosition = !!position;
-  const cameraTarget = useCameraTarget(position, heading, !!follow && ready, JSON.stringify([tilted, followPadding || fitPadding,viewport.width,viewport.height]));
+  const cameraTarget = useCameraTarget(position, heading, !!follow && ready, JSON.stringify([tilted, followPadding || fitPadding,viewport.width,viewport.height]),recordingFollow);
   const fit = () => { if(mapBounds){map.current?.fitToCoordinates([point([mapBounds[0],mapBounds[1]]),point([mapBounds[2],mapBounds[3]])],{edgePadding:fitPadding||{top:120,bottom:120,left:60,right:60},animated:true});return;} if (!selected && startPoint && !follow) { if (endPoint) map.current?.fitToCoordinates([startPoint, endPoint].map(point), { edgePadding: fitPadding || { top: 45, bottom: 45, left: 45, right: 45 }, animated: true }); else map.current?.animateCamera({ center: point(startPoint), zoom: scratchContext==='viewer'?16:13, heading: 0, pitch: 0 }, { duration: 400 }); } if (selected && !follow && (!navigating || overview)) { map.current?.setCamera({ heading: 0, pitch: 0 }); map.current?.fitToCoordinates(selected.coordinates.map(point), { edgePadding: fitPadding || { top: 45, bottom: 45, left: 45, right: 45 }, animated: true }); } };
   useEffect(() => { if (!navigating && !follow && tilted && !overview) { const timer = setTimeout(() => map.current?.animateCamera({ pitch: 50 }, { duration: 400 }), 550); return () => clearTimeout(timer); } }, [follow, tilted, overview, selected, ready,navigating]);
   const previousTilt=useRef(tilted);
   useEffect(() => { const changed=previousTilt.current!==tilted;previousTilt.current=tilted;if ((!navigating||changed) && ready && !mapBounds && !selected && (!follow || !hasPosition)) map.current?.animateCamera({ pitch: tilted ? 50 : 0 }, { duration: 350 }); }, [ready, tilted, selected, follow, hasPosition,mapBounds,navigating]);
   useEffect(fit, [mapBounds, selected, follow, fitPadding, overviewRequest, overview, navigating, tilted, startPoint, endPoint,scratchContext]);
   useEffect(() => {
-    if (follow && cameraTarget) map.current?.animateCamera({ center: point(cameraTarget.position), zoom: navigating ? 16.5 : 15, altitude: navigating ? 650 : 1800, heading: cameraTarget.heading, pitch: tilted ? 50 : 0 }, { duration: cameraTarget.duration });
+    if (follow && cameraTarget) {
+      const next={center:point(cameraTarget.position),zoom:navigating?16.5:15,altitude:navigating?650:1800,heading:cameraTarget.heading,pitch:tilted?50:0};
+      if(cameraTarget.duration===0)map.current?.setCamera(next);
+      else map.current?.animateCamera(next,{duration:cameraTarget.duration});
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraTarget]);
   const [w, s, e, n] = useMemo(()=>selected ? routeBounds(selected.coordinates) : initial.coordinate?[initial.coordinate[0]-.01,initial.coordinate[1]-.01,initial.coordinate[0]+.01,initial.coordinate[1]+.01]:[-100,-50,100,50],[selected,initial.coordinate]);
