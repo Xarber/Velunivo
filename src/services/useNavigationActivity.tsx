@@ -19,3 +19,6 @@ export async function updateRecordingActivity(_props:NavigationActivity){}
 
 export async function showRidingPromptActivity(_vehicleId?:string){return false;}
 export async function stopRidingPromptActivity(){}
+export async function syncVehicleActivity(_props?:NavigationActivity){return false;}
+export function hasVehicleActivity(){return false;}
+export function observeVehicleAction(_fn:(target:string)=>void){return ()=>{};}

@@ -1,5 +1,6 @@
+import {vehicleActivityProps} from '../core/vehicleActivity';
 import {currentActivityExtras} from '../services/activityExtras';
-import {handleRidingPromptLock} from '../services/ridingPrompt';
+import {handleVehicleAction,useVehicleStatus} from '../services/useVehicleStatus';
 import {publishAutomaticRecordingView} from '../services/automaticRecordingView';
 import {wakeRegistrationDecision} from '../core/bluetoothStartup';
 import {canPairVehicle} from '../bluetooth/policy';
@@ -24,7 +25,7 @@ import {useRideRecorder} from '../services/useRideRecorder';
 import {notifyRideEvent} from '../services/localNotifications';
 import {isRideLocked,setRideScreen} from '../services/rideLock';
 import {requestRecordingStart} from '../services/recordingStartRequest';
-import {useRecordingActivity,updateRecordingActivity,showRidingPromptActivity,stopRidingPromptActivity} from '../services/useNavigationActivity';
+import {hasVehicleActivity,useRecordingActivity,updateRecordingActivity,showRidingPromptActivity,stopRidingPromptActivity} from '../services/useNavigationActivity';
 import {recordingActivity} from '../core/liveActivity';
 import {t} from '../i18n/core';
 const metadata={id:'automatic-bluetooth-ride',name:'Bluetooth ride',startLabel:'Trip start',endLabel:'Trip finish'};
@@ -76,7 +77,8 @@ export default function AutomaticRideRecorder(){
  // Monitoring is armed while foregrounded with an actual connection and existing
  // Always permission. It stays active when locked, without collecting ride history.
  const connected=snapshot.state==='connected'&&!snapshot.simulated&&snapshot.vehicleId===profile.id;
- useEffect(()=>{if(Platform.OS!=='ios')return;if(ready&&consented&&n.autoBluetoothRecording&&n.liveActivities&&connected&&!active&&!vehicleLocked&&Date.now()>=cooldown.current)void showRidingPromptActivity(profile.id);else if(!active)void stopRidingPromptActivity();},[ready,consented,n.autoBluetoothRecording,n.liveActivities,connected,active,vehicleLocked,foreground,profile.id,snapshot]);
+ useVehicleStatus(active||vehicleLocked,foreground,consented);
+ useEffect(()=>{if(!active&&(!connected||!n.liveActivities||!consented))void stopRidingPromptActivity();},[active,connected,n.liveActivities,consented]);
  useEffect(()=>{
   if(Platform.OS==='web'||!ready||!consented||!n.autoBluetoothRecording||!connected||vehicleLocked||active)return;
   let cancelled=false,wakeArmed=false,arming=false,stop:(()=>Promise<void>)|undefined;
@@ -95,14 +97,18 @@ export default function AutomaticRideRecorder(){
   const enabled=ready&&consented&&n.autoBluetoothRecording&&!active&&!isRideLocked();
   if(!connectionAlert.current.accept(snapshot,profile.id,enabled,foreground,Date.now()))return;
   void (async()=>{
-   const previous=Number(await AsyncStorage.getItem('automatic-ride-alert-at-v1'))||0;
+   const previous=Number(await AsyncStorage.getItem('automatic-ride-connection-alert-at-v1'))||0;
    if(Date.now()-previous<AUTOMATIC_RIDE_COOLDOWN||!policy.current.enabled||isRideLocked())return;
    const current=bluetoothBridge.getSnapshot();if(current.state!=='connected'||current.vehicleId!==profile.id||current.connectedAt!==snapshot.connectedAt)return;
-   const sent=await notifyRideEvent('bluetooth-ride-detected','Vehicle connected',t('Tap to start recording your Bluetooth ride.'),'velunivo:///offline/record-trip');
-   if(sent)await AsyncStorage.setItem('automatic-ride-alert-at-v1',String(Date.now()));
+   if(n.liveActivities&&hasVehicleActivity())return;
+   const data=vehicleActivityProps(current,bluetoothBridge.association(profile.id),profile,preferences,n.unit,false);
+   if(data?.vehicleStatus!=='connected')return;
+   const body=[t('Bluetooth'),data.batteryPercent!=null&&!data.batteryOld?data.batteryPercent+'%':'',data.remaining].filter(Boolean).join(' · ');
+   const sent=await notifyRideEvent('bluetooth-vehicle-status',data.vehicleName||profile.name,body,'velunivo:///scooter');
+   if(sent)await AsyncStorage.setItem('automatic-ride-connection-alert-at-v1',String(Date.now()));
    diagnostic('automatic-ride','connection-alert-result',{sent});
   })().catch(()=>diagnostic('automatic-ride','connection-alert-failed'));
- },[snapshot,profile.id,ready,consented,n.autoBluetoothRecording,active,foreground]);
+ },[snapshot,profile,preferences,n.unit,ready,consented,n.autoBluetoothRecording,n.liveActivities,active,foreground]);
  useEffect(()=>{
   if(Platform.OS==='web'||!ready||!consented||!n.autoBluetoothRecording||active||isRideLocked()||Date.now()<cooldown.current){detector.current.reset();return;}
   if(!detector.current.accept(snapshot,profile.id,Date.now()))return;
@@ -144,8 +150,12 @@ export default function AutomaticRideRecorder(){
 
  useEffect(()=>{
   if(Platform.OS!=='ios')return;let alive=true,sub:{remove():void}|undefined;
-  void import('expo-widgets').then(({addUserInteractionListener})=>{if(!alive)return;sub=addUserInteractionListener(event=>{if(isRideLocked()||Math.abs(Date.now()-event.timestamp)>120000||event.source!=='VelunivoRidingPrompt')return;if(event.target?.startsWith('ride-prompt:lock:')||event.target?.startsWith('ride-prompt:unlock:')){void handleRidingPromptLock(event.target).catch(()=>notifyRideEvent('vehicle-control-failed','Vehicle control failed',t('The scooter did not confirm the lock change. Check it before leaving.')));return;}if(event.target==='ride-prompt:record'){void stopRidingPromptActivity();requestRecordingStart();router.push('/offline/record-trip');}else if(event.target==='ride-prompt:search'){void stopRidingPromptActivity();router.push('/?plan=1');}});}).catch(()=>{});
+  void import('expo-widgets').then(({addUserInteractionListener})=>{if(!alive)return;sub=addUserInteractionListener(event=>{if(!n.liveActivities||!Number.isFinite(event.timestamp)||Math.abs(Date.now()-event.timestamp)>120000||
+     (event.source!=='VelunivoRidingPrompt'&&event.source!=='VelunivoVehicle'))return;
+    if(event.source==='VelunivoVehicle'&&event.target?.startsWith('vehicle-retry:')){handleVehicleAction(event.target);return;}
+    if(isRideLocked())return;
+    if(event.target?.startsWith('ride-prompt:lock:')||event.target?.startsWith('ride-prompt:unlock:')){handleVehicleAction(event.target);return;}if(event.target==='ride-prompt:record'){void stopRidingPromptActivity();requestRecordingStart();router.push('/offline/record-trip');}else if(event.target==='ride-prompt:search'){void stopRidingPromptActivity();router.push('/?plan=1');}});}).catch(()=>{});
   return()=>{alive=false;sub?.remove();};
- },[]);
+ },[n.liveActivities]);
  return null;
 }

@@ -29,12 +29,14 @@ class LiveUpdateContent : Record {
   @Field var url: String = "velunivo:///"
   @Field var updatedAt: Double = 0.0
   @Field var oldLabel: String = ""
+  @Field var vehicleTarget: String? = null
+  @Field var vehicleAction: String? = null
 }
 
 private object Updates {
   const val CHANNEL = "velunivo-live-rides"
   private const val PREFS = "velunivo-live-updates"
-  private val ids = setOf("velunivo-navigation", "velunivo-spectator", "velunivo-test", "velunivo-recording")
+  private val ids = setOf("velunivo-navigation", "velunivo-spectator", "velunivo-test", "velunivo-recording", "velunivo-vehicle")
   private val handler = Handler(Looper.getMainLooper())
   private val pending = mutableMapOf<String, Runnable>()
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -67,6 +69,19 @@ private object Updates {
       .setCategory(NotificationCompat.CATEGORY_NAVIGATION).setPriority(NotificationCompat.PRIORITY_LOW)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setRequestPromotedOngoing(!old).setShortCriticalText(if (old) "" else content.chip.take(7))
+    if (id == "velunivo-vehicle") {
+      val target = content.vehicleTarget
+      val title = content.vehicleAction
+      builder.setCategory(NotificationCompat.CATEGORY_STATUS).setRequestPromotedOngoing(false)
+      if (!old && !target.isNullOrBlank() && !title.isNullOrBlank()) {
+        val action = Intent(context, VehicleActionReceiver::class.java).setAction(target)
+          .putExtra("issuedAt", now)
+        val pendingAction = PendingIntent.getBroadcast(context, id.hashCode(), action,
+          PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        builder.addAction(NotificationCompat.Action.Builder(R.drawable.velunivo_navigation, title, pendingAction)
+          .setAuthenticationRequired(true).build())
+      }
+    }
     manager.notify(id.hashCode(), builder.build())
     pending.remove(id)?.let(handler::removeCallbacks)
     if (!old) {
@@ -85,6 +100,17 @@ private object Updates {
   }
 }
 
+// Explicit, immutable, package-private action. A public app URL can never change a scooter.
+class VehicleActionReceiver : BroadcastReceiver() {
+  companion object { @Volatile var dispatch: ((String) -> Unit)? = null }
+  override fun onReceive(context: Context, intent: Intent) {
+    val target = intent.action ?: return
+    if ((System.currentTimeMillis() - intent.getLongExtra("issuedAt", 0L)) !in 0L..30000L) return
+    if ((context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isDeviceLocked) return
+    dispatch?.invoke(target)
+  }
+}
+
 class LiveUpdateDismissReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) { intent.getStringExtra("id")?.let { runCatching { Updates.cancel(context, it, true) } } }
 }
@@ -93,6 +119,10 @@ class VelunivoLiveUpdatesModule : Module() {
   private fun context(): Context = requireNotNull(appContext.reactContext) { "Android context unavailable" }
   override fun definition() = ModuleDefinition {
     Name("VelunivoLiveUpdates")
+    Events("onVehicleAction")
+    OnStartObserving { VehicleActionReceiver.dispatch = { target -> sendEvent("onVehicleAction", mapOf("target" to target)) } }
+    OnStopObserving { VehicleActionReceiver.dispatch = null }
+    OnDestroy { VehicleActionReceiver.dispatch = null }
     Function("capabilities") { Updates.capabilities(context()) }
     AsyncFunction("requestPermissionsAsync") { promise: Promise ->
       if (Build.VERSION.SDK_INT >= 33) Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, Manifest.permission.POST_NOTIFICATIONS)

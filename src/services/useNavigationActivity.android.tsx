@@ -7,7 +7,7 @@ import {NavigationActivity,rideActivity} from '../core/liveActivity';
 import {ActivityReport} from '../core/activityDiagnostics';
 import {AndroidActivityId,AndroidLiveContent,androidLiveContent} from '../core/androidLiveUpdate';
 import {t} from '../i18n/core';
-interface NativeUpdates {capabilities():{promotionSupported:boolean;promotionAllowed:boolean|null;notificationsAllowed:boolean};requestPermissionsAsync():Promise<{granted:boolean}>;start(id:string):Promise<void>;update(id:string,content:AndroidLiveContent):Promise<boolean>;end(id:string):Promise<void>;}
+interface NativeUpdates {addListener?(event:'onVehicleAction',listener:(event:{target:string})=>void):{remove:()=>void};capabilities():{promotionSupported:boolean;promotionAllowed:boolean|null;notificationsAllowed:boolean};requestPermissionsAsync():Promise<{granted:boolean}>;start(id:string):Promise<void>;update(id:string,content:AndroidLiveContent):Promise<boolean>;end(id:string):Promise<void>;}
 const native=requireOptionalNativeModule<NativeUpdates>('VelunivoLiveUpdates');
 const queues=new Map<string,Promise<unknown>>();
 function enqueue<T>(id:string,task:()=>Promise<T>){const next=(queues.get(id)||Promise.resolve()).catch(()=>{}).then(task);queues.set(id,next.catch(()=>{}));return next;}
@@ -27,3 +27,21 @@ export async function updateRecordingActivity(props:NavigationActivity){await pu
 
 export async function showRidingPromptActivity(_vehicleId?:string){return false;}
 export async function stopRidingPromptActivity(){}
+let vehicleShown=false,startedVehicle=false;
+export function hasVehicleActivity(){return vehicleShown;}
+export function observeVehicleAction(fn:(target:string)=>void){
+ const listener=native?.addListener?.('onVehicleAction',event=>fn(event.target));
+ return ()=>listener?.remove();
+}
+export async function syncVehicleActivity(props?:NavigationActivity){
+ const id='velunivo-vehicle';
+ return enqueue(id,async()=>{
+  if(!native)return false;
+  if(!props||!native.capabilities().notificationsAllowed){
+   startedVehicle=false;vehicleShown=false;await native.end(id);return false;
+  }
+  if(!startedVehicle){await native.start(id);startedVehicle=true;}
+  vehicleShown=await native.update(id,androidLiveContent(id,props,'velunivo:///scooter',t('Old'),''));
+  return vehicleShown;
+ }).catch(()=>false);
+}

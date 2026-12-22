@@ -2,10 +2,17 @@ import {ridingPromptProps} from './ridingPrompt';
 import {NavigationActivity} from './liveActivity';
 import {batteryColor} from '../bluetooth/telemetry';
 import {t} from '../i18n/core';
-export type ActivityTestKind='navigation'|'recording'|'shared'|'regroup'|'join-approval'|'charging'|'stale'|'riding-prompt';
+export type ActivityTestKind='navigation'|'recording'|'shared'|'regroup'|'join-approval'|'charging'|'stale'|'riding-prompt'|'vehicle-connected'|'vehicle-pairing';
 /** All test kinds use the existing renderer, never a live ride's factory. */
 export function activityTestData(kind:ActivityTestKind='navigation',overrides:Partial<NavigationActivity>={},now=Date.now()):NavigationActivity {
  const base:NavigationActivity={actionLabel:t(kind==='join-approval'?'Review request':kind==='regroup'?'View group':'Open ride'),requestLabel:t('Join request'),updatedAt:now,turn:t('Live Activity test · Turn right'),symbol:'arrow.turn.up.right',distance:'100 m',arrival:new Date(now+600000).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}),minutes:'10 min',remaining:'2.5 km',arrivalLabel:t('Arrival'),oldLabel:t('Old'),batteryPercent:64,batterySymbol:'battery.75percent',batteryUpdatedAt:now,groupCount:3,viewerCount:2};
+ if(kind==='vehicle-connected'||kind==='vehicle-pairing'){
+  const pairing=kind==='vehicle-pairing';
+  return {updatedAt:now,vehicleName:'City Pro',vehicleStatus:pairing?'pairing':'connected',promptVehicleSymbol:'scooter',
+   turn:pairing?t('Pair again. Toggle the headlight once to confirm.'):'City Pro',
+   symbol:'arrow.up',distance:'',minutes:'',arrival:'',remaining:pairing?'':'≈ 22.4 km',
+   ...(pairing?{retryTarget:'vehicle-retry:demo',retryLabel:t('Retry now')}:{batteryPercent:72,batterySymbol:'battery.75percent',promptLockLabel:t('Lock vehicle'),promptLockTarget:'ride-prompt:lock:demo',promptLockEnabled:false})};
+ }
  if(kind==='riding-prompt')return {...ridingPromptProps({state:'idle',message:'',fields:{},extensions:{}}),...overrides};
  const result={...base,...overrides};
  if(kind==='regroup')result.regroup=t('Regroup requested')+' · Alex';

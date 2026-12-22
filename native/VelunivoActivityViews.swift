@@ -11,6 +11,9 @@ private struct VelunivoActivityData {
   var arrivalLabel: String { values["arrivalLabel"] as? String ?? "Arrival" }
   var timer: String { values["timer"] as? String ?? "—" }
   var promptVehicleSymbol: String { values["promptVehicleSymbol"] as? String == "bicycle" ? "bicycle" : "scooter" }
+  var vehicleStatus: String? { values["vehicleStatus"] as? String }
+  var pairingRequired: Bool { vehicleStatus == "pairing" }
+  var vehicleSymbol: String { pairingRequired ? "exclamationmark.triangle.fill" : promptVehicleSymbol }
   var ridingPrompt: Bool { values["ridingPrompt"] as? Bool ?? false }
   var recording: Bool { values["recording"] as? Bool ?? false }
   var groups: Int? { guard let count = values["groupCount"] as? Double, count.isFinite, (1...8).contains(count) else { return nil }; return Int(count) }
@@ -56,7 +59,12 @@ private struct VelunivoActivityBanner: View {
   let context: ActivityViewContext<LiveActivityAttributes>
   var body: some View {
     let data = VelunivoActivityData(context.state.props)
-    if data.ridingPrompt {
+    if data.vehicleStatus != nil {
+      VelunivoVehicleContent(data: data, source: context.state.name, stale: velunivoActivityIsStale(context))
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .activityBackgroundTint(Color(red: 0.04, green: 0.10, blue: 0.13))
+        .activitySystemActionForegroundColor(.white).foregroundStyle(.white)
+    } else if data.ridingPrompt {
       VelunivoRidingPromptContent(data: data, source: context.state.name, stale: velunivoActivityIsStale(context))
         .padding(.horizontal, 20).padding(.vertical, 14)
         .activityBackgroundTint(Color(red: 0.04, green: 0.10, blue: 0.13))
@@ -95,7 +103,20 @@ private struct VelunivoActivitySection: View {
   let sectionName: String
   var body: some View {
     let data = VelunivoActivityData(context.state.props)
-    if data.ridingPrompt {
+    if data.vehicleStatus != nil {
+      switch sectionName {
+      case "compactLeading", "minimal":
+        Image(systemName: data.vehicleSymbol).foregroundStyle(data.pairingRequired ? Color.red : Color.mint)
+      case "compactTrailing":
+        if let battery = data.battery, !data.pairingRequired, !data.batteryOld, !velunivoActivityIsStale(context) {
+          Text("\(Int(battery))%").font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(Color.mint)
+        } else { EmptyView() }
+      case "expandedBottom":
+        VelunivoVehicleContent(data: data, source: context.state.name, stale: velunivoActivityIsStale(context))
+          .padding(.horizontal, 8).padding(.bottom, 8)
+      default: EmptyView()
+      }
+    } else if data.ridingPrompt {
       switch sectionName {
       case "expandedLeading": EmptyView()
       case "compactLeading", "minimal": Image(systemName: data.promptVehicleSymbol).font(.system(size: 16, weight: .medium)).foregroundStyle(Color.mint)
@@ -186,6 +207,73 @@ private struct VelunivoJoinActions: View {
 }
 
 
+// Scooter operations require authentication. URLs can open the vehicle page only.
+@available(iOS 17.0, *)
+private struct VelunivoVehicleIntent: LiveActivityIntent {
+  static var title: LocalizedStringResource = "Velunivo"
+  static var isDiscoverable: Bool = false
+  static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+  @Parameter(title: "Action") var target: String
+  @Parameter(title: "Source") var source: String
+  init() { target = ""; source = "" }
+  init(source: String, target: String) { self.source = source; self.target = target }
+  func perform() async throws -> some IntentResult {
+    guard source == "VelunivoVehicle" || source == "VelunivoRidingPrompt" else { return .result() }
+    WidgetsEvents.shared.sendNotification(type: .userEvent, data: ["source": source, "target": target, "timestamp": Int(Date().timeIntervalSince1970 * 1000)])
+    return .result()
+  }
+}
+
+@available(iOS 16.1, *)
+private struct VelunivoVehicleContent: View {
+  let data: VelunivoActivityData
+  let source: String
+  let stale: Bool
+  var body: some View {
+    let needsApproval = data.pairingRequired
+    let old = stale || data.batteryOld
+    HStack(spacing: 12) {
+      Image(systemName: data.vehicleSymbol).resizable().scaledToFit()
+        .frame(width: 40, height: 40).foregroundStyle(needsApproval ? Color.red : Color.mint)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 5) {
+        Text(data.values["vehicleName"] as? String ?? "Velunivo").font(.headline)
+          .lineLimit(1).minimumScaleFactor(0.8)
+        if needsApproval {
+          Text(data.turn).font(.subheadline.weight(.medium)).lineLimit(3).minimumScaleFactor(0.8)
+        } else if let charge = data.battery {
+          HStack(spacing: 5) {
+            Image(systemName: data.batterySymbol)
+            Text("\(Int(charge))%").monospacedDigit()
+            if old { Text(data.oldLabel) }
+            else if !data.remaining.isEmpty { Text(data.remaining).padding(.leading, 5) }
+          }.font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+            .foregroundStyle(old ? Color.orange : Color.mint)
+        } else if stale { Text(data.oldLabel).foregroundStyle(Color.orange) }
+      }.frame(maxWidth: .infinity, alignment: .leading)
+      if #available(iOS 17.0, *) {
+        if needsApproval, let target = data.values["retryTarget"] as? String {
+          Button(intent: VelunivoVehicleIntent(source: source, target: target)) {
+            Text(data.values["retryLabel"] as? String ?? "Retry now").font(.subheadline.weight(.semibold))
+              .lineLimit(2).minimumScaleFactor(0.75).frame(maxWidth: 86, minHeight: 34)
+          }.buttonStyle(.bordered).tint(.mint).disabled(source != "VelunivoVehicle")
+        } else if let target = data.values["promptLockTarget"] as? String {
+          Button(intent: VelunivoVehicleIntent(source: source, target: target)) {
+            Image(systemName: target.hasPrefix("ride-prompt:unlock:") ? "lock.open" : "lock")
+              .font(.title3.weight(.medium)).frame(width: 44, height: 44)
+          }.buttonStyle(.plain).foregroundStyle(Color.mint)
+            .disabled(stale || source != "VelunivoVehicle" || !(data.values["promptLockEnabled"] as? Bool ?? false))
+            .accessibilityLabel(data.values["promptLockLabel"] as? String ?? "Vehicle lock")
+        }
+      } else {
+        Link(destination: URL(string: "velunivo:///scooter")!) {
+          Image(systemName: "chevron.right").frame(width: 44, height: 44)
+        }
+      }
+    }
+  }
+}
+
 @available(iOS 17.0, *)
 private struct VelunivoRidePromptIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "Velunivo"
@@ -225,7 +313,7 @@ private struct VelunivoRidingPromptContent: View {
             Text(data.values["searchLabel"] as? String ?? "Find destination").lineLimit(1).minimumScaleFactor(0.75)
           }.buttonStyle(.plain).foregroundStyle(Color.mint).frame(height: 32)
           if let target = data.values["promptLockTarget"] as? String {
-            Button(intent: LiveActivityUserInteraction(source: source, target: target)) {
+            Button(intent: VelunivoVehicleIntent(source: source, target: target)) {
               Image(systemName: target.hasPrefix("ride-prompt:unlock:") ? "lock.open" : "lock")
             }.buttonStyle(.plain).foregroundStyle(Color.mint).frame(width: 32, height: 32).fixedSize()
               .disabled(!(data.values["promptLockEnabled"] as? Bool ?? false))

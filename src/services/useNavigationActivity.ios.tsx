@@ -15,7 +15,7 @@ import { Route, Profile, NavigationOptions, Fix } from '../core/types';
 import { guidance } from '../core/navigation';
 let lastActivityError = '';
 let currentRideProps:NavigationActivity|undefined;
-export function inspectLiveActivity():ActivityReport { const checks=inspectActivityInstallation();let activeCount:number|null=null;try{activeCount=activity.getInstances().length+testActivity.getInstances().length+spectatorActivity.getInstances().length+recordingActivity.getInstances().length+ridingPromptActivity.getInstances().length;}catch{}return {checks,activeCount,lastError:lastActivityError}; }
+export function inspectLiveActivity():ActivityReport { const checks=inspectActivityInstallation();let activeCount:number|null=null;try{activeCount=activity.getInstances().length+testActivity.getInstances().length+spectatorActivity.getInstances().length+recordingActivity.getInstances().length+ridingPromptActivity.getInstances().length+vehicleActivity.getInstances().length;}catch{}return {checks,activeCount,lastError:lastActivityError}; }
 const NavigationLayout = (p: NavigationActivity, environment: LiveActivityEnvironment) => {
   'widget';
   const accent=environment.isLuminanceReduced ? '#FFFFFF' : '#28DAB0';
@@ -38,6 +38,9 @@ const NavigationLayout = (p: NavigationActivity, environment: LiveActivityEnviro
 let lastPromptUpdate=0,lastPromptProps='';
 let promotedPrompt:LiveActivity<NavigationActivity>|null=null;
 let ridingPromptTimer:ReturnType<typeof setTimeout>|undefined;
+const vehicleActivity=createLiveActivity<NavigationActivity>('VelunivoVehicle',NavigationLayout);
+let vehiclePayload:NavigationActivity|undefined;
+let vehiclePromptId:string|undefined;
 const ridingPromptActivity=createLiveActivity<NavigationActivity>('VelunivoRidingPrompt',NavigationLayout);
 const activity=createLiveActivity<NavigationActivity>('VelunivoNavigation',NavigationLayout);
 // Separate factory: tests must never replace, update or end a real ride.
@@ -72,7 +75,7 @@ function useActivity(factory:typeof activity,active: boolean, props: NavigationA
   useEffect(()=>{ if(!active)return;
     // The native ActivityKit factory synchronously reports availability.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    try { const pending=factory===recordingActivity?ridingPromptActivity.getInstances()[0]:undefined;if(pending){if(ridingPromptTimer)clearTimeout(ridingPromptTimer);promotedPrompt=pending;instance.current=pending;void pending.update(latest.current,new Date(Date.now()+30000)).catch(error=>{lastActivityError=String(error);});}else{instance.current=factory.start(latest.current,link,new Date(Date.now()+30000));} lastActivityError=''; const report=inspectLiveActivity();setStatus(report.checks && Object.values(report.checks).some(value=>!value) ? activityDiagnosis(report) : 'Live Activity requested · check the Lock Screen'); } catch (error) { lastActivityError=error instanceof Error ? error.message : String(error);setStatus(`Live Activity could not start: ${lastActivityError}. Check iOS Settings → Apps → Velunivo → Live Activities.`); }
+    try { const pending=factory===recordingActivity?(ridingPromptActivity.getInstances()[0]??(vehiclePayload?.vehicleStatus==='connected'?availableVehicle():undefined)):undefined;if(pending){vehiclePromptId=undefined;lastPromptProps='';lastPromptUpdate=0;if(ridingPromptTimer)clearTimeout(ridingPromptTimer);promotedPrompt=pending;instance.current=pending;void pending.update(latest.current,new Date(Date.now()+30000)).catch(error=>{lastActivityError=String(error);});}else{instance.current=factory.start(latest.current,link,new Date(Date.now()+30000));} lastActivityError=''; const report=inspectLiveActivity();setStatus(report.checks && Object.values(report.checks).some(value=>!value) ? activityDiagnosis(report) : 'Live Activity requested · check the Lock Screen'); } catch (error) { lastActivityError=error instanceof Error ? error.message : String(error);setStatus(`Live Activity could not start: ${lastActivityError}. Check iOS Settings → Apps → Velunivo → Live Activities.`); }
     const foreground=AppState.addEventListener('change',state=>{if(state==='active'&&!instance.current){try{instance.current=factory.start(latest.current,link,new Date(Date.now()+30000));}catch(error){lastActivityError=String(error);}}});
     return ()=>{foreground.remove();const live=instance.current;if(promotedPrompt===live)promotedPrompt=null;instance.current=null;last.current='';if(live)void live.end('immediate').catch(()=>{});};
   },[active,factory,link]);
@@ -95,12 +98,49 @@ export async function updateRecordingActivity(props:NavigationActivity){try{for(
 export async function showRidingPromptActivity(vehicleId?:string){
  try{
   const props=ridingPromptProps(bluetoothBridge.getSnapshot(),vehicleId,Date.now(),vehicleId?bluetoothBridge.association(vehicleId)?.vehicleType:undefined),key=JSON.stringify(props);
-  if(lastPromptProps===key&&Date.now()-lastPromptUpdate<15000)return true;
-  const existing=ridingPromptActivity.getInstances().find(live=>live.getId()!==promotedPrompt?.getId());
+  const idle=vehiclePayload?.vehicleStatus==='connected'?availableVehicle():undefined;
+  const existing=idle??ridingPromptActivity.getInstances().find(live=>live.getId()!==promotedPrompt?.getId());
+  if(existing&&lastPromptProps===key&&Date.now()-lastPromptUpdate<15000)return true;
+  vehiclePromptId=idle?.getId();
   if(!existing&&AppState.currentState!=='active')return false;
   const stale=new Date(Date.now()+120000);
   if(existing)await existing.update(props,stale);else ridingPromptActivity.start(props,'velunivo:///offline/record-trip',stale);
   lastPromptProps=key;lastPromptUpdate=Date.now();if(ridingPromptTimer)clearTimeout(ridingPromptTimer);ridingPromptTimer=setTimeout(()=>void stopRidingPromptActivity(),120000);return true;
  }catch(error){lastActivityError=String(error);return false;}
 }
-export async function stopRidingPromptActivity(){lastPromptProps='';lastPromptUpdate=0;if(ridingPromptTimer)clearTimeout(ridingPromptTimer);ridingPromptTimer=undefined;try{for(const live of ridingPromptActivity.getInstances())if(live.getId()!==promotedPrompt?.getId())await live.end('immediate');}catch{}}
+function availableVehicle(){return vehicleActivity.getInstances().find(live=>live.getId()!==promotedPrompt?.getId());}
+export async function stopRidingPromptActivity(){
+ const replacing=vehiclePromptId;
+ lastPromptProps='';lastPromptUpdate=0;vehiclePromptId=undefined;
+ if(ridingPromptTimer)clearTimeout(ridingPromptTimer);
+ ridingPromptTimer=undefined;
+ try{
+  for(const live of ridingPromptActivity.getInstances())if(live.getId()!==promotedPrompt?.getId())await live.end('immediate');
+  if(replacing&&vehiclePayload&&availableVehicle()?.getId()===replacing)await syncVehicleActivity(vehiclePayload);
+ }catch{}
+}
+
+/** Retain one foreground-started instance for idle → motion → background recording.
+ * A promoted instance belongs to the recorder until that recording finishes. */
+export async function syncVehicleActivity(props?:NavigationActivity){
+ vehiclePayload=props;
+ try{
+  const existing=availableVehicle();
+  if(!props){
+   vehiclePromptId=undefined;
+   if(existing)await existing.end('immediate');
+   return false;
+  }
+  if(props.vehicleStatus==='pairing')vehiclePromptId=undefined;
+  if(existing&&vehiclePromptId===existing.getId())return true;
+  if(!existing&&AppState.currentState!=='active')return false;
+  const stale=new Date(Date.now()+(props.vehicleStatus==='pairing'?120000:35000));
+  if(existing)await existing.update(props,stale);
+  else vehicleActivity.start(props,'velunivo:///scooter',stale);
+  return true;
+ }catch(error){lastActivityError=String(error);return false;}
+}
+export function hasVehicleActivity(){
+ try{return !!availableVehicle();}catch{return false;}
+}
+export function observeVehicleAction(_fn:(target:string)=>void){return ()=>{};}

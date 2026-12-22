@@ -8,7 +8,10 @@ import {t} from '../i18n/core';
 import {Platform} from 'react-native';
 import {bluetoothBridge} from '../bluetooth/service';
 import {AutomaticRideDetector} from '../core/automaticRide';
-import {notifyRideEvent} from './localNotifications';
+import {needsPairing} from '../core/vehicleActivity';
+import {notifyRejectedPairing,notifyRideEvent} from './localNotifications';
+import {retryRejectedPairing} from './ridingPrompt';
+import {restoreBluetoothPreferences} from '../bluetooth/preferences';
 import {isRideLocked} from './rideLock';
 const TASK='velunivo-bluetooth-ride-wake-v1';
 interface NativeWake {setRideActive(active:boolean):Promise<void>;configure(enabled:boolean,title:string,body:string,record:string,search:string):Promise<boolean>;status():Promise<string>}
@@ -30,23 +33,36 @@ if(!TaskManager.isTaskDefined(TASK))TaskManager.defineTask<{eventType:Location.G
   const previous=Number(await AsyncStorage.getItem('automatic-ride-alert-at-v1'))||0;
   if(Date.now()-previous<5*60*1000)return;
   await bluetoothBridge.initialize();
-  // No picker, registration or pairing: acquire only an existing association.
+  // No picker or new devices. A confirmed credential rejection can retry the same verified scooter.
   if(!bluetoothBridge.association(vehicleId[1]))return;
   release=bluetoothBridge.acquire(vehicleId[1]);
   const detector=new AutomaticRideDetector();
   const found=await new Promise<boolean>(resolve=>{
    let done=false;const timer=setTimeout(()=>finish(false),20000);
    const finish=(value:boolean)=>{if(done)return;done=true;clearTimeout(timer);unsubscribe();resolve(value);};
-   const inspect=()=>{if(detector.accept(bluetoothBridge.getSnapshot(),vehicleId[1]!,Date.now()))finish(true);};
+   const inspect=()=>{
+    const snapshot=bluetoothBridge.getSnapshot();
+    if(needsPairing(snapshot,bluetoothBridge.association(vehicleId[1]!)))finish(false);
+    else if(detector.accept(snapshot,vehicleId[1]!,Date.now()))finish(true);
+   };
    const unsubscribe=bluetoothBridge.subscribe(inspect);inspect();
   });
-  if(!found||isRideLocked())return;
+  if(isRideLocked())return;
+  if(!found){
+   if(needsPairing(bluetoothBridge.getSnapshot(),bluetoothBridge.association(vehicleId[1]))&&
+      await AsyncStorage.getItem('automatic-ride-consent-v1')==='true'){
+    await notifyRejectedPairing(vehicleId[1]);
+    const prefs=restoreBluetoothPreferences(await AsyncStorage.getItem('bluetooth-preferences-v1'));
+    if(prefs.autoReconnect&&!prefs.simulateTelemetry)await retryRejectedPairing(vehicleId[1],true);
+   }
+   return;
+  }
   // Re-read revocation before sending. Headless wake cannot rely on a mounted
   // React recorder, so use the honest notification fallback, not fake recording.
   if(await AsyncStorage.getItem('automatic-ride-consent-v1')!=='true')return;
   const queued=await notifyRideEvent('bluetooth-ride-detected','Looks like you’re riding',t('Tap to start recording your Bluetooth ride.'),'velunivo:///offline/record-trip');
   if(queued)await AsyncStorage.setItem('automatic-ride-alert-at-v1',String(Date.now()));
- }catch{/* Optional wake must never launch pairing or crash the background task. */}
+ }catch{/* The saved association survives a denied or interrupted approval. */}
  finally{release?.();checking=false;}
 });
 export function armAutomaticRideWake(vehicleId:string,coordinate?:readonly [number,number]){
