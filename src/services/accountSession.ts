@@ -24,7 +24,9 @@ export async function accountRequest(path: string, init?: RequestInit) {
     const response = await fetch((web ? '' : server) + '/api/account/' + path, {
       cache: 'no-store', ...init, headers, signal: controller.signal,
     });
-    if (!response.ok) throw new Error(String(response.status));
+    if (!response.ok) throw Object.assign(new Error(String(response.status)), {
+      retryAfter: response.headers.get('Retry-After'),
+    });
     return response;
   } finally {
     clearTimeout(timeout);

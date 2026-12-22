@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID,randomBytes} from 'node:crypto';
 import {once} from 'node:events';
+import {gzipSync} from 'node:zlib';
 import express from 'express';
 import {rideFileRouter} from '../server/accountRideFiles';
 import {accountArchive} from '../server/accountArchive';
@@ -21,7 +22,7 @@ type File={id:string;name:string;size:number;created:number;sha256:string;data:B
 function fakeProvider(){
   const files=new Map<string,File>(),temporary=new Map<string,File>();
   const records=new Map<string,{data:unknown;revision:number}>();
-  let uploadCount=0,quota=false;
+  let uploadCount=0,quota=false,throttled=false;
   const fetcher:typeof fetch=async(input,init)=>{
     const url=new URL(String(input)),path=url.pathname.slice(root.length);
     assert.equal(url.origin,issuer);
@@ -47,6 +48,7 @@ function fakeProvider(){
       return json({files:page,nextCursor:offset+4<files.size?String(offset+4):null,folders:[]});
     }
     if(path==='files/uploads'){
+      if(throttled)return Response.json({}, {status:429,headers:{'Retry-After':'4'}});
       if(quota)return json({error:'App storage quota exceeded.'},409);
       const id=randomUUID();
       assert.equal(body.browseable,false);
@@ -77,7 +79,7 @@ function fakeProvider(){
     if(verb==='DELETE'){files.delete(id);return json({ok:true});}
     return new Response(new Uint8Array(file.data));
   };
-  return {fetcher,files,records,uploads:()=>uploadCount,quota:(v:boolean)=>{quota=v;}};
+  return {fetcher,files,records,uploads:()=>uploadCount,throttle:(v:boolean)=>{throttled=v;},quota:(v:boolean)=>{quota=v;}};
 }
 
 function ride(id:string,kb:number):BackupRide{
@@ -108,11 +110,29 @@ test('real HTTP, gzip, broker, paged SDK, account pointer and incremental multi-
   assert.equal((await get('blocks')).status,401);
   assert.equal((await get('index',{headers:{...headers,'x-deny':'yes'}})).status,403);
   const io=rideTransport('device',noop,async(path,init)=>{
+    if(path.includes('/blocks/')&&init?.method==='PUT'){
+      assert.equal(new Headers(init.headers).get('Content-Type'),'application/gzip');
+      assert.equal(new Headers(init.headers).has('Content-Encoding'),false);
+    }
     const response=await fetch(base+'/api/account/'+path,init);
     if(!response.ok)throw new Error(String(response.status));
     return response;
   });
   assert.deepEqual(await io.read(),{revision:0,data:null});
+  // A bad client cannot bypass the 768 KiB plaintext limit or hash check by compressing twice.
+  const legacy=async(bytes:Uint8Array,mime='application/octet-stream',encoding?:string,raw=gzipSync(bytes))=>{
+    const body=Uint8Array.from(raw).buffer;
+    return get('blocks/'+blockDigest(bytes),{method:'PUT',body,
+      headers:{...headers,'Content-Type':mime,...(encoding?{'Content-Encoding':encoding}:{})}});
+  };
+  assert.equal((await legacy(new Uint8Array(rideBlockBytes+1),'application/gzip')).status,413);
+  assert.equal((await legacy(new Uint8Array(1),'application/gzip',undefined,Buffer.from([31,139,8]))).status,422);
+  assert.equal((await legacy(new Uint8Array(1),'application/gzip',undefined,gzipSync(new Uint8Array(4)))).status,422);
+  provider.throttle(true);
+  const limited=await legacy(new Uint8Array(20));
+  assert.equal(limited.status,429);
+  assert.equal(limited.headers.get('Retry-After'),'4');
+  provider.throttle(false);
   const bad='0'.repeat(64);
   await assert.rejects(io.put(bad,new Uint8Array(4)),/^Error: 422$/);
   await assert.rejects(io.write({category:'recorded-rides',schema:2,items:[{id:'one',hash:bad,modifiedAt:1,blocks:[bad]}]},0),/409/);
@@ -166,6 +186,16 @@ test('real HTTP, gzip, broker, paged SDK, account pointer and incremental multi-
   assert.equal(provider.uploads(),firstWrites+1);
   assert.equal(await syncIndexedRideHistory(io,async()=>b,noop),2);
   assert.equal(received,rides.size+1);
+  // A 2.9.1 iPhone (header), Android (stripped header) or a transparent
+  // transport can submit identical bytes. Repeating an upload is harmless.
+  const legacyBytes=randomBytes(rideBlockBytes);
+  const oldType='application/octet-stream';
+  assert.equal((await legacy(legacyBytes,oldType,'gzip')).status,204);
+  assert.equal((await legacy(legacyBytes)).status,204);
+  assert.equal((await legacy(legacyBytes,oldType,undefined,legacyBytes)).status,204);
+  assert.equal((await legacy(legacyBytes,oldType,'gzip',gzipSync(gzipSync(legacyBytes)))).status,204);
+  assert.equal(provider.uploads(),firstWrites+2);
+  assert.deepEqual(await io.get(blockDigest(legacyBytes)),new Uint8Array(legacyBytes));
   const file=Array.from(provider.files.values())[0];
   file.data[0]^=1;
   const hash=Buffer.from(file.name.slice(4,-3),'base64url').toString('hex');

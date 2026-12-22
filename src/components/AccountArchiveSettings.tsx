@@ -1,30 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Switch, View } from 'react-native';
-import { t } from '../i18n/core';
 import { archiveEnabled, archiveKinds, type ArchiveKind } from '../core/accountArchive';
 import { archivePreferences, setArchiveEnabled } from '../services/accountArchive';
 import { estimateArchiveBytes } from '../services/accountArchiveSizes';
 import { subscribeDataChange } from '../services/dataChange';
 import { subscribeRides } from '../services/rideHistory';
 import type { AccountStatus } from '../services/accountSync';
-import { observeAccountSync, refreshAccountSync } from './AccountSyncWorker';
+import { refreshAccountSync } from './AccountSyncWorker';
 import Text from './LocalizedText';
 import AccountPairingSettings from './AccountPairingSettings';
 import AccountSyncStatus from './AccountSyncStatus';
 import { styles, usePalette } from './ui';
 
-type Icon = keyof typeof Ionicons.glyphMap;
-function categoryPresentation(category: ArchiveKind): [string, Icon] {
-  switch (category) {
-    case 'settings': return [t('Settings'), 'settings-outline'];
-    case 'vehicles': return [t('Vehicles'), 'bicycle-outline'];
-    case 'saved-places': return [t('Saved places'), 'location-outline'];
-    case 'saved-routes': return [t('Saved routes'), 'navigate-outline'];
-    case 'recorded-rides': return [t('Recorded rides'), 'time-outline'];
-    case 'exploration': return [t('Exploration history'), 'compass-outline'];
-  }
-}
+import {categoryPresentation} from './accountSyncPresentation';
 
 export default function AccountArchiveSettings({status, children}: {status: AccountStatus; children: ReactNode}) {
   const palette = usePalette();
@@ -68,14 +57,6 @@ export default function AccountArchiveSettings({status, children}: {status: Acco
       stopRides();
     };
   }, []);
-  useEffect(() => observeAccountSync(error => {
-    const code=(error as Error|undefined)?.message;
-    setMessage(!error?'':code==='413'||code==='507'?'Check available X-Center ID storage or reduce the selected data.':
-      code==='429'?'Sync is temporarily limited. Velunivo will retry.':
-      code==='426'?'Update Velunivo to sync this ride history.':
-      'Some account data could not sync. Velunivo will retry.');
-  }), []);
-
   return <View style={{ gap: 12 }}>
     <Text style={{ color: palette.text, fontWeight: '700' }}>App data</Text>
     {account && <AccountSyncStatus account={account}/>}
@@ -95,6 +76,7 @@ export default function AccountArchiveSettings({status, children}: {status: Acco
         <Switch accessibilityLabel={label} value={enabled} disabled={busy || !preferences} onValueChange={on => {
           setBusy(true);
           void setArchiveEnabled(status, category, on).then(() => {
+            setMessage('');
             setPreferences(old => old && { ...old, [category]: on ? 'on' : 'off' });
             refreshAccountSync();
           }, () => setMessage('Could not save this sync preference.')).finally(() => setBusy(false));

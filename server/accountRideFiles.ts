@@ -11,6 +11,23 @@ const digest=(bytes:Buffer|string)=>createHash('sha256').update(bytes).digest('h
 const nameOf=(hash:string)=>'vr2-'+Buffer.from(hash,'hex').toString('base64url')+'.gz';
 const timeout=(ms=15000)=>({signal:AbortSignal.timeout(ms)});
 const maxPacked=rideBlockBytes+4096;
+/** Older builds sent octet-stream with Content-Encoding. Express may
+ * already have removed that encoding, or Android may have removed just the
+ * header. Accept either form only if the original bounded payload matches. */
+function blockBody(req:Request,hash:string){
+  const payload:unknown=req.body;
+  if(!Buffer.isBuffer(payload)||!payload.length)throw new ArchiveError(422);
+  if(!req.is('application/gzip')&&payload.length<=rideBlockBytes&&digest(payload)===hash)return payload;
+  if(payload[0]!==0x1f||payload[1]!==0x8b)throw new ArchiveError(422);
+  let plain:Buffer;
+  try{
+    plain=gunzipSync(payload,{maxOutputLength:rideBlockBytes});
+  }catch(error){
+    throw new ArchiveError((error as NodeJS.ErrnoException).code==='ERR_BUFFER_TOO_LARGE'?413:422);
+  }
+  if(!plain.length||digest(plain)!==hash)throw new ArchiveError(422);
+  return plain;
+}
 function address(file:AppFileEntry){
   const found=/^vr2-([\w-]{43})\.gz$/.exec(file.name);
   if(!found||file.browseable!==false||file.editable===true||file.writable===true||
@@ -137,10 +154,8 @@ export function rideFileRouter(issuer:string,clientId:string,
         res.set('Content-Encoding','gzip').type('application/octet-stream').send(packed);
         return;
       }
-      if(!Buffer.isBuffer(req.body)||!req.body.length||req.body.length>rideBlockBytes||digest(req.body)!==hash){
-        res.sendStatus(422);return;
-      }
-      if(!file)inventory.set(hash,await upload(files,hash,req.body));
+      const bytes=blockBody(req,hash);
+      if(!file)inventory.set(hash,await upload(files,hash,bytes));
       res.sendStatus(204);
     };
     const task=(pending.get(owner)??Promise.resolve()).then(locked,locked);
@@ -152,6 +167,8 @@ export function rideFileRouter(issuer:string,clientId:string,
         error instanceof Error&&['413','422'].includes(error.message)?Number(error.message):503;
       if(error instanceof XCenterError&&status===409&&/quota|storage/i.test(error.message))status=413;
       if(status===412||status===404)status=409;
+      if(!res.headersSent&&error instanceof XCenterError&&[429,503].includes(status)&&
+         error.retryAfter&&/^\d{1,8}$/.test(error.retryAfter))res.set('Retry-After',error.retryAfter);
       if(!res.headersSent)res.sendStatus([401,403,409,413,422,426,429,502,507].includes(status)?status:503);
     }finally{if(pending.get(owner)===task)pending.delete(owner);}
   };
@@ -160,6 +177,6 @@ export function rideFileRouter(issuer:string,clientId:string,
   router.delete('/index',run);
   router.get('/blocks',run);
   router.get('/blocks/:hash',run);
-  router.put('/blocks/:hash',raw({type:'application/octet-stream',limit:rideBlockBytes}),run);
+  router.put('/blocks/:hash',raw({type:['application/octet-stream','application/gzip'],limit:maxPacked}),run);
   return router;
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {rideTransport} from '../core/rideTransport';
+import {rideTransport,type RideSyncStage} from '../core/rideTransport';
 import {accountArchiveBytes} from '../core/accountArchive';
 import {createRideCatalog} from '../core/rideCatalog';
 import {syncIndexedRideHistory} from '../core/rideIndexSync';
@@ -14,15 +14,16 @@ import {exclusiveRideEdit,recordedRides,rideSamples} from './rideHistory';
 import {isRideLocked} from './rideLock';
 
 export async function syncRideHistory(binding:string,enabled:()=>Promise<boolean>,
-    guard:()=>Promise<void>,progress:(fraction:number)=>void){
+    guard:()=>Promise<void>,progress:(fraction:number)=>void,stage?:(phase:RideSyncStage)=>void){
   const active=async()=>{
     if(isRideLocked())throw new Error('423');
     if(!await enabled())throw new Error('403');
   };
-  const remote=rideTransport(binding,active,accountRequest);
+  const remote=rideTransport(binding,active,accountRequest,{stage});
   let edited=false;
   try{
     return await syncIndexedRideHistory(remote,report=>withSyncQueue(async()=>{
+      stage?.('preparing');
       const epoch=dataEditEpoch();
       const check=()=>{
         if(isRideLocked())throw new Error('423');

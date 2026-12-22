@@ -5,6 +5,8 @@ import { reconcileAccountData, type Revisioned } from '../core/accountReconcile'
 import { localAccountArchive, importAccountArchive } from './automaticSync';
 import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import { accountRequest } from './accountSession';
+import type {SyncStep} from '../core/accountSyncStatus';
+import {estimateArchiveBytes} from './accountArchiveSizes';
 import {syncRideHistory} from './accountRideHistory';
 import { isRideLocked } from './rideLock';
 import type { AccountStatus } from './accountSync';
@@ -45,7 +47,8 @@ export async function requireAccount(status: AccountStatus) {
   if(isRideLocked())throw new Error('423');
 }
 
-export async function syncAccountArchive(status: AccountStatus, progress = (_fraction:number)=>{}, failed?:(category:ArchiveKind,reason:unknown)=>void) {
+export async function syncAccountArchive(status: AccountStatus, progress = (_fraction:number)=>{},
+    failed?:(category:ArchiveKind,reason:unknown)=>void,stage?:(step:SyncStep)=>void) {
   if (sharingBinding !== status.binding) { published.clear(); sharingBinding = status.binding; }
   const done = new Map<ArchiveKind, number>();
   if (!status.signedIn || !status.canSync || !status.account || !status.binding) return done;
@@ -56,13 +59,21 @@ export async function syncAccountArchive(status: AccountStatus, progress = (_fra
   for (const [index,category] of selected.entries()) {
     if(isRideLocked())throw new Error('423');
     try {
+      stage?.({category});
       const path = 'archive/' + category;
+      // An old grant can still have an explicit rides opt-in. Avoid
+      // materializing an entire large library for the 8 MiB v1 endpoint.
+      if(category==='recorded-rides'&&!status.portableSync){
+        const maxLegacy=8*1024*1024;
+        if(await estimateArchiveBytes(category,maxLegacy)>=maxLegacy)throw new Error('reauthorize');
+      }
       if(category==='recorded-rides'&&status.portableSync){
         const enabled=()=>categoryEnabled(status,category,0);
         const revision=await syncRideHistory(status.binding,enabled,async()=>{
           await requireAccount(status);
           if(!await enabled())throw new Error('403');
-        },f=>progress((index+f)/selected.length));
+        },f=>progress((index+f)/selected.length),phase=>stage?.({category,stage:phase}));
+        if(!revision)stage?.({category});
         if(revision){
           done.set(category,revision);
           continue;

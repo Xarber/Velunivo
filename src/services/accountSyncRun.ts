@@ -7,12 +7,14 @@ import {activateTracking} from './trackedPreferences';
 import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import {syncScooterPairings} from './accountPairings';
 import {isRideLocked} from './rideLock';
+import {diagnostic} from '../core/diagnosticEvents';
+import {syncFailure,type SyncFailure,type SyncStep} from '../core/accountSyncStatus';
 
 const key=(account:string)=>'account-sync-success-v1:'+account;
 const listeners=new Set<()=>void>();
 const finished=new Set<(error?:unknown)=>void>();
 const results=new Map<string,number>();
-type State={running:boolean;account?:string;progress?:number;error?:string;last?:number};
+type State=SyncStep&{running:boolean;account?:string;progress?:number;error?:string;at?:number;last?:number};
 let state:State={running:false},pending:Promise<void>|undefined;
 function set(value:State){state=value;for(const listener of listeners)listener();}
 export const accountSyncState=()=>state;
@@ -39,7 +41,14 @@ export function runAccountSync(expectedAccount?:string){
   return pending;
 }
 async function run(expectedAccount?:string){
-  let account=expectedAccount;
+  let account=expectedAccount,progress:number|undefined,failure:SyncFailure|undefined;
+  let step:SyncStep={};
+  function show(next:SyncStep,value?:number){
+    if(step.category===next.category&&step.stage===next.stage&&progress===value)return;
+    step=next;
+    progress=value;
+    set({running:true,account,progress,...step});
+  }
   set({running:true,account});
   try{
     if(!canRunAccountSync())throw new Error(isRideLocked()?'423':'offline');
@@ -52,19 +61,26 @@ async function run(expectedAccount?:string){
       set({running:false});return;
     }
     account=status.account;
-    set({running:true,account,progress:0});
-    let failure:unknown,ridesFailed=false;
-    const synced=await syncAccountArchive(status,portion=>set({running:true,account,progress:portion*.8}),
-      (category,error)=>{failure??=error;if(category==='recorded-rides')ridesFailed=true;});
+    show({},0);
+    let ridesFailed=false;
+    const synced=await syncAccountArchive(status,portion=>show(step,portion*.8),
+      (category,error)=>{
+        const issue=syncFailure(error,{...step,category},progress);
+        diagnostic('account-sync','category-failed',issue);
+        failure??=issue;
+        if(category==='recorded-rides')ridesFailed=true;
+      },next=>show(next,progress));
     if(!canRunAccountSync())throw new Error('423');
-    if(synced.has('vehicles'))await syncScooterPairings(status);
-    else clearPendingKeys();
-    set({running:true,account,progress:.85});
+    if(synced.has('vehicles')){
+      show({category:'pairings'},.8);
+      await syncScooterPairings(status);
+    }else clearPendingKeys();
+    show({category:'summaries'},.85);
     // Never overwrite shared aggregates with a partial ride import.
     const summaries=ridesFailed?0:await syncSummaries(status,synced.get('recorded-rides'));
-    if(failure)throw failure;
+    if(failure)throw new Error(failure.error);
     if(!synced.size&&!summaries)throw new Error('disabled');
-    set({running:true,account,progress:.95});
+    show({stage:'finishing'},.95);
     await requireAccount(status);
     const last=Date.now();
     await AsyncStorage.setItem(key(account),String(last));
@@ -72,9 +88,14 @@ async function run(expectedAccount?:string){
     set({running:false,account,last});
     for(const listener of finished)listener();
   }catch(error){
-    const reason=error instanceof Error?error.message:'error';
-    if(reason==='401'||reason==='403')clearPendingKeys();
-    set({running:false,account,error:reason});
-    if(!['disabled','423'].includes(reason))for(const listener of finished)listener(error);
+    const issue=syncFailure(error,step,progress);
+    if(issue.error==='401'||issue.error==='403')clearPendingKeys();
+    const paused=['disabled','423'].includes(issue.error);
+    const result=paused||issue.error==='401'?issue:failure??issue;
+    set({running:false,account,...result});
+    if(!paused){
+      if(result!==failure)diagnostic('account-sync','sync-failed',result);
+      for(const listener of finished)listener(new Error(result.error));
+    }
   }
 }
