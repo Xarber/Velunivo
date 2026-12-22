@@ -1,3 +1,4 @@
+import {vehicleReconnectWindow} from '../src/core/vehicleActivity';
 import {ridingPromptProps} from '../src/core/ridingPrompt';
 import {activityTestData} from '../src/core/activityTestData';
 import test from 'node:test';
@@ -14,7 +15,7 @@ function harness() {
  const updates:unknown[]=[];
  let timeout:(()=>void)|undefined;
  const state={currentState:'active',addEventListener:()=>({remove(){}})};
- const mocks:Record<string,unknown>={'../core/ridingPrompt':{ridingPromptProps},'../bluetooth/service':{bluetoothBridge:{association:()=>undefined,getSnapshot:()=>({state:'idle',fields:{},extensions:{},message:''})}},'../core/activityTestData':{activityTestData},'../i18n/core':{t:(s:string)=>s},'./activityExtras':{currentActivityExtras:()=>extras,profileActivityFields:()=>({})},react:{useEffect:(fn:()=>unknown)=>effects.push(fn),useRef:(value:unknown)=>({current:value}),useState:()=>['',()=>{}],createElement:(type:unknown,props:unknown,...children:unknown[])=>({type,props,children})},'react-native':{AppState:state},'./activityInstallation':{inspectActivityInstallation:()=>null},'../core/activityDiagnostics':{activityDiagnosis:()=>''},'@expo/ui/swift-ui':{Image:'Image',Text:'Text',VStack:'VStack',HStack:'HStack',Button:'Button'},'@expo/ui/swift-ui/modifiers':{font:()=>({}),foregroundStyle:()=>({}),padding:()=>({}),buttonStyle:()=>({}),tint:()=>({})},'../core/liveActivity':{rideActivity:()=>({turn:'turn'})},'../core/navigation':{},'expo-widgets':{createLiveActivity:(name:string,layout:(props:any,environment:any)=>any)=>{layouts.set(name,layout);
+ const mocks:Record<string,unknown>={'../core/vehicleActivity':{vehicleReconnectWindow},'../core/ridingPrompt':{ridingPromptProps},'../bluetooth/service':{bluetoothBridge:{association:()=>undefined,getSnapshot:()=>({state:'idle',fields:{},extensions:{},message:''})}},'../core/activityTestData':{activityTestData},'../i18n/core':{t:(s:string)=>s},'./activityExtras':{currentActivityExtras:()=>extras,profileActivityFields:()=>({})},react:{useEffect:(fn:()=>unknown)=>effects.push(fn),useRef:(value:unknown)=>({current:value}),useState:()=>['',()=>{}],createElement:(type:unknown,props:unknown,...children:unknown[])=>({type,props,children})},'react-native':{AppState:state},'./activityInstallation':{inspectActivityInstallation:()=>null},'../core/activityDiagnostics':{activityDiagnosis:()=>''},'@expo/ui/swift-ui':{Image:'Image',Text:'Text',VStack:'VStack',HStack:'HStack',Button:'Button'},'@expo/ui/swift-ui/modifiers':{font:()=>({}),foregroundStyle:()=>({}),padding:()=>({}),buttonStyle:()=>({}),tint:()=>({})},'../core/liveActivity':{rideActivity:()=>({turn:'turn'})},'../core/navigation':{},'expo-widgets':{createLiveActivity:(name:string,layout:(props:any,environment:any)=>any)=>{layouts.set(name,layout);
   const f={instances:[] as {end:(policy:string)=>Promise<void>}[],starts:[] as unknown[][]};factories.set(name,f);
   return {getInstances:()=>f.instances,start:(...args:unknown[])=>{f.starts.push(args);const live={getId:()=>name+'-'+f.starts.length,update:async(value:unknown)=>{updates.push(value);},end:async(policy:string)=>{assert.equal(policy,'immediate');f.instances=f.instances.filter(i=>i!==live);}};f.instances.push(live);return live;}};}}};
  const context={exports:{},require:(name:string)=>{assert.ok(name in mocks,name);return mocks[name];},setTimeout:(fn:()=>void)=>{timeout=fn;return 1;},clearTimeout:()=>{timeout=undefined;},Date};
@@ -79,4 +80,27 @@ test('parked scooter uses its own activity, yields to motion or a real recording
  h.api.useRecordingActivity(true,activityTestData('recording'));h.runEffects();await h.api.syncVehicleActivity();
  assert.equal(h.factories.get('VelunivoRecording')!.starts.length,0);assert.equal(f.starts.length,1);assert.equal(f.instances.length,1);
  assert.equal((h.updates.at(-1) as any).recording,true);h.cleanup();assert.equal(f.instances.length,0);
+});
+
+test('brief loss restores the existing vehicle activity in background and a full disconnect ends it',async()=>{
+ const h=harness(),f=h.factories.get('VelunivoVehicle')!;
+ const connected=activityTestData('vehicle-connected');
+ const lost=activityTestData('vehicle-connected',{vehicleStatus:'reconnecting'});
+ assert.equal(await h.api.syncVehicleActivity(lost),false);
+ assert.equal(f.starts.length,0);
+ assert(await h.api.syncVehicleActivity(connected));
+ const original=f.instances[0];
+ h.state.currentState='background';
+ assert(await h.api.showRidingPromptActivity());
+ assert(await h.api.syncVehicleActivity(lost));
+ await h.api.stopRidingPromptActivity();
+ assert.equal((h.updates.at(-1) as any).vehicleStatus,'reconnecting');
+ assert(await h.api.syncVehicleActivity({...connected,batteryPercent:61}));
+ assert.equal((h.updates.at(-1) as any).batteryPercent,61);
+ assert.equal(f.instances[0],original);assert.equal(f.starts.length,1);
+ await h.api.syncVehicleActivity();
+ assert.equal(f.instances.length,0);
+ assert.equal(await h.api.syncVehicleActivity(connected),false);
+ h.state.currentState='active';
+ assert(await h.api.syncVehicleActivity(connected));assert.equal(f.starts.length,2);
 });

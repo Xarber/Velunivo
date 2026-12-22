@@ -15,7 +15,11 @@ private struct VelunivoActivityData {
   var profileLabel: String? { values["profileLabel"] as? String }
   var vehicleStatus: String? { values["vehicleStatus"] as? String }
   var pairingRequired: Bool { vehicleStatus == "pairing" }
-  var vehicleSymbol: String { pairingRequired ? "exclamationmark.triangle.fill" : promptVehicleSymbol }
+  var reconnecting: Bool { vehicleStatus == "reconnecting" }
+  var vehicleSymbol: String {
+    if reconnecting { return "arrow.triangle.2.circlepath" }
+    return pairingRequired ? "exclamationmark.triangle.fill" : promptVehicleSymbol
+  }
   var ridingPrompt: Bool { values["ridingPrompt"] as? Bool ?? false }
   var recording: Bool { values["recording"] as? Bool ?? false }
   var groups: Int? { guard let count = values["groupCount"] as? Double, count.isFinite, (1...8).contains(count) else { return nil }; return Int(count) }
@@ -286,7 +290,10 @@ private struct VelunivoVehicleContent: View {
       VStack(alignment: .leading, spacing: 5) {
         Text(data.values["vehicleName"] as? String ?? "Velunivo").font(.headline)
           .lineLimit(1).minimumScaleFactor(0.8)
-        if needsApproval {
+        if data.reconnecting {
+          Text(stale ? data.oldLabel : data.turn).font(.subheadline.weight(.medium)).foregroundStyle(Color.orange)
+            .lineLimit(2).minimumScaleFactor(0.8)
+        } else if needsApproval {
           Text(data.turn).font(.subheadline.weight(.medium)).lineLimit(3).minimumScaleFactor(0.8)
         } else if let charge = data.battery {
           HStack(spacing: 5) {

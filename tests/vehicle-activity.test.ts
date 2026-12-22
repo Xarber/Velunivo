@@ -40,3 +40,24 @@ test('rejected credentials replace the banner with a specific warning, no comman
  for(const id of ['velunivo-test','velunivo-spectator'] as const)assert.equal(androidLiveContent(id,p,'','Old','viewers').vehicleTarget,undefined);
  assert(!activityTestData('vehicle-connected').promptLockEnabled);
 });
+
+test('only an unplanned same-device gap retains an action-free reconnecting status for 15 seconds',()=>{
+ const dropped:BridgeSnapshot={...s,state:'disconnected',linkLostAt:now};
+ for(const state of ['disconnected','connecting','reconnecting','authenticating','error'] as const){
+  const message=vehicleActivityProps({...dropped,state},association,vehicle,prefs,'km',false,now+14999)!;
+  assert.equal(message.vehicleStatus,'reconnecting');
+  assert.equal(message.updatedAt,now);
+  assert(!message.promptLockTarget&&!message.batteryPercent&&!message.profileTarget&&!message.retryTarget);
+  const a=androidLiveContent('velunivo-vehicle',{...message,profileTarget:'vehicle-profile:2',profileLabel:'Work',promptLockTarget:'ride-prompt:lock:scooter',promptLockEnabled:true},'','','');
+  assert(a.body.includes('Reconnecting'));
+  assert(!a.vehicleTarget&&!a.profileTarget&&!a.chip);
+ }
+ assert.equal(vehicleActivityProps(dropped,association,vehicle,prefs,'km',false,now+15000),undefined);
+ assert.equal(vehicleActivityProps(dropped,association,vehicle,prefs,'km',true,now),undefined);
+ assert.equal(vehicleActivityProps({...dropped,linkLostAt:undefined},association,vehicle,prefs,'km',false,now),undefined);
+ assert.equal(vehicleActivityProps(dropped,association,vehicle,{...prefs,autoReconnect:false},'km',false,now),undefined);
+ assert.equal(vehicleActivityProps({...dropped,rePairRequired:true},association,vehicle,prefs,'km',false,now)?.vehicleStatus,'pairing');
+ assert.equal(vehicleActivityProps({...dropped,simulated:true},association,vehicle,prefs,'km',false,now),undefined);
+ assert.equal(vehicleActivityProps({...dropped,device:{...device,id:'other'}},association,vehicle,prefs,'km',false,now),undefined);
+ assert.equal(activityTestData('vehicle-connected',{vehicleStatus:'reconnecting'}).promptLockTarget,undefined);
+});

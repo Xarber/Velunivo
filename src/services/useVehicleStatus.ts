@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {useEffect,useRef} from 'react';
+import {useEffect,useReducer,useRef} from 'react';
 import {AppState,Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {bluetoothBridge} from '../bluetooth/service';
 import {useBluetoothPreferences,useBluetoothVehicle} from '../bluetooth/react';
 import {activateActivityProfile,profileActivityFields} from './profileActivity';
-import {needsPairing,vehicleActivityKey,vehicleActivityProps} from '../core/vehicleActivity';
+import {needsPairing,vehicleActivityKey,vehicleActivityProps,vehicleReconnectUntil} from '../core/vehicleActivity';
 import {useStore} from './store';
 import {notifyRejectedPairing,notifyRideEvent} from './localNotifications';
 import {handleRidingPromptLock,retryRejectedPairing} from './ridingPrompt';
@@ -47,7 +47,14 @@ export function useVehicleStatus(inRide:boolean,foreground:boolean,recordingCons
  const rejected=needsPairing(snapshot,saved);
  const alerts=n.localNotifications||(recordingConsent&&n.autoBluetoothRecording);
  const enabled=ready&&associationsReady&&Platform.OS!=='web';
- const last=useRef<{key:string;at:number;foreground:boolean}|null>(null);
+ const last=useRef<{key:string;at:number;foreground:boolean;connection?:number}|null>(null);
+ const until=enabled&&!inRide&&n.liveActivities&&preferences.autoReconnect?vehicleReconnectUntil(snapshot):undefined;
+ const [expiry,expire]=useReducer(v=>v+1,0);
+ useEffect(()=>{
+  if(!until||until<=Date.now())return;
+  const timer=setTimeout(expire,until-Date.now()+1);
+  return ()=>clearTimeout(timer);
+ },[until]);
  const attempt=useRef<string|undefined>(undefined);
  const alerted=useRef<string|undefined>(undefined);
  useEffect(()=>{
@@ -57,15 +64,16 @@ export function useVehicleStatus(inRide:boolean,foreground:boolean,recordingCons
   if(data?.vehicleStatus==='connected'&&id)Object.assign(data,profileActivityFields(id,now));
   const key=vehicleActivityKey(data);
   if(!rejected)alerted.current=undefined;
-  if(last.current?.key===key&&last.current.foreground===foreground&&(!data||now-last.current.at<15000))return;
-  last.current={key,at:now,foreground};
+  if(last.current?.key===key&&last.current.foreground===foreground&&last.current.connection===snapshot.connectedAt&&
+     (!data||now-last.current.at<15000))return;
+  last.current={key,at:now,foreground,connection:snapshot.connectedAt};
   void syncVehicleActivity(data).then(shown=>{
    if(!shown&&alerts&&id&&rejected&&!foreground&&alerted.current!==id&&
      needsPairing(bluetoothBridge.getSnapshot(),bluetoothBridge.association(id))){
     alerted.current=id;void notifyRejectedPairing(id);
    }
   });
- },[enabled,n.liveActivities,n.unit,vehicle,snapshot,saved,preferences,inRide,foreground,id,alerts,rejected]);
+ },[enabled,n.liveActivities,n.unit,vehicle,snapshot,saved,preferences,inRide,foreground,id,alerts,rejected,expiry]);
  useEffect(()=>{
   if(!enabled||!id||!rejected){attempt.current=undefined;return;}
   if(foreground||!preferences.autoReconnect||attempt.current===id)return;

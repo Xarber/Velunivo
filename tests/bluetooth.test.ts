@@ -50,7 +50,15 @@ test('real read-only session verifies identity, persists association, shares lea
  await f.bridge.reconnect('scooter');assert.equal(f.connects,2);await f.bridge.forget('scooter');assert.equal(f.records.length,0);assert.equal(f.bridge.association('scooter'),undefined);
 });
 test('connection loss reconnects a live consumer without replacing its ride; manual disconnect stops retries',async()=>{
- const f=fixture();await f.bridge.pair('scooter','electric_scooter',device,XiaomiM365Plugin.id);const release=f.bridge.acquire('scooter');f.lose();await new Promise(r=>setTimeout(r,1150));assert.equal(f.bridge.getSnapshot().state,'connected');assert.equal(f.connects,2);await f.bridge.disconnect();await new Promise(r=>setTimeout(r,1050));assert.equal(f.connects,2);release();
+ const f=fixture();await f.bridge.pair('scooter','electric_scooter',device,XiaomiM365Plugin.id);const release=f.bridge.acquire('scooter');
+ const observed=new Set<number>();
+ const off=f.bridge.subscribe(()=>{const lost=f.bridge.getSnapshot().linkLostAt;if(lost)observed.add(lost);});
+ f.lose();await new Promise(r=>setTimeout(r,1150));
+ assert.equal(observed.size,1);
+ assert.equal(f.bridge.getSnapshot().state,'connected');
+ assert.equal(f.bridge.getSnapshot().linkLostAt,undefined);
+ assert.equal(f.connects,2);await f.bridge.disconnect();
+ assert.equal(f.bridge.getSnapshot().linkLostAt,undefined);off();await new Promise(r=>setTimeout(r,1050));assert.equal(f.connects,2);release();
 });
 test('simulator exercises bridge without permissions, physical transport or persisted fake association',async()=>{
  const f=fixture();await f.bridge.simulate('bike','electric_bike');assert.equal(f.connects,0);assert.equal(f.records.length,0);assert.equal(f.bridge.getSnapshot().simulated,true);assert.equal(f.bridge.getSnapshot().fields.speed!.source,'simulator');assert.equal(sampleBluetooth(f.bridge.getSnapshot(),'bike',Date.now())?.simulated,true);await f.bridge.disconnect();

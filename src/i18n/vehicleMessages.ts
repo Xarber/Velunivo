@@ -240,6 +240,8 @@ const rows:Record<string,[it:string,es:string,fr:string,de:string,pt:string]>={
   "Profile unavailable": ["Profilo non disponibile","Perfil no disponible","Profil indisponible","Profil nicht verfügbar","Perfil indisponível"],
   "Unsupported credential format": ["Formato delle credenziali non supportato","Formato de credenciales no admitido","Format des identifiants non pris en charge","Nicht unterstütztes Format der Zugangsdaten","Formato de credenciais não compatível"],
   "Viewing shared trip": ["Stai seguendo un viaggio condiviso","Siguiendo un viaje compartido","Suivi d’un trajet partagé","Geteilte Fahrt verfolgen","Acompanhando uma viagem compartilhada"],
+  "Reconnecting to Bluetooth…": ["Riconnessione Bluetooth…","Reconectando por Bluetooth…","Reconnexion Bluetooth…","Bluetooth-Verbindung wird wiederhergestellt…","Restabelecendo a conexão Bluetooth…"],
+  "Disconnected": ["Disconnesso","Desconectado","Déconnecté","Getrennt","Desconectado"],
 };
 
 export const vehicleMessages=Object.fromEntries(['it','es','fr','de','pt'].map((language,i)=>[

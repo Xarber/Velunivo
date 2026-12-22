@@ -24,6 +24,15 @@ export function needsPairing(snapshot:BridgeSnapshot,association:Association|und
   &&association.pluginId===M365_CONTROL_PLUGIN&&snapshot.pluginId===association.pluginId;
 }
 
+// Preserve the same ActivityKit instance through the first few automatic
+// retries. Connecting events must never extend the original deadline.
+export const vehicleReconnectWindow=15000;
+export function vehicleReconnectUntil(snapshot:BridgeSnapshot){
+ const lost=snapshot.linkLostAt;
+ if(lost&&snapshot.state!=='connected'&&!snapshot.simulated&&!snapshot.rePairRequired)
+  return lost+vehicleReconnectWindow;
+}
+
 export function vehicleActivityProps(snapshot:BridgeSnapshot,association:Association|undefined,vehicle:Vehicle,preferences:BluetoothPreferences,unit:'km'|'mi',inRide:boolean,now=Date.now()):NavigationActivity|undefined{
  if(!association||vehicle.id!==association.vehicleId||snapshot.vehicleId!==vehicle.id||snapshot.device?.id!==association.device.id||
   snapshot.pluginId!==association.pluginId||snapshot.simulated||association.simulated)return;
@@ -33,7 +42,13 @@ export function vehicleActivityProps(snapshot:BridgeSnapshot,association:Associa
   ...empty,vehicleStatus:'pairing',turn:t('Pair again. Toggle the headlight once to confirm.'),
   retryLabel:t('Retry now'),retryTarget:'vehicle-retry:'+encodeURIComponent(vehicle.id)
  };
- if(inRide||snapshot.state!=='connected')return;
+ if(inRide)return;
+ const until=vehicleReconnectUntil(snapshot);
+ if(preferences.autoReconnect&&until&&now>=snapshot.linkLostAt!&&now<until){
+  return {...empty,vehicleStatus:'reconnecting',turn:t('Reconnecting to Bluetooth…'),
+   oldLabel:t('Disconnected'),updatedAt:snapshot.linkLostAt};
+ }
+ if(snapshot.state!=='connected')return;
  const {promptVehicleSymbol,promptLockEnabled,promptLockLabel,promptLockTarget}=ridingPromptProps(snapshot,vehicle.id,now,association.vehicleType);
  const extras=activityExtras(snapshot,preferences,vehicle.id,{sharing:false,viewers:0},now);
  const km=extras.batteryOld?undefined:remainingVehicleKm(vehicle,extras.batteryPercent);

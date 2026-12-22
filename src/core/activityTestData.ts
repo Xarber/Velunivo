@@ -48,6 +48,8 @@ export function activityTestData(kind:ActivityTestKind='navigation',p:Partial<Na
   if(kind==='vehicle-connected'||kind==='vehicle-pairing'){
     const vehicleName=p.vehicleName?.trim().slice(0,60)||'City Pro';
     const empty={updatedAt:now,vehicleName,symbol:'arrow.up' as const,distance:'',minutes:'',arrival:'',remaining:''};
+    if(p.vehicleStatus==='reconnecting'&&kind==='vehicle-connected')return {...empty,vehicleStatus:'reconnecting',
+      turn:t('Reconnecting to Bluetooth…'),oldLabel:t('Disconnected')};
     if(kind==='vehicle-pairing'||p.vehicleStatus==='pairing')return {...empty,vehicleStatus:'pairing',
       turn:t('Pair again. Toggle the headlight once to confirm.'),retryTarget:'vehicle-retry:demo',retryLabel:t('Retry now')};
     return {...empty,vehicleStatus:'connected',turn:vehicleName,promptVehicleSymbol,...lock,...shortcut,...demoBattery(p,now,72),

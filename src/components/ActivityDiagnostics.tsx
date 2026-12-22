@@ -44,7 +44,7 @@ function TestLayout({kind,rideActive}:{kind:PreviewLayout;rideActive:boolean}){
   const [report,setReport]=useState<ActivityReport|null>(null),[error,setError]=useState('');
   const [busy,setBusy]=useState<'start'|'stop'|null>(null),[message,setMessage]=useState('');
   const [shortcut,setShortcut]=useState(false),[alternate,setAlternate]=useState(false);
-  const [pairing,setPairing]=useState(false),[locked,setLocked]=useState(false),[bike,setBike]=useState(false);
+  const [reconnecting,setReconnecting]=useState(false),[pairing,setPairing]=useState(false),[locked,setLocked]=useState(false),[bike,setBike]=useState(false);
   const [showLock,setShowLock]=useState(kind==='vehicle-connected'),[name,setName]=useState('City Pro');
   const [distance,setDistance]=useState(kind==='recording'?'22 km/h':'100 m');
   const [remaining,setRemaining]=useState(kind==='vehicle-connected'?'≈ 22.4 km':'2.5 km');
@@ -52,7 +52,7 @@ function TestLayout({kind,rideActive}:{kind:PreviewLayout;rideActive:boolean}){
   const [battery,setBattery]=useState('64'),[groupCount,setGroupCount]=useState('3'),[viewers,setViewers]=useState('2');
   const [regroup,setRegroup]=useState(false),[approval,setApproval]=useState(false);
   const [charging,setCharging]=useState(false),[stale,setStale]=useState(false);
-  const options=previewOptions(kind,pairing,android);
+  const options=previewOptions(kind,pairing||reconnecting,android);
   const lock=options.lock&&showLock&&!bike;
   const check=()=>{try{setReport(inspectLiveActivity());setError('');}catch(e){setError(e instanceof Error?e.message:String(e));}};
   async function run(stop=false) {
@@ -65,7 +65,7 @@ function TestLayout({kind,rideActive}:{kind:PreviewLayout;rideActive:boolean}){
           distance,groupCount:count(groupCount,8),viewerCount:count(viewers,99)}:{}),
         ...(options.eta?{minutes,remaining}:{}),
         ...(options.timer?{timer,remaining}:{}),
-        ...(options.vehicle?{vehicleName:name,vehicleStatus:pairing?'pairing':'connected',remaining}:{}),
+        ...(options.vehicle?{vehicleName:name,vehicleStatus:pairing?'pairing':reconnecting?'reconnecting':'connected',remaining}:{}),
         ...(options.profile&&shortcut&&!bike?{profileNumber:alternate?2:1}:{}),
         ...(options.icon?{promptVehicleSymbol:bike?'bicycle':'scooter'}:{}),
         ...(options.lock?{promptLockTarget:lock?(locked?'ride-prompt:unlock:demo':'ride-prompt:lock:demo'):''}:{}),
@@ -79,7 +79,8 @@ function TestLayout({kind,rideActive}:{kind:PreviewLayout;rideActive:boolean}){
   }
   return <View style={{gap:10}}>
     {options.vehicle&&<>
-      <Toggle title="Pairing required" value={pairing} set={setPairing}/>
+      <Toggle title="Pairing required" value={pairing} set={value=>{setPairing(value);setReconnecting(false);}}/>
+      <Toggle title="Reconnecting to Bluetooth…" value={reconnecting} set={value=>{setReconnecting(value);setPairing(false);}}/>
       <Field label={t('Vehicle name')} value={name} onChangeText={setName} maxLength={60}/>
     </>}
     {options.icon&&<Toggle title="Bicycle" value={bike} set={setBike}/>}

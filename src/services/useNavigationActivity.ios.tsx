@@ -1,3 +1,4 @@
+import {vehicleReconnectWindow} from '../core/vehicleActivity';
 import {ridingPromptProps} from '../core/ridingPrompt';
 import {bluetoothBridge} from '../bluetooth/service';
 import {activityTestData,ActivityTestKind} from '../core/activityTestData';
@@ -132,10 +133,12 @@ export async function syncVehicleActivity(props?:NavigationActivity){
    if(existing)await existing.end('immediate');
    return false;
   }
-  if(props.vehicleStatus==='pairing')vehiclePromptId=undefined;
+  if(props.vehicleStatus!=='connected')vehiclePromptId=undefined;
+  if(props.vehicleStatus==='reconnecting'&&!existing)return false;
   if(existing&&vehiclePromptId===existing.getId())return true;
   if(!existing&&AppState.currentState!=='active')return false;
-  const stale=new Date(Date.now()+(props.vehicleStatus==='pairing'?120000:35000));
+  const stale=props.vehicleStatus==='reconnecting'?new Date((props.updatedAt??Date.now())+vehicleReconnectWindow):
+   new Date(Date.now()+(props.vehicleStatus==='pairing'?120000:35000));
   if(existing)await existing.update(props,stale);
   else vehicleActivity.start(props,'velunivo:///scooter',stale);
   return true;

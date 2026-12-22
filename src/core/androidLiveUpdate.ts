@@ -7,6 +7,8 @@ export function androidLiveContent(id:AndroidActivityId,p:NavigationActivity,url
  const shortcut=id!=='velunivo-spectator'&&id!=='velunivo-test'&&p.vehicleStatus!=='pairing'&&p.profileTarget?.startsWith('vehicle-profile:')&&p.profileLabel?
    {profileTarget:p.profileTarget,profileLabel:p.profileLabel}:{};
  if((id==='velunivo-vehicle'||id==='velunivo-test')&&p.vehicleStatus){
+  if(p.vehicleStatus==='reconnecting')return {body:[p.vehicleName,p.turn].filter(Boolean).join('\n'),
+   chip:'',url,updatedAt:p.updatedAt??now,oldLabel:t('Disconnected')};
   const battery=p.batteryPercent===undefined?'':p.batteryPercent+'%'+(p.batteryOld?' · '+(p.oldLabel||oldLabel):'');
   const label=p.vehicleStatus==='pairing'?p.turn:[battery,p.remaining].filter(Boolean).join(' · ');
   const action=id==='velunivo-vehicle'?(p.retryTarget|| (p.promptLockEnabled?p.promptLockTarget:undefined)):undefined;
