@@ -2,6 +2,8 @@ import type { AccountProfile } from '../core/accountProfile';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {accountRequest as request} from './accountSession';
 import { reverseAreaName } from './api';
+import { isRideLocked } from './rideLock';
+import { validRevision } from '../core/accountReconcile';
 import { recordedRides } from './rideHistory';
 
 export const categories = ['recent-neighborhoods', 'ride-insights'] as const;
@@ -57,18 +59,28 @@ export async function readSummary(category: Category, binding?: string): Promise
   }
 }
 
-export async function syncSummaries(status: AccountStatus) {
-  if (!status.signedIn || !status.canSync || !status.account || !status.binding) return;
+export async function syncSummaries(status: AccountStatus, ridesRevision?:number) {
+  if (!status.signedIn || !status.canSync || !status.account || !status.binding) return 0;
+  let completed=0;
   for (const category of categories) {
+    if(isRideLocked())throw new Error('423');
     const key = consentKey(status.account, category);
     const saved = await AsyncStorage.getItem(key);
     if (saved?.startsWith('paused:')) continue;
     const approved = saved ?? '0';
     const remote = await readSummary(category, status.binding);
     const revision = remote?.revision ?? 0;
-    // This browser may update its own last revision. A newer remote copy is read-only.
-    if (String(revision) !== approved) continue;
+    if(remote&&!validRevision(revision))throw new Error('502');
+    completed++;
+    // Only a merged set of rides can replace another device's aggregate.
+    // Summary-only devices keep the last shared copy when it is newer.
+    if (!ridesRevision && String(revision) !== approved) continue;
     const data = await makeSummary(category);
+    if(isRideLocked())throw new Error('423');
+    if(ridesRevision&&remote&&JSON.stringify(data)===JSON.stringify(remote.data)&&await AsyncStorage.getItem(key)===saved){
+      await AsyncStorage.setItem(key,String(revision));
+      continue;
+    }
     if (await AsyncStorage.getItem(key) !== saved ||
         JSON.stringify(data) === JSON.stringify(remote?.data)) continue;
     const empty = Array.isArray(data) ? data.length === 0 : data.rides === 0;
@@ -77,12 +89,15 @@ export async function syncSummaries(status: AccountStatus) {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json', 'X-Sync-Binding': status.binding,
+        ...(ridesRevision?{'X-Rides-Revision':String(ridesRevision)}:{}),
         'If-Match': `"${revision}"`,
       },
       body: JSON.stringify(data),
     })).json();
+    if(!validRevision(result.revision)||result.revision<=revision)throw new Error('502');
     if (await AsyncStorage.getItem(key) === saved) {
       await AsyncStorage.setItem(key, String(result.revision));
     }
   }
+  return completed;
 }

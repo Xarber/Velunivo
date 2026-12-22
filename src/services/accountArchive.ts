@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { accountArchiveBytes, archiveEnabled, archiveKinds, projectAccountArchive, type AccountArchive, type ArchiveKind } from '../core/accountArchive';
 import { hashCanonical } from '../core/canonicalHash';
-import { exportAutomaticSync, importAccountArchive } from './automaticSync';
+import { reconcileAccountData, type Revisioned } from '../core/accountReconcile';
+import { localAccountArchive, importAccountArchive } from './automaticSync';
 import { accountRequest } from './accountSession';
 import { isRideLocked } from './rideLock';
 import type { AccountStatus } from './accountSync';
@@ -12,7 +13,7 @@ export async function archivePreferences(account: string) {
   return Object.fromEntries(archiveKinds.map((category, index) => [category, items[index]?.[1] ?? null])) as Record<ArchiveKind, string | null>;
 }
 
-async function categoryEnabled(status: AccountStatus, category: ArchiveKind, bytes: number) {
+export async function categoryEnabled(status: AccountStatus, category: ArchiveKind, bytes: number) {
   const preference = await AsyncStorage.getItem(keyFor(status.account!, category));
   return archiveEnabled(category, bytes, preference, status.portableSync === true);
 }
@@ -33,55 +34,76 @@ async function refreshSharedArchive(status: AccountStatus, category: ArchiveKind
   if (sharingBinding === status.binding) published.set(category, digest);
 }
 
-export async function syncAccountArchive(status: AccountStatus) {
+export async function requireAccount(status: AccountStatus) {
+  if(isRideLocked())throw new Error('423');
+  const current: AccountStatus = await (await accountRequest('status')).json();
+  if (!current.signedIn || !current.canSync || current.binding !== status.binding ||
+      !current.account || current.account !== status.account) throw new Error('401');
+  if(isRideLocked())throw new Error('423');
+}
+
+export async function syncAccountArchive(status: AccountStatus, progress = (_fraction:number)=>{}) {
   if (sharingBinding !== status.binding) { published.clear(); sharingBinding = status.binding; }
-  if (!status.signedIn || !status.canSync || !status.account || !status.binding || isRideLocked()) return;
+  const done = new Map<ArchiveKind, number>();
+  if (!status.signedIn || !status.canSync || !status.account || !status.binding) return done;
   const preferences = await archivePreferences(status.account);
   const selected = archiveKinds.filter(category => archiveEnabled(category, 0, preferences[category], status.portableSync === true));
-  if (!selected.length || isRideLocked()) return;
-  let local = await exportAutomaticSync(false);
   const headers = { 'X-Sync-Binding': status.binding };
   let failure: unknown;
-  for (const category of selected) {
+  for (const [index,category] of selected.entries()) {
+    if(isRideLocked())throw new Error('423');
     try {
-      if (isRideLocked()) return;
-      let archive = projectAccountArchive(local, category);
-      if (!await categoryEnabled(status, category, accountArchiveBytes(archive))) continue;
       const path = 'archive/' + category;
-      let remote: { revision: number; data: AccountArchive } | null = null;
-      try { remote = await (await accountRequest(path, { headers })).json(); }
-      catch (error) {
-        const statusCode = (error as Error).message;
-        if (statusCode === '409') continue;
-        if (statusCode !== '404') throw error;
+      let local = await localAccountArchive(category);
+      let bytes = accountArchiveBytes(local);
+      const allowed = async () => {
+        if (isRideLocked()) throw new Error('423');
+        return categoryEnabled(status,category,bytes);
+      };
+      const guard = async () => {
+        await requireAccount(status);
+        if (!await allowed()) throw new Error('403');
+      };
+      let first=true;
+      const result = await reconcileAccountData<AccountArchive>({
+        allowed,
+        async read(){
+          try { return await (await accountRequest(path, { headers })).json() as Revisioned<AccountArchive>; }
+          catch (error) {
+            if ((error as Error).message !== '404') throw error;
+            return null;
+          }
+        },
+        async local(){
+          if(!first)local=await localAccountArchive(category);
+          first=false;
+          bytes=accountArchiveBytes(local);
+          return local;
+        },
+        equal: async (a,b) => await hashCanonical(a)===await hashCanonical(b),
+        async merge(remote){
+          await guard();
+          const merged=await importAccountArchive(remote,category,guard);
+          bytes=accountArchiveBytes(merged);
+          return merged;
+        },
+        async write(revision,archive){
+          const response=await accountRequest(path, {
+            method:'PUT', headers:{...headers,'Content-Type':'application/json','If-Match':'"'+revision+'"'},
+            body:JSON.stringify(archive),
+          });
+          return response.json();
+        },
+      });
+      if(result&&await allowed()){
+        done.set(category,result.revision);
+        await refreshSharedArchive(status,category,result.data);
       }
-      if (isRideLocked() || !await categoryEnabled(status, category, accountArchiveBytes(archive))) continue;
-      if (remote) {
-        if (await hashCanonical(archive) === await hashCanonical(remote.data)) {
-          await refreshSharedArchive(status, category, archive);
-          continue;
-        }
-        const current: AccountStatus = await (await accountRequest('status')).json();
-        if (current.binding !== status.binding) return;
-        await importAccountArchive(remote.data, category);
-        local = await exportAutomaticSync(false);
-        archive = projectAccountArchive(local, category);
-        if (await hashCanonical(archive) === await hashCanonical(remote.data)) {
-          await refreshSharedArchive(status, category, archive);
-          continue;
-        }
-      }
-      if (isRideLocked() || !await categoryEnabled(status, category, accountArchiveBytes(archive))) continue;
-      try {
-        await accountRequest(path, {
-          method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json', 'If-Match': `"${remote?.revision ?? 0}"` },
-          body: JSON.stringify(archive),
-        });
-        await refreshSharedArchive(status, category, archive);
-      } catch (error) {
-        if ((error as Error).message !== '409') throw error;
-      }
-    } catch (error) { failure ??= error; }
+    } catch (error) {
+      if(['401','423'].includes((error as Error).message))throw error;
+      failure ??= error;
+    } finally { progress((index+1)/selected.length); }
   }
   if (failure) throw failure;
+  return done;
 }

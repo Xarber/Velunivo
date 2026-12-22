@@ -315,6 +315,13 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
     if (method === 'PUT') {
       const data = req.body;
       if (!validSummary(category, data)) { res.sendStatus(422); return; }
+      // A stale device cannot publish a summary for a superseded merged ride set.
+      const basedOn=req.get('x-rides-revision');
+      if(basedOn!==undefined){
+        if(!/^[1-9]\d{0,11}$/.test(basedOn)){res.sendStatus(422);return;}
+        const current=await accountArchive(issuer,clientId!,session.token,'recorded-rides').revision();
+        if(current!==Number(basedOn)){res.sendStatus(409);return;}
+      }
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify({ data, public: false, readers: [] });
     }

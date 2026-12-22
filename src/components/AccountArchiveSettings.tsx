@@ -10,6 +10,7 @@ import { subscribeRides } from '../services/rideHistory';
 import type { AccountStatus } from '../services/accountSync';
 import { observeAccountSync, refreshAccountSync } from './AccountSyncWorker';
 import Text from './LocalizedText';
+import AccountSyncStatus from './AccountSyncStatus';
 import { styles, usePalette } from './ui';
 
 type Icon = keyof typeof Ionicons.glyphMap;
@@ -74,6 +75,7 @@ export default function AccountArchiveSettings({status, children}: {status: Acco
 
   return <View style={{ gap: 12 }}>
     <Text style={{ color: palette.text, fontWeight: '700' }}>App data</Text>
+    {account && <AccountSyncStatus account={account}/>}
     <Text style={{ color: palette.muted }}>Sizes are estimates before compression. Recorded rides and exploration history start off. Categories with 256 KiB or more also start off.</Text>
     {archiveKinds.map(category => {
       const [label, icon] = categoryPresentation(category);

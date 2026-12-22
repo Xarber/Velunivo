@@ -69,6 +69,9 @@ export function accountArchive(issuer: string, clientId: string, token: string, 
     }
   };
   return {
+    async revision() {
+      return (await fetchRecord('GET', 'current'))?.revision ?? 0;
+    },
     async read() {
       const record = await fetchRecord('GET', 'current');
       if (!record) return null;

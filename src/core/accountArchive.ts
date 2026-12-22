@@ -71,3 +71,20 @@ function safeAccountSettings(settings: NonNullable<AutomaticEnvelope['settings']
 }
 
 export const accountArchiveBytes = (archive: unknown) => utf8ToBytes(JSON.stringify(archive)).length;
+
+/** Match the exact subset owned by an app-data category. A place import must
+ * never rewrite ride history, a device preference or a pairing. */
+export function archiveStorageKey(category: ArchiveKind, key: string) {
+  switch (category) {
+    case 'vehicles': return key === 'vehicles-v1';
+    case 'settings': return ['navigation-v1','ui-language-v1','bluetooth-preferences-v1','sync-setting-edits-v1'].includes(key);
+    case 'exploration': return key === 'exploration-progress-v1' || key === 'scratch-map-v1';
+    case 'saved-places': return key === 'places-v1';
+    case 'recorded-rides': return key === 'ride-history-ids-v1' || /^(ride-summary-v1:|ride-samples-v1:)/.test(key);
+    case 'saved-routes': return key === 'routes-v1' || key === 'route-library-ids-v2' || key.startsWith('route-library-v2:');
+  }
+}
+
+export function archiveEntity(category: ArchiveKind | undefined, id: string) {
+  return !category || (!!entityPrefix[category] && id.startsWith(entityPrefix[category]!));
+}
