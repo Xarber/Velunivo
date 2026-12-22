@@ -50,3 +50,7 @@ Future ride/time-based automation was requested but no schedule was specified an
 - Owner-supplied Gemini material in [telemetry requirements](../../PRO2_TELEMETRY_REQUIREMENTS.md) is unverified and must not override physical evidence.
 
 Implementation, actual native and web verification, safe rollback, device-specific physical tests and any authorized release/deployment must be handled by the implementing agent under the current user instructions. The research branch itself has not deployed this work.
+
+## Later speed-limit restoration evidence
+
+A later stationary follow-up independently read the baseline, changed and read each of the nine profile/mode speed-limit low bytes, then restored and reread each original. Profile 1 Eco needed an additional restoration write before it read back correctly. The final full survey returned 26/26 configuration blocks and 5/5 battery groups with zero retries and zero differences from the fresh 256-word baseline. The controller read Profile 3 and Drive before and after; physical dashboard and riding behavior were not observed. Private baseline and final snapshots are `velunivo-pro2-inspection-1797933308459.json` and `velunivo-pro2-inspection-1797933428969.json` in the owner’s iCloud Downloads. This strengthens selected-value write evidence only; it does not establish all valid ranges or physical speed limiting.
