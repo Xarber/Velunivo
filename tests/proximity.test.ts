@@ -402,3 +402,36 @@ test('background monitor honors the two saved thresholds and invalidates a queue
   held[1].finish();
   stop();
 });
+
+test('on a shared signal trace higher sensitivity acts no later without changing the opposite direction',()=>{
+  const levels=[1,2,3,4,5] as const;
+  const leaving=[-48,-56,-62,-68,-74,-80,-86,-92,-97,-100,-103,-104];
+  const arriving=[-92,-80,-68,-61,-59,-57,-55,-53,-51,-50,-49,-48];
+  const first=(d:ProximityDetector,db:number[],locked:boolean,speed=0,steps=!locked)=>{
+    d.reset();
+    return db.findIndex((value,i)=>{
+      const now=t+i*(locked?1200:500);
+      return d.observe(snapshot(now,value,locked,speed),'one',now,steps)===(locked?'unlock':'lock');
+    });
+  };
+  const expected=levels.map(level=>{
+    const d=new ProximityDetector({lockSensitivity:level,unlockSensitivity:level});
+    return [first(d,leaving,false),first(d,arriving,true)];
+  });
+  for(const column of [0,1]){
+    const indices=expected.map(pair=>pair[column]);
+    assert.ok(indices.every((index,i)=>index>=2&&(!i||index<=indices[i-1])));
+    assert.ok(indices[4]<indices[0]);
+  }
+  for(const lockSensitivity of levels)for(const unlockSensitivity of levels){
+    const d=new ProximityDetector({lockSensitivity,unlockSensitivity});
+    assert.equal(first(d,leaving,false),expected[lockSensitivity-1][0]);
+    assert.equal(first(d,arriving,true),expected[unlockSensitivity-1][1]);
+    assert.equal(first(d,[-50,-50,-76,-50,-50],false),-1);
+    assert.equal(first(d,[-50,-52,-76,-52,-53],false,0,false),-1);
+    for(const speed of [0.56,1,7,NaN]){
+      assert.equal(first(d,leaving,false,speed),-1);
+      assert.equal(first(d,arriving,true,speed),-1);
+    }
+  }
+});
