@@ -37,7 +37,7 @@ An iOS-first navigator and route planner for e-scooters and e-bikes. Compare bic
 
 [GitHub Releases](https://github.com/Xarber/Velunivo/releases) contains the APK, unsigned iPhone IPA, Apple Silicon Simulator `.app.zip`, web archive, checksums and release notes for successful builds. An iPhone IPA needs signing with your own account or an appropriate sideloading tool. A Simulator app is not an iPhone IPA.
 
-**[Add Velunivo’s source via AltDirect](https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2FXarber%2FVelunivo%2Freleases%2Fdownload%2F1.0%2Fapps.json)**
+<a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2FXarber%2FVelunivo%2Freleases%2Fdownload%2F1.0%2Fapps.json"><img src="public/pwa/alt-source.png" height="55" alt="Add Velunivo’s source via AltDirect"></a> <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.velunivo.mobile%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FXarber%2FVelunivo%22%2C%22author%22%3A%22Xarber%22%2C%22name%22%3A%22Velunivo%22%7D"><img src="public/pwa/obtainium.png" height="55" alt="Add Velunivo to Obtainium"></a>
 
 Choose your installed sideloading app on AltDirect, or copy the source URL below. The link opens the chooser without automatically launching an app.
 

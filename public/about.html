@@ -30,8 +30,42 @@
 <article><svg aria-hidden="true"><use href="#history"/></svg><h3>Keep the journey</h3><p>Record rides, revisit them in replay and explore your ride statistics.</p></article>
 <article><svg aria-hidden="true"><use href="#shield"/></svg><h3>Your data, close to you</h3><p>Local records, portable backups and direct device transfers, without a Velunivo account.</p></article>
 </div></section>
-<section id="download" class="download" aria-labelledby="download-title"><h2 id="download-title">Ready when you are.</h2><p>Open the web app, or choose a native build for your device.</p><div class="actions"><a class="button" href="/?openApp=1" target="_top" data-open-app>Open web app</a><a class="button secondary" href="https://github.com/Xarber/Velunivo/releases/latest">Native downloads</a><a class="text-link" href="https://github.com/Xarber/Velunivo#get-the-app">Installation guide <span aria-hidden="true">↗</span></a></div><p class="caption">iOS builds require a compatible signing or alternative-store installation method. Hardware and background features vary by platform. The web app can be installed from supported browsers.</p></section>
-<section class="privacy" aria-labelledby="privacy-title"><h2 id="privacy-title">A little clarity about privacy.</h2><p>Ride records stay on your device unless you choose to export or share them. Peer features use a signaling service to establish connections; routing, maps and address searches can contact their providers. Location, Bluetooth, microphone and camera features need the corresponding permissions. Review Data privacy in the app for details.</p><p>Velunivo is open source under AGPL-3.0-only. Check road signs and local rules: a suggested route does not establish permission to ride.</p></section>
+<section id="download" class="download" aria-labelledby="download-title">
+  <h2 id="download-title">Get Velunivo</h2>
+  <div class="packages">
+    <a class="package" data-package="ios" rel="noopener noreferrer" target="_blank" hidden>
+      <img src="/pwa/logo-apple.svg" width="28" height="28" alt="">
+      <span>iPhone &amp; iPad<small></small></span><span class="format">Unsigned IPA</span>
+    </a>
+    <a class="package" data-package="android" rel="noopener noreferrer" target="_blank" hidden>
+      <img src="/pwa/logo-android.svg" width="28" height="28" alt="">
+      <span>Android<small></small></span><span class="format">APK</span>
+    </a>
+  </div>
+  <p class="caption" id="download-status" role="status" hidden></p>
+  <p class="caption">The iPhone and iPad app requires signing or a compatible sideloading app.</p>
+  <div class="badges">
+    <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2FXarber%2FVelunivo%2Freleases%2Fdownload%2F1.0%2Fapps.json" target="_blank" rel="noopener noreferrer"><img src="/pwa/alt-source.png" width="2756" height="858" alt="Add Velunivo’s AltSource with AltDirect"></a>
+    <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.velunivo.mobile%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FXarber%2FVelunivo%22%2C%22author%22%3A%22Xarber%22%2C%22name%22%3A%22Velunivo%22%7D" target="_blank" rel="noopener noreferrer"><img src="/pwa/obtainium.png" width="646" height="250" alt="Add Velunivo to Obtainium"></a>
+  </div>
+  <div class="resources">
+    <a href="https://github.com/Xarber/Velunivo/releases/latest" target="_blank" rel="noopener noreferrer">Native downloads <span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/Xarber/Velunivo#get-the-app" target="_blank" rel="noopener noreferrer">Installation guide <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="actions">
+    <a class="button" href="/?openApp=1" target="_top" data-open-app>Open web app</a>
+    <button class="button secondary" type="button" id="install" hidden>Install web app</button>
+  </div>
+  <p class="caption" id="install-tip" role="status">You can also install Velunivo from your browser menu where supported.</p>
+</section>
+<section class="privacy" aria-labelledby="privacy-title"><h2 id="privacy-title">A little clarity about privacy.</h2><p>Rides stay on your device unless you export, sync or share them. You can choose which vehicles share their last location with X-Center ID. Peer features use a signaling service to establish connections. Routing, maps and address searches can contact their providers. Location, Bluetooth, microphone and camera features need the corresponding permissions. Review Data privacy in the app for details.</p><p>Velunivo is open source under AGPL-3.0-only. Check road signs and local rules. A suggested route does not establish permission to ride.</p></section>
 </main>
-<footer><a class="brand" href="/?openApp=1" target="_top" data-open-app>Velunivo</a><div><a href="https://github.com/Xarber/Velunivo">Source code</a><a href="https://github.com/Xarber/Velunivo/blob/main/docs/INDEX.md">Documentation</a><a href="https://github.com/Xarber/Velunivo/blob/main/LICENSE">License</a></div></footer>
+<footer>
+  <a class="brand" href="/?openApp=1" target="_top" data-open-app>Velunivo</a>
+  <div>
+    <a href="https://github.com/Xarber/Velunivo" target="_blank" rel="noopener noreferrer"><img src="/pwa/logo-github.svg" width="21" height="21" alt="">GitHub</a>
+    <a href="https://github.com/Xarber/Velunivo/blob/main/docs/INDEX.md" target="_blank" rel="noopener noreferrer">Documentation</a>
+    <a href="https://github.com/Xarber/Velunivo/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+  </div>
+</footer>
 </body></html>

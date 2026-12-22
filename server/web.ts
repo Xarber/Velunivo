@@ -1,3 +1,4 @@
+import {latestDownloads} from './releaseDownloads';
 import {accountSync} from './accountSync';
 import {createTransitService,transitBounds} from './transit';
 import {androidAssetLinks,appleSiteAssociation} from './appLinks';
@@ -13,6 +14,13 @@ export function createWebServer(directory:string){
  app.use((_req,res,next)=>{res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');next();});
  // PeerServer is part of this process. Discovery is disabled; it holds signaling only.
  app.use('/peer',ExpressPeerServer(server,{path:'/',proxied:process.env.BEHIND_PROXY==='1',allow_discovery:false,concurrent_limit:250,expire_timeout:30000,corsOptions:{origin:process.env.SHARE_ORIGIN || true}}));
+ const getDownloads=latestDownloads();
+ app.get('/api/releases/latest',async(_req,res)=>{
+   const release=await getDownloads();
+   if(!release){res.setHeader('Cache-Control','no-store');res.status(503).json({available:false});return;}
+   res.setHeader('Cache-Control','public, max-age=60');
+   res.json(release);
+ });
  const transit=createTransitService();
  app.get('/api/transit',async(req,res)=>{res.setHeader('Access-Control-Allow-Origin','*');const key=transitBounds(req.query.bbox);if(!key)return res.status(400).json({error:'Choose a smaller map area.'});try{const text=await transit.get(key);res.setHeader('Cache-Control','public, max-age=300');res.type('application/json').send(text);}catch{res.status(503).json({error:'Transit service unavailable'});}});
  app.use('/api/account', accountSync(process.env.XCENTER_ID_CLIENT_ID, process.env.XCENTER_ID_CLIENT_SECRET, process.env.XCENTER_ID_SESSION_DIR));

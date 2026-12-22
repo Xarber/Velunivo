@@ -152,6 +152,8 @@ const rows:Record<string,[it:string,es:string,fr:string,de:string,pt:string]>={
   "Battery": ["Batteria","Batería","Batterie","Akku","Bateria"],
   "Star": ["Stella","Estrella","Étoile","Stern","Estrela"],
   "Paw": ["Zampa","Huella","Patte","Pfote","Pata"],
+  "Web downloads": ["Download dal sito","Descargas desde la web","Téléchargements sur le site","Downloads auf der Website","Downloads no site"],
+  "Download the latest stable iOS and Android apps directly. GitHub links now open in a separate tab.": ["Scarica direttamente le ultime versioni stabili per iOS e Android. I link a GitHub si aprono in una nuova scheda.","Descarga directamente la última versión estable para iOS y Android. Los enlaces a GitHub se abren en otra pestaña.","Téléchargez directement les dernières versions stables pour iOS et Android. Les liens GitHub s’ouvrent dans un nouvel onglet.","Lade die neuesten stabilen Versionen für iOS und Android direkt herunter. GitHub-Links öffnen sich in einem neuen Tab.","Baixe diretamente as versões estáveis mais recentes para iOS e Android. Os links do GitHub abrem em outra aba."],
   "Coffee": ["Caffè","Café","Café","Kaffee","Café"],
 };
 

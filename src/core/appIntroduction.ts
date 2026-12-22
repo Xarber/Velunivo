@@ -16,6 +16,7 @@ export const releaseDetails=[
   {icon:'bluetooth-outline',title:'Vehicle status',text:'See battery, estimated range and lock controls while connected. If pairing fails, retry from the warning.'},
   {icon:'navigate-outline',title:'Faster compass response',text:'The map follows turns more closely while recording without a route.'},
   {icon:'sync-outline',title:'Account sync',text:'Check the last sync or sync now. Concurrent edits merge, including rides saved by different phones.'},
+  {icon:'download-outline',title:'Web downloads',text:'Download the latest stable iOS and Android apps directly. GitHub links now open in a separate tab.'},
   {icon:'key-outline',title:'Optional pairing sync',text:'On iPhone, the reduced protection setting also allows private pairing sync with Vehicles. You can turn it off separately.'},
  ]},
  {version:'2.8.8',items:[{icon:'build-outline',title:'Fixes & Improvements',text:"Smaller, better-aligned riding prompts with matching lock controls and a cleaner Dynamic Island."}]},
