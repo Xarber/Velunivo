@@ -39,6 +39,7 @@ Some older documents describe historical snapshots, not current guarantees. The 
 
 In a real ride recording without an exploration route, `useRideHeading` and `CameraTracker.recording` respond directly to the live compass. Small position and heading dead zones reject jitter. Position follow and heading follow have independent anchors, so a turn need not wait for another GPS sample. GPS course still handles a missing or persistently misaligned compass. Interactive map browsing pauses automatic follow. Web asks for orientation access on the start gesture when necessary. Navigation and exploration keep their route-specific camera rules. See `tests/camera.test.ts` and `tests/free-heading.test.ts` for fixture coverage.
 
+- [2.9.2 test candidate](reports/compliance/2.9.2.md) covers Airlock sensitivity, parking, vehicle status, speed and ride transfers. [2.9.1 verification](reports/compliance/2.9.1.md) records the previous builds and server recovery.
 - [2.9.0 development and validation](reports/compliance/2.9.0.md) covers SHFW ride controls, proximity locking, vehicle status, recording direction, account merges, optional vehicle tracking and landing downloads. Refer to [the device safeguards](SECURITY.md) before testing real hardware.
 
 ### Displayed speed

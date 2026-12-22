@@ -21,4 +21,17 @@ export const featureTitles:Record<string,readonly string[]>={
  '0.1.2':['Your own garage','Follow the road ahead'],'0.1.1':['A full-screen map','Choose when to ride'],
  '0.1.0':['Your first ride','Plan your journey'],
 };
-export function curateRelease<T extends {icon:string;title:string;text:string}>(release:{version:string;items:readonly T[]}):{version:string;items:T[]}{const features=release.items.filter(item=>featureTitles[release.version]?.includes(item.title)),items=features.slice(0,3);if(items.length<3&&release.items.some(item=>!features.includes(item)))items.push({icon:'construct-outline',title:'Fixes & Improvements',text:release.version==='2.9.1'?'Choose your speed display, control scooter profiles and resume large ride syncs.':release.version==='1.2.1'?'Clearer speed readings, scooter reconnection and developer tools.':'Smaller refinements and reliability fixes.'} as T);return {version:release.version,items};}
+const maintenanceNotes:Record<string,string>={
+ '2.9.2':'Tune Airlock, see both speeds and resume large ride transfers.',
+ '2.9.1':'Choose your speed display, control scooter profiles and resume large ride syncs.',
+ '1.2.1':'Clearer speed readings, scooter reconnection and developer tools.',
+};
+export function curateRelease<T extends {icon:string;title:string;text:string}>(release:{version:string;items:readonly T[]}):{version:string;items:T[]}{
+ const features=release.items.filter(item=>featureTitles[release.version]?.includes(item.title));
+ const items=features.slice(0,3);
+ if(items.length<3&&release.items.some(item=>!features.includes(item))){
+  items.push({icon:'construct-outline',title:'Fixes & Improvements',
+   text:maintenanceNotes[release.version]??'Smaller refinements and reliability fixes.'} as T);
+ }
+ return {version:release.version,items};
+}

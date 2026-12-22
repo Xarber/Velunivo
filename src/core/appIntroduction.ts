@@ -7,6 +7,14 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.9.2',items:[
+  {icon:'options-outline',title:'Airlock sensitivity',text:'Choose how soon your scooter locks or unlocks with separate five-level sliders.'},
+  {icon:'walk-outline',title:'Leaving your scooter',text:'Airlock checks for a falling signal sooner and can resume a parking check when your phone wakes.'},
+  {icon:'home-outline',title:'Parking at home',text:'Velunivo checks for a better location before deciding whether to skip locking at a trusted place.'},
+  {icon:'speedometer-outline',title:'Both speeds in view',text:'GPS and dashboard speeds keep their own columns. A dash means that reading is missing.'},
+  {icon:'bluetooth-outline',title:'Brief Bluetooth drops',text:'The vehicle Live Activity can wait up to 15 seconds for the scooter to reconnect.'},
+  {icon:'cloud-upload-outline',title:'Large ride libraries',text:'X-Center ID retries interrupted transfers and shows which category needs attention.'},
+ ]},
  {version:'2.9.1',items:[
   {icon:'speedometer-outline',title:'Your speed display',text:'Choose GPS or dashboard speed, show both side by side or keep a second reading in ride telemetry.'},
   {icon:'location-outline',title:'Trusted parking',text:'Before locking automatically, Velunivo checks your position again if a trusted place is nearby or location is uncertain.'},
