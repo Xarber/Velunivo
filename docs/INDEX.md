@@ -40,3 +40,7 @@ Some older documents describe historical snapshots, not current guarantees. The 
 In a real ride recording without an exploration route, `useRideHeading` and `CameraTracker.recording` respond directly to the live compass. Small position and heading dead zones reject jitter. Position follow and heading follow have independent anchors, so a turn need not wait for another GPS sample. GPS course still handles a missing or persistently misaligned compass. Interactive map browsing pauses automatic follow. Web asks for orientation access on the start gesture when necessary. Navigation and exploration keep their route-specific camera rules. See `tests/camera.test.ts` and `tests/free-heading.test.ts` for fixture coverage.
 
 - [2.9.0 development and validation](reports/compliance/2.9.0.md) covers SHFW ride controls, proximity locking, vehicle status, recording direction, account merges, optional vehicle tracking and landing downloads. Refer to [the device safeguards](SECURITY.md) before testing real hardware.
+
+### Displayed speed
+
+Settings → Bluetooth → Displayed speed chooses GPS or Dashboard for the main number, optionally placing the second measurement alongside it or in expanded ride telemetry. The default retains dashboard priority. A missing, hidden or stale source falls back to one clearly labeled value. Presentation uses `src/core/rideSpeed.ts` in navigation, recording, recorded replay and recording updates. Estimates stay labeled on the map. Raw trip samples, wheel calibration and Bluetooth control checks do not use the display preference.

@@ -1,3 +1,4 @@
+import {recordingDisplaySpeed} from '../services/recordingDisplaySpeed';
 import {vehicleActivityProps} from '../core/vehicleActivity';
 import {currentActivityExtras} from '../services/activityExtras';
 import {useVehicleStatus} from '../services/useVehicleStatus';
@@ -43,10 +44,10 @@ export default function AutomaticRideRecorder(){
  const detector=useRef(new AutomaticRideDetector()),cooldown=useRef(0),armed=useRef(false),own=useRef(false),ending=useRef(false),disconnectedAt=useRef<number|null>(null);
  useBluetoothLease(profile.id,active||(ready&&consented&&n.autoBluetoothRecording&&!simulatedMode));
  const recorder=useRideRecorder(active,true,false,metadata,profile,noMotion,noCompass,false);
- const accept=useCallback(async(fix:import('../core/types').Fix)=>{if(fix.speed!==null)setPeak(value=>Math.max(value,fix.speed!*3.6));await recorder.accept(fix);const ride=recorder.snapshot();if(n.liveActivities&&ride)await updateRecordingActivity({...recordingActivity(fix,ride.meters,ride.startedAt,n.unit,fix.timestamp),...currentActivityExtras(profile.id,fix.timestamp)});},[recorder,n.liveActivities,n.unit,profile.id]);
+ const accept=useCallback(async(fix:import('../core/types').Fix)=>{if(fix.speed!==null)setPeak(value=>Math.max(value,fix.speed!*3.6));await recorder.accept(fix);const ride=recorder.snapshot();if(n.liveActivities&&ride)await updateRecordingActivity({...recordingActivity(fix,ride.meters,ride.startedAt,n.unit,fix.timestamp,recordingDisplaySpeed(n.preferredSpeed,profile.id,fix)),...currentActivityExtras(profile.id,fix.timestamp)});},[recorder,n.liveActivities,n.unit,n.preferredSpeed,profile.id]);
  const location=useTripLocation(active,true,accept);
  useM365RideControls(active,profile.id,location.fix);
- useRecordingActivity(active&&n.liveActivities,{...recordingActivity(location.fix,recorder.record?.meters??0,recorder.record?.startedAt??now,n.unit,now),...currentActivityExtras(profile.id,now)});
+ useRecordingActivity(active&&n.liveActivities,{...recordingActivity(location.fix,recorder.record?.meters??0,recorder.record?.startedAt??now,n.unit,now,recordingDisplaySpeed(n.preferredSpeed,profile.id,location.fix,now)),...currentActivityExtras(profile.id,now)});
  const finish=useCallback(async()=>{
   if(!own.current)return true;if(ending.current)return false;
   ending.current=true;setSaving(true);cooldown.current=Date.now()+AUTOMATIC_RIDE_COOLDOWN;
