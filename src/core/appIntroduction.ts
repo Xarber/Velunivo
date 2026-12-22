@@ -7,6 +7,14 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.10.0',items:[
+  {icon:'share-outline',title:'Directions from Maps',text:'Share an Apple Maps or Google Maps link to plan a ride through the stops it contains.'},
+  {icon:'earth-outline',title:'Satellite and 3D',text:'Tap the globe for satellite imagery, then tilt the map to explore in 3D.'},
+  {icon:'bluetooth-outline',title:'Scooter reconnection',text:'The vehicle Live Activity waits through brief Bluetooth interruptions and refreshes on reconnection.'},
+  {icon:'options-outline',title:'Scooter controls',text:'Controls stay visible when the scooter is slow to confirm a profile change.'},
+  {icon:'cloud-upload-outline',title:'Ride sync',text:'Intact rides can sync even if an older recording is incomplete.'},
+  {icon:'recording-outline',title:'Slow starts',text:'Recordings keep the first samples when it takes longer to cover the minimum distance.'},
+ ]},
  {version:'2.9.2',items:[
   {icon:'options-outline',title:'Airlock sensitivity',text:'Choose how soon your scooter locks or unlocks with separate five-level sliders.'},
   {icon:'walk-outline',title:'Leaving your scooter',text:'Airlock checks for a falling signal sooner and can resume a parking check when your phone wakes.'},

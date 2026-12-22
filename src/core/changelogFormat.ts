@@ -1,5 +1,6 @@
 /** Historical versions stay unchanged; only their overview is curated. Everything stays in full details. */
 export const featureTitles:Record<string,readonly string[]>={
+ '2.10.0':['Directions from Maps','Satellite and 3D'],
  '2.9.0':['Scooter profiles and lights','Proximity and trusted places','Your vehicles in X-Center ID'],
  '2.7.0':['Memories in motion','Lighter device transfers'],
  '2.5.0':['Memories together','Make every map yours','Devices that stay connected'],
@@ -22,6 +23,7 @@ export const featureTitles:Record<string,readonly string[]>={
  '0.1.0':['Your first ride','Plan your journey'],
 };
 const maintenanceNotes:Record<string,string>={
+ '2.10.0':'Improved Bluetooth recovery, profile controls and ride sync.',
  '2.9.2':'Tune Airlock, see both speeds and resume large ride transfers.',
  '2.9.1':'Choose your speed display, control scooter profiles and resume large ride syncs.',
  '1.2.1':'Clearer speed readings, scooter reconnection and developer tools.',
