@@ -16,10 +16,25 @@ def release_channel(version, branch, channel, development, run):
     return {'tag': f'v{version}' if stable else f'v{version}-testing.{run}', 'prerelease': str(not stable).lower(), 'publish': str(channel != 'artifacts').lower()}
 
 
+def build_targets(channel, requested):
+    """Manual artifact recovery cannot narrow the release matrix."""
+    all_jobs = ['web', 'android', 'ios', 'ios-simulator']
+    if channel != 'artifacts' or not requested or requested == 'all':
+        return all_jobs
+    if requested == 'web-android':
+        return ['web', 'android']
+    if requested == 'apple':
+        return ['ios', 'ios-simulator']
+    if requested in all_jobs:
+        return [requested]
+    raise ValueError('Unknown artifact target.')
+
+
 if __name__ == '__main__':
     import json
     version = os.environ.get('INPUT_VERSION') or json.load(open('package.json'))['version']
     result = release_channel(version, os.environ['GITHUB_REF_NAME'], os.environ.get('INPUT_CHANNEL') or 'auto', os.environ.get('APP_DEVELOPMENT_BUILD') == '1', os.environ['GITHUB_RUN_NUMBER'])
+    print('targets=' + json.dumps(build_targets(os.environ.get('INPUT_CHANNEL'), os.environ.get('INPUT_TARGETS'))))
     print(f'version={version}')
     for key, value in result.items():
         print(f'{key}={value}')

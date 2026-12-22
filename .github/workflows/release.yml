@@ -13,6 +13,11 @@ on:
         type: choice
         default: auto
         options: [auto, prerelease, stable, artifacts]
+      artifact_targets:
+        description: 'Artifact recovery only. Releases always build every platform.'
+        type: choice
+        default: all
+        options: [all, web-android, apple, web, android, ios, ios-simulator]
       development_build:
         description: 'Development client (Debug), artifacts only; choose any branch above'
         type: boolean
@@ -33,6 +38,8 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     outputs:
+      targets: ${{ steps.version.outputs.targets }}
+      metadata_digest: ${{ steps.metadata.outputs.digest }}
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       prerelease: ${{ steps.version.outputs.prerelease }}
@@ -45,6 +52,7 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_CHANNEL: ${{ inputs.release_channel }}
+          INPUT_TARGETS: ${{ inputs.artifact_targets }}
         run: |
           python3 scripts/release-channel.py >> "$GITHUB_OUTPUT"
       - name: Compute version-independent native dependency cache key
@@ -64,6 +72,10 @@ jobs:
       - run: node scripts/generate-developer-changelog.mjs
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
+      - id: metadata
+        run: node scripts/resolve-release-metadata.mjs --digest
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
       - run: node scripts/release-notes.mjs
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
@@ -76,6 +88,7 @@ jobs:
             src/core/buildIdentity.generated.json
   web:
     needs: prepare
+    if: contains(fromJSON(needs.prepare.outputs.targets || '[]'), 'web')
     runs-on: ubuntu-latest
     env:
       WEB_PUBLIC_ORIGIN: ${{ vars.WEB_PUBLIC_ORIGIN }}
@@ -95,11 +108,17 @@ jobs:
       EXPO_PUBLIC_PEER_ICE_SERVERS: ${{ vars.PEER_ICE_SERVERS }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - id: download_notes
+        uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: notes
           path: .release-metadata
-      - run: cp .release-metadata/src/core/{developerReleaseNotes.json,buildIdentity.generated.json} src/core/
+      - name: Verify notes or recover them from the same commit
+        run: node scripts/resolve-release-metadata.mjs
+        env:
+          EXPECTED_NOTES_DIGEST: ${{ needs.prepare.outputs.metadata_digest }}
+          DOWNLOAD_OUTCOME: ${{ steps.download_notes.outcome }}
       - name: Compute version-independent native dependency cache key
         run: python3 scripts/native-cache-key.py >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
@@ -117,6 +136,7 @@ jobs:
           path: web.zip
   android:
     needs: prepare
+    if: contains(fromJSON(needs.prepare.outputs.targets || '[]'), 'android')
     runs-on: ubuntu-latest
     env:
       CCACHE_DIR: ${{ github.workspace }}/.android-ccache
@@ -139,11 +159,17 @@ jobs:
       EXPO_PUBLIC_PEER_ICE_SERVERS: ${{ vars.PEER_ICE_SERVERS }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - id: download_notes
+        uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: notes
           path: .release-metadata
-      - run: cp .release-metadata/src/core/{developerReleaseNotes.json,buildIdentity.generated.json} src/core/
+      - name: Verify notes or recover them from the same commit
+        run: node scripts/resolve-release-metadata.mjs
+        env:
+          EXPECTED_NOTES_DIGEST: ${{ needs.prepare.outputs.metadata_digest }}
+          DOWNLOAD_OUTCOME: ${{ steps.download_notes.outcome }}
       - name: Compute version-independent native dependency cache key
         run: python3 scripts/native-cache-key.py >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
@@ -238,6 +264,7 @@ jobs:
           path: artifacts/*
   ios:
     needs: prepare
+    if: contains(fromJSON(needs.prepare.outputs.targets || '[]'), 'ios')
     runs-on: xcode-27
     env:
       CCACHE_DIR: ${{ github.workspace }}/.velunivo-ccache
@@ -260,11 +287,17 @@ jobs:
       EXPO_PUBLIC_PEER_ICE_SERVERS: ${{ vars.PEER_ICE_SERVERS }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - id: download_notes
+        uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: notes
           path: .release-metadata
-      - run: cp .release-metadata/src/core/{developerReleaseNotes.json,buildIdentity.generated.json} src/core/
+      - name: Verify notes or recover them from the same commit
+        run: node scripts/resolve-release-metadata.mjs
+        env:
+          EXPECTED_NOTES_DIGEST: ${{ needs.prepare.outputs.metadata_digest }}
+          DOWNLOAD_OUTCOME: ${{ steps.download_notes.outcome }}
       - name: Compute version-independent native dependency cache key
         run: python3 scripts/native-cache-key.py >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
@@ -359,6 +392,7 @@ jobs:
             artifacts/*.ips
   ios-simulator:
     needs: prepare
+    if: contains(fromJSON(needs.prepare.outputs.targets || '[]'), 'ios-simulator')
     runs-on: xcode-27
     env:
       EXPO_PUBLIC_CAPTURE_FIXTURES: '1'
@@ -382,11 +416,17 @@ jobs:
       EXPO_PUBLIC_PEER_ICE_SERVERS: ${{ vars.PEER_ICE_SERVERS }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - id: download_notes
+        uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: notes
           path: .release-metadata
-      - run: cp .release-metadata/src/core/{developerReleaseNotes.json,buildIdentity.generated.json} src/core/
+      - name: Verify notes or recover them from the same commit
+        run: node scripts/resolve-release-metadata.mjs
+        env:
+          EXPECTED_NOTES_DIGEST: ${{ needs.prepare.outputs.metadata_digest }}
+          DOWNLOAD_OUTCOME: ${{ steps.download_notes.outcome }}
       - name: Compute version-independent native dependency cache key
         run: python3 scripts/native-cache-key.py >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4

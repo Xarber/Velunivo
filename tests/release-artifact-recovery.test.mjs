@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {copyFileSync,mkdtempSync,readFileSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import YAML from 'yaml';
+
+test('each platform requires verified release metadata and publication keeps the full matrix',()=>{
+ const workflow=YAML.parse(readFileSync('.github/workflows/release.yml','utf8'));
+ assert.equal(workflow.on.workflow_dispatch.inputs.artifact_targets.default,'all');
+ for(const name of ['ios','ios-simulator','android','web']){
+  const job=workflow.jobs[name];
+  assert.ok(job.if.includes("), '"+name+"')"));
+  const at=job.steps.findIndex(step=>step.id==='download_notes');
+  assert.ok(at>=0);
+  const verify=job.steps[at+1];
+  assert.equal(verify.run,'node scripts/resolve-release-metadata.mjs');
+  assert.ok(!verify['continue-on-error']&&!verify.if);
+  assert.match(verify.env.EXPECTED_NOTES_DIGEST,/prepare.outputs.metadata_digest/);
+  assert.ok(workflow.jobs.publish.if.includes("needs."+name+".result == 'success'"));
+ }
+});
+
+test('missing notes rebuild identically from Git and mismatched or untrusted metadata blocks packaging',t=>{
+ const base=mkdtempSync(join(tmpdir(),'velunivo-release-meta-'));
+ t.after(()=>rmSync(base,{recursive:true,force:true}));
+ const root=join(base,'source');
+ mkdirSync(join(root,'scripts'),{recursive:true});
+ mkdirSync(join(root,'src/core'),{recursive:true});
+ for(const name of ['generate-developer-changelog','resolve-release-metadata']){
+  const file='scripts/'+name+'.mjs';copyFileSync(file,join(root,file));
+ }
+ const env={...process.env,APP_VERSION:'2.9.1',GIT_AUTHOR_NAME:'Test',GIT_AUTHOR_EMAIL:'release@example.invalid',GIT_COMMITTER_NAME:'Test',GIT_COMMITTER_EMAIL:'release@example.invalid'};
+ for(const k of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE'])delete env[k];
+ const run=(cwd,command,...args)=>execFileSync(command,args,{cwd,env,encoding:'utf8',stdio:'pipe'}).trim();
+ const git=(...args)=>run(root,'git',...args);
+ git('init','-q');
+ git('add','.');
+ git('commit','--no-gpg-sign','-qm','chore: test baseline');
+ git('tag','v2.9.0');
+ git('commit','--no-gpg-sign','--allow-empty','-qm','fix: test artifact');
+ env.GITHUB_SHA=git('rev-parse','HEAD');
+ run(root,process.execPath,'scripts/generate-developer-changelog.mjs');
+ const resolve=(cwd,...args)=>run(cwd,process.execPath,'scripts/resolve-release-metadata.mjs',...args);
+ env.EXPECTED_NOTES_DIGEST=resolve(root,'--digest').split('=')[1];
+ assert.match(env.EXPECTED_NOTES_DIGEST,/^[a-f0-9]{64}$/);
+ const clone=join(base,'shallow');
+ git('clone','-q','--depth=1','file://'+root,clone);
+ mkdirSync(join(clone,'src/core'),{recursive:true});
+ env.DOWNLOAD_OUTCOME='failure';
+ assert.match(resolve(clone),/Verified platform release notes/);
+ const notes='.release-metadata/src/core/';
+ mkdirSync(join(clone,notes),{recursive:true});
+ for(const file of ['buildIdentity.generated.json','developerReleaseNotes.json'])
+  copyFileSync(join(root,'src/core',file),join(clone,notes,file));
+ env.DOWNLOAD_OUTCOME='success';
+ assert.match(resolve(clone),/Verified platform release notes/);
+ writeFileSync(join(clone,notes,'developerReleaseNotes.json'),'{"2.9.1":[]}');
+ assert.throws(()=>resolve(clone),/differ from prepare/);
+ env.APP_VERSION='2.9.2';
+ assert.throws(()=>resolve(clone),/Invalid release notes or identity/);
+ env.GITHUB_SHA='0'.repeat(40);
+ assert.throws(()=>resolve(clone),/checkout mismatch/);
+});
