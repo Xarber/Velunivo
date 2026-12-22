@@ -7,6 +7,17 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.9.0',items:[
+  {icon:'options-outline',title:'Scooter profiles and lights',text:'Switch profiles and turn on both lights in Ride controls on a compatible Pro 2.'},
+  {icon:'lock-closed-outline',title:'Proximity and trusted places',text:'Try experimental Bluetooth locking and choose where automatic locking should pause.'},
+  {icon:'cloud-outline',title:'Your vehicles in X-Center ID',text:'Sync changes across devices and choose which vehicles share their last location.'},
+  {icon:'speedometer-outline',title:'Vehicle settings',text:'Name profiles, pick icons and edit supported speed limits. Compare GPS and dashboard speeds for a wheel size suggestion.'},
+  {icon:'moon-outline',title:'Sunset lighting',text:'Turn on both lights after sunset and restore the previous light setting after a short pulse.'},
+  {icon:'bluetooth-outline',title:'Vehicle status',text:'See battery, estimated range and lock controls while connected. If pairing fails, retry from the warning.'},
+  {icon:'navigate-outline',title:'Faster compass response',text:'The map follows turns more closely while recording without a route.'},
+  {icon:'sync-outline',title:'Account sync',text:'Check the last sync or sync now. Concurrent edits merge, including rides saved by different phones.'},
+  {icon:'key-outline',title:'Optional pairing sync',text:'On iPhone, the reduced protection setting also allows private pairing sync with Vehicles. You can turn it off separately.'},
+ ]},
  {version:'2.8.8',items:[{icon:'build-outline',title:'Fixes & Improvements',text:"Smaller, better-aligned riding prompts with matching lock controls and a cleaner Dynamic Island."}]},
  {version:'2.8.7',items:[{icon:'build-outline',title:'Fixes & Improvements',text:'A more compact riding prompt, with vehicle icons and all actions in one row.'}]},
  {version:'2.8.6',items:[{icon:'build-outline',title:'Fixes & Improvements',text:'Automatic rides open the recording screen, with clearer ride controls and release options.'}]},
