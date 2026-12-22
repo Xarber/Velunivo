@@ -63,8 +63,17 @@ test('stale or absent speeds never duplicate a fallback or treat missing data as
 
 test('metric visibility, private-vehicle binding and demo origin are enforced',()=>{
   assert.equal(rideSpeeds(both,{...visible,visible:{speed:false}},'one',fix,snapshot,now).primary?.source,'gps');
-  assert.equal(rideSpeeds(both,visible,'sharing-scooter',fix,{...snapshot,vehicleId:'sharing-scooter'},now).primary?.source,'gps');
-  assert.equal(rideSpeeds(both,visible,'one',fix,snapshot,now,true).primary?.source,'gps');
+  for(const display of [
+    rideSpeeds(both,visible,'sharing-scooter',fix,{...snapshot,vehicleId:'sharing-scooter'},now),
+    rideSpeeds(both,visible,'one',fix,snapshot,now,true),
+    rideSpeeds(both,visible,'one',fix,undefined,now),
+  ]){
+    assert.equal(display.primarySource,'dashboard');
+    assert.equal(display.primary,undefined);
+    assert.equal(display.secondary?.source,'gps');
+  }
+  assert.equal(rideSpeeds(gpsFirst,visible,'one',null,undefined,now).secondarySource,'dashboard');
+  assert.equal(rideSpeeds(both,{...visible,visible:{speed:false}},'one',fix,snapshot,now).secondarySource,undefined);
   const simulated=rideSpeeds(both,visible,'one',fix,{...snapshot,simulated:true,fields:{speed:{...speed,source:'simulator'}}},now,true);
   assert.ok(simulated.primary?.demo&&simulated.secondary?.demo);
 });

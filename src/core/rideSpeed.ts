@@ -25,19 +25,22 @@ export function rideSpeeds(
 ):SpeedDisplay{
   const gps:SpeedValue|undefined=fix&&freshFix(fix,now)&&measured(fix.speed)
     ?{source:'gps',kmh:fix.speed*3.6,estimated:fix.speedSource==='estimated',demo:simulation}:undefined;
-  const dashboardAllowed=canPairVehicle(vehicleId)&&metricVisible(visibility,'speed')&&
+  const dashboardVisible=metricVisible(visibility,'speed');
+  const dashboardAllowed=canPairVehicle(vehicleId)&&dashboardVisible&&
     (!simulation||!!snapshot?.simulated);
   const reading=snapshot&&dashboardAllowed?dashboardReading(snapshot,vehicleId,'speed',now):undefined;
   const dashboard:SpeedValue|undefined=reading&&reading.unit==='m/s'&&measured(reading.value)
     ?{source:'dashboard',kmh:reading.value*3.6,estimated:false,demo:reading.source==='simulator'}:undefined;
   const gpsFirst=options.preferredSpeed==='gps';
   const [preferred,other]=gpsFirst?[gps,dashboard]:[dashboard,gps];
-  const dual=options.showBothSpeeds&&dashboardAllowed;
+  // The switch chooses a layout independently of the connection or demo
+  // state. An unsupported reading can never populate its empty slot.
+  const dual=options.showBothSpeeds&&dashboardVisible;
   // The chosen GPS slot can never inherit a dashboard value. Preserve the
   // default single-value dashboard's GPS fallback on unconnected vehicles.
   const primary=dual||gpsFirst?preferred:dashboard??gps;
   return {
-    primarySource:primary?.source??(dashboardAllowed?options.preferredSpeed:'gps'),
+    primarySource:primary?.source??(dual||dashboardAllowed?options.preferredSpeed:'gps'),
     primary,
     secondarySource:dual?(gpsFirst?'dashboard':'gps'):undefined,
     secondary:dual?other:undefined,
