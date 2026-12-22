@@ -4,7 +4,21 @@
 
 In Vehicles, select the paired scooter. The only live signal meter sits below Bluetooth Connection on that vehicle’s settings page. It shows a measured dBm reading and five bars only while a valid reading from this connection is available. Scanner diagnostics and historical connection quality remain separate.
 
-Open Scooter controls for ride-start unlock, ride-end lock, trusted places and experimental proximity settings. All automatic actions start off. Manual lock controls remain available from the connected vehicle and ride screens. Ride controls also contain the three-position profile selector and the button to turn on both lights on supported SHFW devices. Lights never appear in Live Activities.
+Choose **Vehicles → your saved scooter → Bluetooth Connection → Scooter controls** below the telemetry dashboard. If the vehicle has no pairing yet, select **Add Bluetooth Pairing** first. After pairing, you can also use the sliders icon next to lock and unlock.
+
+| Control | Where to look |
+| --- | --- |
+| Unlock at ride start or lock at ride end | At the top of Scooter controls |
+| Automatic proximity locking and unlocking | **Experimental proximity controls**. Connect the paired scooter to change the two switches. |
+| Exempt a saved location | **Trusted places → Add trusted place**. Choose the radius. **Also skip proximity locking** extends the ride-end exemption to proximity locking. |
+| Profile names, icons and speed caps | In **SHFW profiles**, choose one of the three profiles to edit. Use **Name and icon** or open a riding mode under **Speed limits**. Editing a profile leaves the active profile alone. |
+| Automatic lights | **Headlight and taillight → Turn on after sunset** |
+| Diameter, speed threshold and calibration | **Wheel diameter**. **Use in editor** fills the field. Only **Save wheel diameter** writes the setting to the scooter and checks the result. |
+| Activate a profile or request both lights | Expand **Ride controls** during navigation or **Recording controls** while recording a trip. |
+| Recording or prompting on motion | **Settings → Recording & battery → Automatic Bluetooth recording**. Enable **Notify instead of recording** to choose a prompt. |
+| Optional vehicle tracking and account sync | **Settings → X-Center ID → Manage account & data → App data**. See [account sync and permissions](features/ACCOUNT_SYNC.md). |
+
+The profile, light and wheel editors appear after confirming a compatible Pro 2 on SHFW 3.12.4. Other scooters can still use the controls supported by their connection. Proximity, automatic locking and sunset lights start off. Manual lock controls remain available from the connected vehicle and ride screens. Lights never appear in Live Activities.
 
 ## Lock policy and trust
 
