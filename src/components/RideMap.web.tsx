@@ -64,7 +64,16 @@ function BrowserMap({ routes, selected, position, follow, onPick, traffic, start
       const m = new maplibregl.Map({ container: div.current, style: mapStyle, center: initial.coordinate??[0,0], zoom: initial.coordinate?12:2, attributionControl: false }); map.current = m;
       m.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
       m.on('movestart', e => {if(e.originalEvent)pan.current?.();});m.on('move',e=>{if(e.originalEvent)pan.current?.();});m.on('moveend',e=>{if(e.originalEvent)pan.current?.();});
-      m.on('load', () => setLoaded(true)); m.on('error', event=>{
+      m.on('load', () => {
+        // MapLibre 6 opens even compact attribution by default. Keep the
+        // standard disclosure, links and keyboard controls out of the tools.
+        const credit=m.getContainer().querySelector<HTMLDetailsElement>('details.maplibregl-ctrl-attrib.maplibregl-compact');
+        if(credit?.open){
+          credit.open=false;
+          credit.classList.remove('maplibregl-compact-show');
+        }
+        setLoaded(true);
+      }); m.on('error', event=>{
         const source=(event as {sourceId?:string}).sourceId;
         if(source===terrainSource||source===imagery.source)return;
         setError(true);
@@ -152,5 +161,10 @@ function BrowserMap({ routes, selected, position, follow, onPick, traffic, start
     people.current.update(allRiders.map(r=>r.id===groupVideo.selfId&&mapOptions!==savedMapOptions?{...r,locationPin:mapOptions.locationPin,profileBadges:readBadges(mapOptions.profileBadges,mapOptions.profileBadge)}:r),groupVideo.videoFeeds,groupVideo.videoEnabled,peoplePalette.accent,peoplePalette.dark,navigating?groupVideo.pinVideo:undefined);
   },[mapOptions,savedMapOptions,groupVideo.selfId,allRiders,loaded,groupVideo.videoEnabled,groupVideo.videoFeeds,peoplePalette.accent,peoplePalette.dark,groupVideo.pinVideo,navigating]);
   useEffect(()=>{const m=map.current;if(!m||!loaded)return;const markers=bookmarks.slice(0,1000).map(bookmark=>{const el=document.createElement('div');el.setAttribute('aria-label',bookmark.name);el.title=bookmark.name;el.innerHTML='<svg width="28" height="32" viewBox="0 0 28 32"><path fill-rule="evenodd" d="M5 2H23V29L14 23L5 29Z" fill="'+peoplePalette.accentLight+'" stroke="white" stroke-width="2"/></svg>';return new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(bookmark.coordinate).addTo(m);});return()=>markers.forEach(marker=>marker.remove());},[bookmarks,loaded,peoplePalette.accentLight]);
-  return <View style={{ flex: 1, zIndex: 0 }}><ScratchWebGlow map={map} loaded={loaded} geometry={scratch.geometry} opacity={scratch.opacity} loop={scratch.glowLoop}/><style>{`.maplibregl-ctrl-top-right { top: 125px; right: 10px; } @media (min-width: 700px) { .maplibregl-ctrl-top-right { top: 70px; } }`}</style><div ref={div} style={{ position: 'absolute', inset: 0 }} />{error && <Text style={{ position: 'absolute', top: 8, left: 8, right: 8, padding: 8, backgroundColor: '#fff', color: '#536671', fontSize: 12 }}>Map resources unavailable. Route geometry and ETA remain available.</Text>}</View>;
+  return <View style={{ flex: 1, zIndex: 0 }}><ScratchWebGlow map={map} loaded={loaded} geometry={scratch.geometry} opacity={scratch.opacity} loop={scratch.glowLoop}/><style>{`.velunivo-map .maplibregl-ctrl-top-right { top: 123px; right: 56px; left: 0; }
+      .velunivo-map .maplibregl-ctrl-attrib-inner { max-height: 120px; overflow-y: auto; }
+      .velunivo-map .maplibregl-ctrl-attrib-button:after { content: ''; position: absolute; inset: -9px; }
+      @media (orientation: landscape) {
+        .velunivo-map .maplibregl-ctrl-top-right { top: 4px; right: 8px; left: min(45%, 360px); }
+      }`}</style><div ref={div} className="velunivo-map" style={{ position: 'absolute', inset: 0 }} />{error && <Text style={{ position: 'absolute', top: 8, left: 8, right: 8, padding: 8, backgroundColor: '#fff', color: '#536671', fontSize: 12 }}>Map resources unavailable. Route geometry and ETA remain available.</Text>}</View>;
 }

@@ -36,9 +36,17 @@ test('web hybrid terrain can switch repeatedly while preserving base, route, mar
   const base=['background','road','building-3d','labels','scratch-fill','ride-selected'];
   const sources=new Map<string,unknown>(), layers=base.slice();
   let terrain:null|{source:string}=null;
+  let opacity:unknown=['interpolate','zoom',12,0,15,1];
+  const initialOpacity=opacity;
   const map={
+    getPaintProperty:()=>opacity,
+    setPaintProperty:(id:string,name:string,value:unknown)=>{
+      assert.equal(id,'building-3d');
+      assert.equal(name,'fill-extrusion-opacity');
+      opacity=value;
+    },
     getStyle:()=>({layers:layers.map(id=>({id,type:id==='building-3d'?'fill-extrusion':'line'}))}),
-    getLayer:(id:string)=>layers.includes(id),
+    getLayer:(id:string)=>layers.includes(id)?{type:id==='building-3d'?'fill-extrusion':'line'}:undefined,
     getSource:(id:string)=>sources.get(id),
     addSource:(id:string,value:unknown)=>{assert.ok(!sources.has(id));sources.set(id,value);},
     removeSource:(id:string)=>{assert.notEqual(terrain?.source,id);assert.ok(sources.delete(id));},
@@ -54,10 +62,13 @@ test('web hybrid terrain can switch repeatedly while preserving base, route, mar
   display(false,true);assert.equal(sources.size,0);
   display(true,false);assert.equal(sources.size,1);
   assert.equal(layers.indexOf(imagery.layer),2);
+  assert.equal(opacity,0);
   display(true,true);display(true,true);
+  assert.equal(opacity,0.36);
   assert.equal(sources.size,2);assert.ok(sources.has(terrainSource));
   assert.deepEqual(map.getTerrain(),{source:terrainSource,exaggeration:1});
   display(true,false);assert.equal(map.getTerrain(),null);assert.equal(sources.size,1);
   display(true,true);display(false,true);display(false,false);
+  assert.equal(opacity,initialOpacity);
   assert.deepEqual(layers,base);assert.equal(sources.size,0);
 });

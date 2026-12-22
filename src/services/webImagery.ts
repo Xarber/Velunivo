@@ -4,6 +4,24 @@ import {imagery,imageryInsertion,imageryPaint} from '../core/mapDisplay';
 
 export const terrainSource='velunivo-terrain';
 
+// OpenFreeMap's Liberty style also draws opaque rooftops at zero pitch.
+// A flat satellite view should show the photograph. Retain the original
+// expression on the map instance so switching back restores the exact style.
+function buildingOpacity(map:WebMap) {
+  return map.getPaintProperty('building-3d','fill-extrusion-opacity');
+}
+const originalOpacity=new WeakMap<WebMap,ReturnType<typeof buildingOpacity>>();
+function adjustBuildings(map:WebMap,enabled:boolean,tilted:boolean){
+  if(map.getLayer('building-3d')?.type!=='fill-extrusion')return;
+  if(enabled){
+    if(!originalOpacity.has(map))originalOpacity.set(map,buildingOpacity(map));
+    map.setPaintProperty('building-3d','fill-extrusion-opacity',tilted?0.36:0);
+  }else if(originalOpacity.has(map)){
+    map.setPaintProperty('building-3d','fill-extrusion-opacity',originalOpacity.get(map));
+    originalOpacity.delete(map);
+  }
+}
+
 // The base vector style stays mounted so rider overlays, the camera and
 // tap handlers survive toggles. Unmount unused sources to stop tile traffic.
 export function setWebImagery(map:WebMap,enabled:boolean,tilted:boolean){
@@ -15,6 +33,7 @@ export function setWebImagery(map:WebMap,enabled:boolean,tilted:boolean){
     const before=imageryInsertion(map.getStyle().layers??[]);
     map.addLayer({id:imagery.layer,type:'raster',source:imagery.source,paint:imageryPaint},before);
   }
+  adjustBuildings(map,enabled,tilted);
   if(enabled&&tilted){
     if(!map.getSource(terrainSource)){
       map.addSource(terrainSource,{type:'raster-dem',encoding:'terrarium',tileSize:256,maxzoom:13,
