@@ -11,6 +11,8 @@ private struct VelunivoActivityData {
   var arrivalLabel: String { values["arrivalLabel"] as? String ?? "Arrival" }
   var timer: String { values["timer"] as? String ?? "—" }
   var promptVehicleSymbol: String { values["promptVehicleSymbol"] as? String == "bicycle" ? "bicycle" : "scooter" }
+  var profileTarget: String? { values["profileTarget"] as? String }
+  var profileLabel: String? { values["profileLabel"] as? String }
   var vehicleStatus: String? { values["vehicleStatus"] as? String }
   var pairingRequired: Bool { vehicleStatus == "pairing" }
   var vehicleSymbol: String { pairingRequired ? "exclamationmark.triangle.fill" : promptVehicleSymbol }
@@ -78,6 +80,7 @@ private struct VelunivoActivityBanner: View {
           Text(data.turn).font(.headline).lineLimit(1)
         }
         Spacer(minLength: 0)
+        VelunivoProfileButton(data: data, source: context.state.name, stale: velunivoActivityIsStale(context))
         if data.recording { Text(data.timer).font(.headline).monospacedDigit() }
       }
       HStack {
@@ -142,7 +145,11 @@ private struct VelunivoActivitySection: View {
         Text(data.turn).font(.headline).lineLimit(2)
           if let warning = data.regroup { Text(warning).font(.headline).foregroundStyle(Color.red).lineLimit(2) }
         Text(data.recording ? "\(data.arrival) · \(data.minutes) · \(data.remaining)" : "\(data.arrival) \(data.arrivalLabel) · \(data.minutes) · \(data.remaining)").font(.caption)
-        HStack { VelunivoActivityBadges(data: data, stale: velunivoActivityIsStale(context)); Spacer(minLength: 0) }
+        HStack {
+          VelunivoActivityBadges(data: data, stale: velunivoActivityIsStale(context))
+          Spacer(minLength: 0)
+          VelunivoProfileButton(data: data, source: context.state.name, stale: velunivoActivityIsStale(context))
+        }
         VelunivoJoinActions(data: data, source: context.state.name)
       }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.bottom, 6)
     default:
@@ -219,12 +226,15 @@ struct VelunivoVehicleIntent: LiveActivityIntent {
   init(source: String, target: String) { self.source = source; self.target = target }
   @MainActor
   func perform() async throws -> some IntentResult {
-    guard source == "VelunivoVehicle" || source == "VelunivoRidingPrompt" else { return .result() }
+    let profile = target.hasPrefix("vehicle-profile:")
+    let vehicle = source == "VelunivoVehicle" || source == "VelunivoRidingPrompt"
+    guard vehicle || (profile && (source == "VelunivoNavigation" || source == "VelunivoRecording")) else { return .result() }
     // A public URL, developer preview or dismissed activity cannot request a write.
     let allowed = Activity<LiveActivityAttributes>.activities.contains { activity in
       let state = activity.content.state
       guard state.name == source else { return false }
       let data = VelunivoActivityData(state.props)
+      if profile { return !data.pairingRequired && data.profileTarget == target }
       if source == "VelunivoVehicle", target.hasPrefix("vehicle-retry:") {
         return data.pairingRequired && data.values["retryTarget"] as? String == target
       }
@@ -239,6 +249,25 @@ struct VelunivoVehicleIntent: LiveActivityIntent {
       ])
     }
     return .result()
+  }
+}
+
+@available(iOS 16.1, *)
+private struct VelunivoProfileButton: View {
+  let data: VelunivoActivityData
+  let source: String
+  let stale: Bool
+  var body: some View {
+    if #available(iOS 17.0, *), let target = data.profileTarget, let name = data.profileLabel,
+       !data.pairingRequired, source != "VelunivoSharedTrip" {
+      Button(intent: VelunivoVehicleIntent(source: source, target: target)) {
+        HStack(spacing: 4) {
+          Image(systemName: "arrow.left.arrow.right").font(.caption2.weight(.semibold))
+          Text(name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        }.frame(maxWidth: 90, minHeight: 32)
+      }.buttonStyle(.plain).foregroundStyle(Color.mint)
+        .disabled(stale || source == "VelunivoNavigationTest").accessibilityLabel(name)
+    }
   }
 }
 
@@ -269,6 +298,7 @@ private struct VelunivoVehicleContent: View {
             .foregroundStyle(old ? Color.orange : Color.mint)
         } else if stale { Text(data.oldLabel).foregroundStyle(Color.orange) }
       }.frame(maxWidth: .infinity, alignment: .leading)
+      VelunivoProfileButton(data: data, source: source, stale: stale)
       if #available(iOS 17.0, *) {
         if needsApproval, let target = data.values["retryTarget"] as? String {
           Button(intent: VelunivoVehicleIntent(source: source, target: target)) {
@@ -319,6 +349,10 @@ private struct VelunivoRidingPromptContent: View {
         Image(systemName: data.promptVehicleSymbol)
           .font(.system(size: 18, weight: .medium)).frame(width: 24, height: 24).foregroundStyle(Color.mint)
         Text("Velunivo").font(.headline)
+        if data.profileTarget != nil {
+          Spacer(minLength: 0)
+          VelunivoProfileButton(data: data, source: source, stale: stale)
+        }
       }
       Text(data.turn).font(.subheadline)
       // One action row keeps the connected-vehicle control out of the title's height.

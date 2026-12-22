@@ -196,13 +196,15 @@ export function createPro2Controls(io:Pro2Transport) {
     update({status:'ready'});
   }));
 
-  async function selectProfile(profile:ProfileNumber) {
+  async function selectProfile(profile:ProfileNumber,permitted:()=>boolean=()=>true) {
+    const expected=state.active;
+    if(!permitted())return;
     return operate('profile',()=>io.serialize(async()=>{
       requireState(profileNumber(profile),changed);
-      const expected = state.active;
+      if(!permitted())return;
       await guard();
       const current = await active();
-      if (current === profile) return;
+      if (current === profile || !permitted()) return;
       requireState(current===expected,changed);
       await write(SHFW.active,profile);
       requireState(await active()===profile,changed);

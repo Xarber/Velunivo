@@ -43,6 +43,7 @@ function TestLayout({kind,rideActive}:{kind:PreviewLayout;rideActive:boolean}){
   const p=usePalette();
   const [report,setReport]=useState<ActivityReport|null>(null),[error,setError]=useState('');
   const [busy,setBusy]=useState<'start'|'stop'|null>(null),[message,setMessage]=useState('');
+  const [shortcut,setShortcut]=useState(false),[alternate,setAlternate]=useState(false);
   const [pairing,setPairing]=useState(false),[locked,setLocked]=useState(false),[bike,setBike]=useState(false);
   const [showLock,setShowLock]=useState(kind==='vehicle-connected'),[name,setName]=useState('City Pro');
   const [distance,setDistance]=useState(kind==='recording'?'22 km/h':'100 m');
@@ -65,6 +66,7 @@ function TestLayout({kind,rideActive}:{kind:PreviewLayout;rideActive:boolean}){
         ...(options.eta?{minutes,remaining}:{}),
         ...(options.timer?{timer,remaining}:{}),
         ...(options.vehicle?{vehicleName:name,vehicleStatus:pairing?'pairing':'connected',remaining}:{}),
+        ...(options.profile&&shortcut&&!bike?{profileNumber:alternate?2:1}:{}),
         ...(options.icon?{promptVehicleSymbol:bike?'bicycle':'scooter'}:{}),
         ...(options.lock?{promptLockTarget:lock?(locked?'ride-prompt:unlock:demo':'ride-prompt:lock:demo'):''}:{}),
         ...(options.battery?{batteryOld:stale,batteryPercent:count(battery,100),
@@ -83,6 +85,10 @@ function TestLayout({kind,rideActive}:{kind:PreviewLayout;rideActive:boolean}){
     {options.icon&&<Toggle title="Bicycle" value={bike} set={setBike}/>}
     {options.lock&&!bike&&<Toggle title="Show lock control" value={showLock} set={setShowLock}/>}
     {lock&&<Toggle title="Vehicle locked" value={locked} set={setLocked}/>}
+    {options.profile&&!bike&&<>
+      <Toggle title="Profile shortcut" value={shortcut} set={setShortcut}/>
+      {shortcut&&<Toggle title="Alternate profile" value={alternate} set={setAlternate}/>}
+    </>}
     {options.ride&&<>
       <Toggle title="Regroup requested" value={regroup} set={setRegroup}/>
       <Toggle title="Join request" value={approval} set={setApproval}/>

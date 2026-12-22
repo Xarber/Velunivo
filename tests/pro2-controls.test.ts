@@ -170,3 +170,14 @@ test('speed edits use the selected threshold on a new direct controller read whi
  assert.equal(controller.getSnapshot().active,1);
  assert.equal(controller.getSnapshot().lightResult,'released');
 });
+
+test('ending a ride during profile verification cancels the write on the controller queue',async()=>{
+  const f=fixture();await f.controller.refresh();
+  let permitted=true;
+  const switchOnce=f.controller.selectProfile(3,()=>permitted);
+  permitted=false;
+  await switchOnce;
+  assert.equal(f.log.length,0);
+  await f.controller.selectProfile(3,()=>true);
+  assert.equal(f.log.length,1);
+});

@@ -27,7 +27,8 @@ export function observeIntent(perform:(target:string,tapped:number)=>Promise<voi
   const receive=()=>void drain().catch(()=>diagnostic('bluetooth','activity-handoff-failed'));
   const listener=addUserInteractionListener(event=>{
     if(event.target==='vehicle-action:available'&&
-       (event.source==='VelunivoVehicle'||event.source==='VelunivoRidingPrompt'))receive();
+       (event.source==='VelunivoVehicle'||event.source==='VelunivoRidingPrompt'||
+        event.source==='VelunivoNavigation'||event.source==='VelunivoRecording'))receive();
   });
   // Covers a cold-start delivery between intent authentication and JS startup.
   receive();

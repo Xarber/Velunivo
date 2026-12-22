@@ -4,6 +4,7 @@ import {AppState,Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {bluetoothBridge} from '../bluetooth/service';
 import {useBluetoothPreferences,useBluetoothVehicle} from '../bluetooth/react';
+import {activateActivityProfile,profileActivityFields} from './profileActivity';
 import {needsPairing,vehicleActivityKey,vehicleActivityProps} from '../core/vehicleActivity';
 import {useStore} from './store';
 import {notifyRejectedPairing,notifyRideEvent} from './localNotifications';
@@ -13,7 +14,15 @@ import {t} from '../i18n/core';
 import {diagnostic} from '../core/diagnosticEvents';
 
 export async function handleVehicleAction(target:string,tapped=Date.now()){
- if(target.startsWith('vehicle-retry:')){
+ if(target.startsWith('vehicle-profile:')){
+  try{
+   await activateActivityProfile(target,tapped);
+   diagnostic('bluetooth','activity-profile-confirmed');
+  }catch{
+   diagnostic('bluetooth','activity-profile-unconfirmed');
+   await notifyRideEvent('vehicle-profile-failed','Profile change not confirmed',t('Check the active profile on your scooter.'));
+  }
+ }else if(target.startsWith('vehicle-retry:')){
   let id:string;try{id=decodeURIComponent(target.slice('vehicle-retry:'.length));}catch{return;}
   await retryRejectedPairing(id).catch(()=>{}); // The persistent pairing banner remains actionable.
  }else if(/^ride-prompt:(lock|unlock):/.test(target)){
@@ -45,6 +54,7 @@ export function useVehicleStatus(inRide:boolean,foreground:boolean,recordingCons
   if(!enabled)return;
   const now=Date.now();
   const data=n.liveActivities&&vehicle?vehicleActivityProps(snapshot,saved,vehicle,preferences,n.unit,inRide,now):undefined;
+  if(data?.vehicleStatus==='connected'&&id)Object.assign(data,profileActivityFields(id,now));
   const key=vehicleActivityKey(data);
   if(!rejected)alerted.current=undefined;
   if(last.current?.key===key&&last.current.foreground===foreground&&(!data||now-last.current.at<15000))return;

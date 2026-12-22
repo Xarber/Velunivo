@@ -29,6 +29,8 @@ class LiveUpdateContent : Record {
   @Field var url: String = "velunivo:///"
   @Field var updatedAt: Double = 0.0
   @Field var oldLabel: String = ""
+  @Field var profileTarget: String? = null
+  @Field var profileLabel: String? = null
   @Field var vehicleTarget: String? = null
   @Field var vehicleAction: String? = null
 }
@@ -81,6 +83,16 @@ private object Updates {
         builder.addAction(NotificationCompat.Action.Builder(R.drawable.velunivo_navigation, title, pendingAction)
           .setAuthenticationRequired(true).build())
       }
+    }
+    val profile = content.profileTarget
+    val profileLabel = content.profileLabel
+    if (!old && id in setOf("velunivo-navigation", "velunivo-recording", "velunivo-vehicle") &&
+      profile != null && profile.startsWith("vehicle-profile:") && !profileLabel.isNullOrBlank()) {
+      val action = Intent(context, VehicleActionReceiver::class.java).setAction(profile).putExtra("issuedAt", now)
+      val pending = PendingIntent.getBroadcast(context, id.hashCode() xor 1, action,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+      builder.addAction(NotificationCompat.Action.Builder(R.drawable.velunivo_navigation,
+        profileLabel.take(32), pending).setAuthenticationRequired(true).build())
     }
     manager.notify(id.hashCode(), builder.build())
     pending.remove(id)?.let(handler::removeCallbacks)

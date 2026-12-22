@@ -5,6 +5,7 @@ import {bluetoothBridge} from '../service';
 import type {Fix} from '../../core/types';
 import {notifyRideNotice} from '../../services/rideNotice';
 import {WheelSampler} from './shfwCalibration';
+import {RideProfileStart} from './rideProfiles';
 import {SunsetTrigger} from './shfwSunset';
 import type {Pro2Controls} from './pro2Controls';
 export {clearShfwStores} from './shfwStore';
@@ -40,7 +41,7 @@ export function useShfwRide(active:boolean, vehicleId:string, fix:Fix|null) {
   useEffect(()=>{
     if (!active) return;
     let live=true;
-    const began=Date.now(),sunset=new SunsetTrigger();
+    const began=Date.now(),sunset=new SunsetTrigger(),initial=new RideProfileStart(began);
     let sampler=new WheelSampler(),previous:Pro2Controls|undefined;
     let store:ReturnType<typeof createStore>|undefined;
     let lastTimestamp=0,diameter:number|undefined;
@@ -53,11 +54,26 @@ export function useShfwRide(active:boolean, vehicleId:string, fix:Fix|null) {
         void store?.flush();
         previous=hardware;
         store=storeFor(serial);
-        store.open();
+        void store.open()?.then(()=>{if(live&&previous===hardware)check();});
         sampler=new WheelSampler();
         lastTimestamp=0;
       }
       const state=hardware.getSnapshot(), local=store?.getSnapshot(), current=lastFix.current, now=Date.now();
+      if(store&&local?.ready&&!local.saving){
+        const desired=initial.take(local.preferences,state,bluetoothBridge.getSnapshot().fields.charging?.value===true,now);
+        if(desired){
+          const bound=store;
+          const allowed=()=>{
+            const current=bound.getSnapshot();
+            return live&&initial.withinWindow(Date.now())&&bluetoothBridge.shfw(vehicleId)===hardware&&
+              !current.saving&&current.preferences.autoProfile&&current.preferences.primaryProfile===desired;
+          };
+          void hardware.selectProfile(desired,allowed).catch(()=>{
+            if(live)notifyRideNotice({title:'Profile unchanged',message:'Could not confirm the starting profile. Check the scooter before riding.'});
+          });
+          return;
+        }
+      }
       if (!store || !local?.ready || state.status!=='ready' || state.busy || state.recovery ||
           !state.checkedAt || now-state.checkedAt>30000 || !current || current.timestamp<began-1000) return;
       if (local.preferences.autoLights && sunset.due(current,now)) {

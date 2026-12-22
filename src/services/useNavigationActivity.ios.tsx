@@ -2,7 +2,7 @@ import {ridingPromptProps} from '../core/ridingPrompt';
 import {bluetoothBridge} from '../bluetooth/service';
 import {activityTestData,ActivityTestKind} from '../core/activityTestData';
 import {t} from '../i18n/core';
-import {currentActivityExtras} from './activityExtras';
+import {currentActivityExtras,profileActivityFields} from './activityExtras';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { inspectActivityInstallation } from './activityInstallation';
@@ -87,7 +87,7 @@ function useActivity(factory:typeof activity,active: boolean, props: NavigationA
 export async function updateRideActivity(route:Route,profile:Profile & {id?:string},options:NavigationOptions,g:ReturnType<typeof guidance>,fix:Fix,simulation=false) {
  try { for(const live of activity.getInstances()) {
    if(g.arrived || !options.liveActivities)await live.end('immediate');
-   else {currentRideProps={...rideActivity(route,profile,options,g,fix,simulation),...currentActivityExtras(profile.id ?? '')};await live.update(currentRideProps,new Date(Date.now()+30000));}
+   else {currentRideProps={...rideActivity(route,profile,options,g,fix,simulation),...currentActivityExtras(profile.id ?? '',Date.now(),simulation)};await live.update(currentRideProps,new Date(Date.now()+30000));}
  } } catch (error) { lastActivityError=error instanceof Error ? error.message : String(error); }
 }
 export async function markActivityPaused() {try {for(const live of activity.getInstances())await live.update({...currentRideProps,batteryOld:true,turn:'Guidance paused · enable background location',symbol:'arrow.up',distance:'—',arrival:'—',minutes:'—',remaining:'—'},new Date());} catch { /* Unsupported extension. */ }}
@@ -97,7 +97,8 @@ export async function updateRecordingActivity(props:NavigationActivity){try{for(
 /** ActivityKit cannot request an ordinary local activity from arbitrary background execution. */
 export async function showRidingPromptActivity(vehicleId?:string){
  try{
-  const props=ridingPromptProps(bluetoothBridge.getSnapshot(),vehicleId,Date.now(),vehicleId?bluetoothBridge.association(vehicleId)?.vehicleType:undefined),key=JSON.stringify(props);
+  const props={...ridingPromptProps(bluetoothBridge.getSnapshot(),vehicleId,Date.now(),vehicleId?bluetoothBridge.association(vehicleId)?.vehicleType:undefined),
+    ...(vehicleId?profileActivityFields(vehicleId):{})},key=JSON.stringify(props);
   const idle=vehiclePayload?.vehicleStatus==='connected'?availableVehicle():undefined;
   const existing=idle??ridingPromptActivity.getInstances().find(live=>live.getId()!==promotedPrompt?.getId());
   if(existing&&lastPromptProps===key&&Date.now()-lastPromptUpdate<15000)return true;

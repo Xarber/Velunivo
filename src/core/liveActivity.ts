@@ -6,6 +6,7 @@ import { guidance } from './navigation';
 import { estimate, minutes } from './eta';
 import { arrivalTime, maneuverDistance, distanceLeft,displaySpeed } from './rideView';
 export interface NavigationActivity extends ActivityExtras {
+ profileTarget?:string;profileLabel?:string;profileNumber?:number;
  vehicleStatus?:'connected'|'pairing';vehicleName?:string;retryTarget?:string;retryLabel?:string;
  ridingPrompt?:boolean;promptVehicleSymbol?:'scooter'|'bicycle';promptLockTarget?:string;promptLockLabel?:string;promptLockEnabled?:boolean;recordLabel?:string;searchLabel?:string; pausedLabel?:string;arrivalLabel?:string;recording?:boolean;timer?:string;updatedAt?:number; turn: string; symbol: 'flag.fill' | 'arrow.turn.up.left' | 'arrow.turn.up.right' | 'arrow.up' | 'record.circle'; distance: string; arrival: string; minutes: string; remaining: string; }
 

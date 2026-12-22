@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {changePair} from '../bluetooth/plugins/rideProfiles';
 import {StationarySettings,StationarySlider} from './StationaryControls';
 import {freshReading} from '../bluetooth/telemetry';
 import {Ionicons} from '@expo/vector-icons';
@@ -197,6 +198,21 @@ export default function ShfwSettings({id}:{id:string}) {
       {!!local.error && <Text accessibilityRole="alert" style={{color:p.text}}>{local.error}</Text>}
     </View>
     {ready && hardware && store && <>
+      <View style={[styles.card,{backgroundColor:p.card}]}>
+        <Header icon="play-circle-outline" title={t('Ride start profile')}/>
+        <Toggle title="Switch profile at ride start" value={local.preferences.autoProfile}
+          disabled={!local.ready||local.saving} onChange={autoProfile=>void store.save({autoProfile})}/>
+        {local.preferences.autoProfile&&<>
+          <Note>Applied once when navigation or recording starts. You can still change profiles during the ride.</Note>
+          <Text style={{color:p.text,fontWeight:'600'}}>Starting profile</Text>
+          <ShfwProfilePicker label={t('Starting profile')} value={local.preferences.primaryProfile} labels={labels}
+            disabled={local.saving} onSelect={profile=>void store.save(changePair(local.preferences,true,profile))}/>
+          <Text style={{color:p.text,fontWeight:'600'}}>Alternate profile</Text>
+          <ShfwProfilePicker label={t('Alternate profile')} value={local.preferences.alternateProfile} labels={labels}
+            disabled={local.saving} onSelect={profile=>void store.save(changePair(local.preferences,false,profile))}/>
+          <Note>The Live Activity offers the alternate profile while the starting profile is active. Switching may change the riding mode.</Note>
+        </>}
+      </View>
       <View style={[styles.card,{backgroundColor:p.card}]}>
         <Header icon="moon-outline" title={t('Headlight and taillight')}/>
         <Toggle title="Turn on after sunset" value={local.preferences.autoLights} disabled={local.saving||!local.ready}

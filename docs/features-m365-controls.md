@@ -69,3 +69,9 @@ In **Developer Options → Live Activity tests**, select Connected vehicle and t
 ## Verification boundary
 
 Use a parked, attended scooter with no competing Bluetooth client. Read and save original settings externally. Exercise one setting at a time, independently check the displayed value and restore it. Check the actual front and rear lamps, button control, lock readback, disconnect recovery and authenticated lock-screen actions. Exercise simulated motion and threshold boundaries using fixtures. Do not test wheel lock by riding. Protocol fixtures and historical research reports do not certify new app writes or native background behavior.
+
+### Starting profile and activity shortcut
+
+The optional **Ride start profile** in the vehicle’s SHFW controls stores two distinct slots with that controller’s local preferences. A real navigation session or manual or automatic recording offers one opportunity in its first 20 seconds to select the starting slot. Already active, disabled, manual selection, charging, recovery or a failed switch consume that opportunity. Late connections and later reconnects cannot override a rider’s selection. The opportunity ends at ride teardown.
+
+When enabled, private connected-vehicle, ride-prompt, navigation and recording activities offer the start slot, or the alternate slot when the start slot is active. The shortcut is independent of the existing three-way in-app control. The native action identifies the expected session, vehicle and both slots. It must still match when the command runs. A stale tap cannot blindly toggle a changed profile. No operation is accepted from a URL, a shared viewer or a test preview. Readback is required. Test real background delivery on iOS and Android separately.

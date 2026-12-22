@@ -16,6 +16,7 @@ export function previewOptions(kind:PreviewLayout,pairing=false,android=false) {
   const vehicle=kind==='vehicle-connected',prompt=kind==='riding-prompt';
   const ride=kind==='recording'||kind==='navigation';
   return {
+    profile:!android&&(ride||prompt||(vehicle&&!pairing)),
     ride,vehicle,prompt,turn:kind==='navigation',timer:kind==='recording',
     eta:kind==='navigation'||kind==='shared', battery:ride||(vehicle&&!pairing),
     charging:!android&&(ride||(vehicle&&!pairing)), lock:!android&&(prompt||(vehicle&&!pairing)),
@@ -41,17 +42,20 @@ export function activityTestData(kind:ActivityTestKind='navigation',p:Partial<Na
     promptLockLabel:t(locked?'Unlock vehicle':'Lock vehicle'),
     promptLockTarget:`ride-prompt:${locked?'unlock':'lock'}:demo`,promptLockEnabled:false,
   }:{};
+  const shortcut=p.profileNumber===1||p.profileNumber===2?{
+    profileTarget:'vehicle-profile:demo',profileNumber:p.profileNumber,profileLabel:t('Profile')+' '+p.profileNumber,
+  }:{};
   if(kind==='vehicle-connected'||kind==='vehicle-pairing'){
     const vehicleName=p.vehicleName?.trim().slice(0,60)||'City Pro';
     const empty={updatedAt:now,vehicleName,symbol:'arrow.up' as const,distance:'',minutes:'',arrival:'',remaining:''};
     if(kind==='vehicle-pairing'||p.vehicleStatus==='pairing')return {...empty,vehicleStatus:'pairing',
       turn:t('Pair again. Toggle the headlight once to confirm.'),retryTarget:'vehicle-retry:demo',retryLabel:t('Retry now')};
-    return {...empty,vehicleStatus:'connected',turn:vehicleName,promptVehicleSymbol,...lock,...demoBattery(p,now,72),
+    return {...empty,vehicleStatus:'connected',turn:vehicleName,promptVehicleSymbol,...lock,...shortcut,...demoBattery(p,now,72),
       remaining:p.batteryOld?'':p.remaining?.trim()??'≈ 22.4 km'};
   }
   if(kind==='riding-prompt')return {
     ...ridingPromptProps({state:'idle',message:'',fields:{},extensions:{}}),promptVehicleSymbol,
-    ...(p.promptLockTarget?lock:{}),
+    ...(p.promptLockTarget?lock:{}),...shortcut,
   };
   const shared=kind==='shared',recording=kind==='recording';
   const remaining=p.remaining?.trim()||'2.5 km';
@@ -62,7 +66,7 @@ export function activityTestData(kind:ActivityTestKind='navigation',p:Partial<Na
   const approval=kind==='join-approval'?'Alex':p.joinRequest;
   const regroup=kind==='regroup'?t('Regroup requested')+' · Alex':p.regroup;
   const result:NavigationActivity={
-    ...eta,turn:t('Live Activity test · Turn right'),symbol:'arrow.turn.up.right',distance:p.distance?.trim()||'100 m',
+    ...eta,...shortcut,turn:t('Live Activity test · Turn right'),symbol:'arrow.turn.up.right',distance:p.distance?.trim()||'100 m',
     ...demoBattery({...p,batteryOld:kind==='stale'||p.batteryOld,
       batterySymbol:kind==='charging'?'battery.100percent.bolt':p.batterySymbol},now,64),
     groupCount:p.groupCount??3,viewerCount:p.viewerCount??2,
