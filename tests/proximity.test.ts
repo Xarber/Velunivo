@@ -317,3 +317,88 @@ test('departure burst follows the parked window, reacts to steps without another
   stop();steps(time);await Promise.resolve();
   assert.deepEqual(writes,[true]);
 });
+
+test('Airlock reads independent device-local levels and rejects malformed sensitivity values',()=>{
+  const read=(lockSensitivity:unknown,unlockSensitivity:unknown)=>readProximity(JSON.stringify({
+    lockFar:true,unlockNear:true,trusted:[],lockSensitivity,unlockSensitivity,
+  }));
+  const base=new ProximityDetector();
+  assert.deepEqual(base.limits,{far:-88,near:-55,earlyFar:-66,steepFar:-77});
+  for(const unsafe of [0,6,-2,3.8,'5',null,[],{}]){
+    const prefs=read(unsafe,unsafe);
+    assert.deepEqual(new ProximityDetector(prefs).limits,base.limits);
+  }
+  const picked=read(5,1);
+  assert.equal(picked.lockSensitivity,5);
+  assert.equal(picked.unlockSensitivity,1);
+  assert.deepEqual(readProximity(JSON.stringify(picked)),picked);
+  assert.deepEqual(new ProximityDetector(picked).limits,{far:-80,near:-51,earlyFar:-62,steepFar:-73});
+});
+
+test('each of 25 Airlock combinations requires distinct samples, a transition, current vehicle evidence and a recent low speed',()=>{
+  for(const lockSensitivity of [1,2,3,4,5] as const)for(const unlockSensitivity of [1,2,3,4,5] as const){
+    const detector=new ProximityDetector({lockSensitivity,unlockSensitivity});
+    const {near,far,earlyFar,steepFar}=detector.limits;
+    assert.equal(far,[-96,-92,-88,-84,-80][lockSensitivity-1]);
+    assert.equal(near,[-51,-53,-55,-57,-59][unlockSensitivity-1]);
+    assert.ok(far<steepFar&&steepFar<earlyFar&&earlyFar<near&&near-far>=20);
+    const sequence=(values:number[],locked:boolean,speed=0,walking=false)=>{
+      detector.reset();
+      return values.map((db,i)=>{
+        const now=t+i*1200;
+        return detector.observe(snapshot(now,db,locked,speed),'one',now,walking);
+      });
+    };
+    assert.deepEqual(sequence([-53,far,far,far],false),[undefined,undefined,undefined,'lock']);
+    assert.ok(sequence([-53,far+1,far+1,far+1],false).every(v=>!v));
+    assert.deepEqual(sequence([-90,near,near,near],true),[undefined,undefined,undefined,'unlock']);
+    assert.ok(sequence([-90,near-1,near-1,near-1],true).every(v=>!v));
+    assert.ok(sequence([-53,far,far,far],false,4).every(v=>!v));
+    assert.ok(sequence([-90,near,near,near],true,4).every(v=>!v));
+    assert.ok(sequence([near,near,near,near],true).every(v=>!v));
+    assert.ok(sequence([far,far,far,far],false).every(v=>!v));
+    const decline=[earlyFar+12,earlyFar+6,earlyFar];
+    assert.equal(sequence(decline,false,0,true)[2],'lock');
+    assert.ok(sequence(decline,false).every(v=>!v));
+    assert.ok(sequence(decline.map(x=>x+1),false,0,true).every(v=>!v));
+    assert.equal(sequence([steepFar+22,steepFar+12,steepFar],false)[2],'lock');
+    assert.equal(canAct(snapshot(t,far),'one','lock',t+5001,false,detector.limits),false);
+    assert.equal(canAct(snapshot(t,near,true),'other','unlock',t,false,detector.limits),false);
+  }
+});
+
+test('background monitor honors the two saved thresholds and invalidates a queued command when a slider changes',async ctx=>{
+  let at=t,update=()=>{},change=()=>{};
+  ctx.mock.method(Date,'now',()=>at);
+  let current=snapshot(at,-55);
+  const session:ProtocolSession={identity:{serial:'one',model:'test'},close:async()=>{},
+    capabilities:current.capabilities!,setProximityMonitoring:()=>{}};
+  let state={ready:true,saving:false,value:readProximity('{"trusted":[],"lockFar":true,"unlockNear":true,"lockSensitivity":5,"unlockSensitivity":5}')};
+  const held:{locked:boolean;valid:()=>boolean;finish:()=>void}[]=[];
+  const stop=installProximityMonitor({
+    subscribe:fn=>{update=fn;return ()=>{};},getSnapshot:()=>current,verifiedM365:()=>session,
+    setLocked:async(_,locked,valid)=>new Promise<void>(resolve=>{
+      held.push({locked,valid:valid!,finish:resolve});
+    }),
+  },{
+    background:()=>true,riding:()=>false,onRideChange:()=>()=>{},
+    store:()=>({get:()=>state,load:async()=>{},subscribe:fn=>{change=fn;return ()=>{};}}),
+    position:()=>undefined,places:async()=>[],report:()=>{},failed:()=>assert.fail('write failed'),
+  });
+  const emit=(db:number,locked=false)=>{at+=1300;current=snapshot(at,db,locked);update();};
+  emit(-80);emit(-80);emit(-80);
+  assert.equal(held[0].locked,true);
+  assert.equal(held[0].valid(),true);
+  state={...state,value:{...state.value,lockSensitivity:1}};
+  change();
+  assert.equal(held[0].valid(),false);
+  held[0].finish();
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  emit(-55);emit(-80);emit(-80);emit(-80);
+  assert.equal(held.length,1);
+  emit(-87,true);emit(-59,true);emit(-59,true);emit(-59,true);
+  assert.equal(held[1].locked,false);
+  assert.equal(held[1].valid(),true);
+  held[1].finish();
+  stop();
+});

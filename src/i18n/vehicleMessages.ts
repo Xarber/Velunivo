@@ -259,6 +259,16 @@ const rows:Record<string,[it:string,es:string,fr:string,de:string,pt:string]>={
   "X-Center ID is temporarily unavailable. Velunivo will retry.": ["X-Center ID non è al momento disponibile. Velunivo riproverà.","X-Center ID no está disponible en este momento. Velunivo volverá a intentarlo.","X-Center ID est temporairement indisponible. Velunivo réessaiera.","X-Center ID ist vorübergehend nicht verfügbar. Velunivo versucht es erneut.","O X-Center ID está temporariamente indisponível. O Velunivo vai tentar de novo."],
   "Bluetooth pairing": ["Abbinamento Bluetooth","Vinculación Bluetooth","Jumelage Bluetooth","Bluetooth-Kopplung","Pareamento Bluetooth"],
   "Some account data could not sync. Velunivo will retry.": ["Non è stato possibile sincronizzare alcuni dati dell’account. Velunivo riproverà.","Algunos datos de la cuenta no se pudieron sincronizar. Velunivo volverá a intentarlo.","Certaines données du compte n’ont pas pu être synchronisées. Velunivo réessaiera.","Einige Kontodaten konnten nicht synchronisiert werden. Velunivo versucht es erneut.","Não foi possível sincronizar alguns dados da conta. O Velunivo vai tentar de novo."],
+  "Airlock · Experimental": ["Airlock · Sperimentale","Airlock · Experimental","Airlock · Expérimental","Airlock · Experimentell","Airlock · Experimental"],
+  "Lock sensitivity": ["Sensibilità di blocco","Sensibilidad de bloqueo","Sensibilité du verrouillage","Empfindlichkeit beim Sperren","Sensibilidade do bloqueio"],
+  "Unlock sensitivity": ["Sensibilità di sblocco","Sensibilidad de desbloqueo","Sensibilité du déverrouillage","Empfindlichkeit beim Entsperren","Sensibilidade do desbloqueio"],
+  "Later": ["Più tardi","Más tarde","Plus tard","Später","Mais tarde"],
+  "Sooner": ["Prima","Antes","Plus tôt","Früher","Mais cedo"],
+  "Closer": ["Più vicino","Más cerca","Plus près","Näher","Mais perto"],
+  "Farther away": ["Più lontano","Más lejos","Plus loin","Weiter weg","Mais longe"],
+  "Reset": ["Ripristina","Restablecer","Réinitialiser","Zurücksetzen","Redefinir"],
+  "Reset to default": ["Ripristina il valore predefinito","Restablecer el valor predeterminado","Rétablir la valeur par défaut","Auf Standardwert zurücksetzen","Restaurar o padrão"],
+  "At this level your scooter can unlock before you reach it.": ["Con questa sensibilità, il monopattino potrebbe sbloccarsi prima che tu lo raggiunga.","Con esta sensibilidad, el patinete puede desbloquearse antes de que llegues.","À ce niveau, la trottinette peut se déverrouiller avant que vous l’ayez rejointe.","Bei dieser Einstellung kann sich dein Scooter entsperren, bevor du ihn erreichst.","Com esta sensibilidade, o patinete pode ser desbloqueado antes de você chegar."],
 };
 
 export const vehicleMessages=Object.fromEntries(['it','es','fr','de','pt'].map((language,i)=>[

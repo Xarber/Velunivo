@@ -39,7 +39,7 @@ export function installProximityMonitor(
   let current:ReturnType<typeof bind>|undefined;
   function bind(id:string,session:NonNullable<ReturnType<typeof bridge.verifiedM365>>,serial:string){
     const store=options.store(serial);
-    const detector=new ProximityDetector();
+    let detector=new ProximityDetector();
     let live=true,busy=false,started=false,parked:Position|undefined;
     let state:Entry|undefined;
     let hasSignal=false,epoch=0,lastProbe=0,probing=false;
@@ -80,7 +80,7 @@ export function installProximityMonitor(
       const next=store.get();
       const enabled=next.ready&&!next.saving&&!options.riding()&&(next.value.lockFar||next.value.unlockNear);
       if(next!==state||enabled!==started){
-        endWindow();epoch++;parked=undefined;hasSignal=false;detector.reset();state=next;
+        endWindow();epoch++;parked=undefined;hasSignal=false;detector=new ProximityDetector(next.value);state=next;
         steps?.stop();steps=undefined;
         walkingAt=departureAt=observed=lastSignal=0;
         if(samplingEligible)session.setDepartureSampling?.(false);
@@ -156,14 +156,14 @@ export function installProximityMonitor(
       }
       const action=detector.observe(snapshot,id,now,walking);
       if(detector.leftUnlocked(now))departureAt=now;
-      const early=detector.walkingDeparture;
+      const early=detector.walkingDeparture,limits=detector.limits;
       if(!action||!(action==='lock'?next.value.lockFar:next.value.unlockNear))return;
       // Guard again after disk access, on the serialized command queue and
       // immediately before the write, after the scooter's own speed check.
       const connection=snapshot.connectedAt,requestedAtEpoch=epoch;
       const valid=()=>live&&epoch===requestedAtEpoch&&started&&store.get()===next&&!options.riding()&&
         bridge.verifiedM365(id)===session&&bridge.getSnapshot().connectedAt===connection&&
-        canAct(bridge.getSnapshot(),id,action,Date.now(),early);
+        canAct(bridge.getSnapshot(),id,action,Date.now(),early,limits);
       if(!valid())return;
       if(action==='lock')protectCheck(now);
       busy=true;

@@ -2,6 +2,7 @@
 import {Ionicons} from '@expo/vector-icons';
 import React,{useState} from 'react';
 import {Alert,Platform,StyleSheet,Switch,View} from 'react-native';
+import AirlockSensitivitySlider from './AirlockSensitivitySlider';
 import {allowStepDetection} from '../services/proximitySteps';
 import {useProximitySettings} from '../bluetooth/plugins/proximity';
 import {TRUST_RADII,TrustedStop} from '../bluetooth/plugins/proximityPolicy';
@@ -60,13 +61,18 @@ export default function ProximitySettings({id}:{id:string}){
     {Platform.OS!=='web'&&<View style={[styles.card,{backgroundColor:p.card}]}>
       <View style={s.row}>
         <Ionicons name="bluetooth-outline" size={22} color={p.accent}/>
-        <Text style={[s.title,{color:p.text}]}>Experimental proximity controls</Text>
+        <Text style={[s.title,{color:p.text}]}>Airlock · Experimental</Text>
       </View>
       {([['lockFar','Lock when far away'],['unlockNear','Unlock when very close']] as const).map(([key,title])=>
-        <View key={key} style={s.row}>
-          <Text style={{flex:1,color:p.text,fontWeight:'600'}}>{title}</Text>
-          <Switch accessibilityLabel={t(title)} disabled={disabled||(!switchable&&!value[key])} value={value[key]}
-            onValueChange={on=>toggle(key,on)} trackColor={{true:p.accent}}/>
+        <View key={key} style={{gap:4}}>
+          <View style={s.row}>
+            <Text style={{flex:1,color:p.text,fontWeight:'600'}}>{title}</Text>
+            <Switch accessibilityLabel={t(title)} disabled={disabled||(!switchable&&!value[key])} value={value[key]}
+              onValueChange={on=>toggle(key,on)} trackColor={{true:p.accent}}/>
+          </View>
+          {value[key]&&<AirlockSensitivitySlider lock={key==='lockFar'} disabled={disabled}
+            value={key==='lockFar'?value.lockSensitivity:value.unlockSensitivity}
+            save={level=>store.save({...store.get().value,[key==='lockFar'?'lockSensitivity':'unlockSensitivity']:level})}/>}
         </View>)}
       {(value.lockFar||value.unlockNear)&&<>
         <View style={s.row}>

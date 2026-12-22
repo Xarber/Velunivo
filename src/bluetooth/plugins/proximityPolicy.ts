@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {airlockThresholds,sensitivityLevel,standardAirlock,type AirlockSensitivity} from './proximitySensitivity';
 import { distance } from '../../core/geo';
 import type { SavedPlace } from '../../core/places';
 import type { Fix } from '../../core/types';
@@ -7,7 +8,7 @@ import { m365ControlsAvailable, lockSpeedAllowed, lockReading } from './m365Cont
 
 export const TRUST_RADII = [30, 50, 100, 200, 500] as const;
 export type TrustedStop = {placeId:string; radius:number; proximity:boolean};
-export type ProximitySettings = {lockFar:boolean; unlockNear:boolean; steps?:boolean; trusted:TrustedStop[]};
+export type ProximitySettings = AirlockSensitivity & {lockFar:boolean; unlockNear:boolean; steps?:boolean; trusted:TrustedStop[]};
 export function readProximity(raw:string|null):ProximitySettings {
   const result:ProximitySettings={lockFar:false,unlockNear:false,trusted:[]};
   try {
@@ -16,6 +17,9 @@ export function readProximity(raw:string|null):ProximitySettings {
     result.lockFar=source.lockFar===true;
     result.unlockNear=source.unlockNear===true;
     if(source.steps===true)result.steps=true;
+    for(const key of ['lockSensitivity','unlockSensitivity'] as const){
+      if(source[key]!==undefined)result[key]=sensitivityLevel(source[key]);
+    }
     for (const entry of source.trusted) {
       if (typeof entry?.placeId!=='string'||!entry.placeId || !TRUST_RADII.some(r=>r===entry.radius) ||
         result.trusted.some(t=>t.placeId===entry.placeId)) continue;
@@ -97,15 +101,17 @@ export function signalReading(snapshot:BridgeSnapshot,vehicleId:string,now=Date.
 
 // A near transition is measured in dBm, not a percent of a guessed distance.
 // Require 10 dB of separation so a jittering radio cannot undo a manual lock.
-export const NEAR_DBM=-55;
-const NEAR=NEAR_DBM, FAR=-88;
+// Keep the diagnostic meter on a consistent scale when a user adjusts a control.
+export const NEAR_DBM=standardAirlock.near;
 export const SIGNAL_WINDOW=5000;
 export type ProximityAction='lock'|'unlock';
-function inZone(value:number,action:ProximityAction){return action==='lock'?value<=FAR:value>=NEAR;}
-const EARLY_FAR=-66;
-export function canAct(s:BridgeSnapshot,id:string,action:ProximityAction,now=Date.now(),walkingDeparture=false) {
+function inZone(value:number,action:ProximityAction,limits:typeof standardAirlock){
+  return action==='lock'?value<=limits.far:value>=limits.near;
+}
+export function canAct(s:BridgeSnapshot,id:string,action:ProximityAction,now=Date.now(),walkingDeparture=false,
+                       limits=standardAirlock) {
   const r=signalReading(s,id,now,SIGNAL_WINDOW);
-  return !!r&&(inZone(r.value,action)||(walkingDeparture&&action==='lock'&&r.value<=EARLY_FAR))&&m365ControlsAvailable(s,id)&&s.controlLimits!==null&&lockSpeedAllowed(s,now,action==='lock',true)&&
+  return !!r&&(inZone(r.value,action,limits)||(walkingDeparture&&action==='lock'&&r.value<=limits.earlyFar))&&m365ControlsAvailable(s,id)&&s.controlLimits!==null&&lockSpeedAllowed(s,now,action==='lock',true)&&
     s.fields.speed!.timestamp>=(s.connectedAt??Infinity)&&lockReading(s,now)===(action==='unlock');
 }
 
@@ -113,6 +119,8 @@ export function canAct(s:BridgeSnapshot,id:string,action:ProximityAction,now=Dat
  * distinct signal samples at low speed. A held signal never undoes a manual override.
  * No pending action survives disconnection, stale speed or an active ride. */
 export class ProximityDetector {
+  readonly limits:typeof standardAirlock;
+  constructor(settings:AirlockSensitivity={}){this.limits=airlockThresholds(settings);}
   private last=0;
   private since=0;
   private count=0;
@@ -138,6 +146,7 @@ export class ProximityDetector {
     this.initialApproach=this.early=false;this.waitingForSteps=0;
   }
   observe(snapshot:BridgeSnapshot,id:string,now=Date.now(),walking=false):ProximityAction|undefined {
+    const {far,near,earlyFar,steepFar}=this.limits;
     const reading=signalReading(snapshot,id,now,SIGNAL_WINDOW);
     if (!reading||!m365ControlsAvailable(snapshot,id)) {this.reset();return;}
     if(this.connectedAt!==snapshot.connectedAt||reading.timestamp-this.last>SIGNAL_WINDOW) this.reset();
@@ -159,7 +168,7 @@ export class ProximityDetector {
       // A pedometer response can arrive just after the third radio reading.
       // Re-evaluate only a qualifying departure, without counting it twice.
       if(walking&&!locked&&this.approached&&this.waitingForSteps===reading.timestamp&&
-         now-reading.timestamp<=1800&&canAct(snapshot,id,'lock',now,true))
+         now-reading.timestamp<=1800&&canAct(snapshot,id,'lock',now,true,this.limits))
         return this.claimDeparture();
       return;
     }
@@ -175,32 +184,32 @@ export class ProximityDetector {
       a.value-b.value>=2&&b.value-c.value>=2&&a.value-c.value>=10;
     // Without motion evidence, require a much steeper, sustained drop
     // starting near the vehicle and ending with a distinctly weak signal.
-    const steep=falling&&c.timestamp-a.timestamp>=900&&a.value>=-68&&c.value<=-77&&
+    const steep=falling&&c.timestamp-a.timestamp>=900&&a.value>=-68&&c.value<=steepFar&&
       a.value-b.value>=4&&b.value-c.value>=4&&a.value-c.value>=18;
     const rising=steady&&b.value-a.value>=3&&c.value-b.value>=3&&c.value-a.value>=12;
-    if(!locked&&this.approached&&reading.value<=EARLY_FAR&&
-       (falling||reading.value<=FAR||walking&&a.value-reading.value>=8))this.departureAt=now;
-    if(reading.value>EARLY_FAR+4)this.departureAt=0;
-    if(!locked&&falling&&this.approached&&canAct(snapshot,id,'lock',now,true)){
+    if(!locked&&this.approached&&reading.value<=earlyFar&&
+       (falling||reading.value<=far||walking&&a.value-reading.value>=8))this.departureAt=now;
+    if(reading.value>earlyFar+4)this.departureAt=0;
+    if(!locked&&falling&&this.approached&&canAct(snapshot,id,'lock',now,true,this.limits)){
       if(walking||steep)return this.claimDeparture();
       this.waitingForSteps=reading.timestamp;
     }
     const arrived=this.initialApproach&&steady&&now-(snapshot.connectedAt??0)<=15000&&
-      c.timestamp-a.timestamp>=2200&&this.trend.every(sample=>sample.value>=NEAR-1);
-    if(walking&&(rising&&this.departed||arrived)&&canAct(snapshot,id,'unlock',now)){
+      c.timestamp-a.timestamp>=2200&&this.trend.every(sample=>sample.value>=near-1);
+    if(walking&&(rising&&this.departed||arrived)&&canAct(snapshot,id,'unlock',now,false,this.limits)){
       this.departed=this.initialApproach=false;this.count=0;this.pending=undefined;
       return 'unlock';
     }
-    if(reading.value<=NEAR-10) this.departed=true;
-    if(reading.value>=FAR+14) this.approached=true;
-    const action=this.approached&&inZone(reading.value,'lock')?'lock':
-      this.departed&&inZone(reading.value,'unlock')?'unlock':undefined;
-    if(!action||!canAct(snapshot,id,action,now)) {
+    if(reading.value<=near-10) this.departed=true;
+    if(reading.value>=far+14) this.approached=true;
+    const action=this.approached&&inZone(reading.value,'lock',this.limits)?'lock':
+      this.departed&&inZone(reading.value,'unlock',this.limits)?'unlock':undefined;
+    if(!action||!canAct(snapshot,id,action,now,false,this.limits)) {
       // Manual locking while already close (or unlocking when far) wins
       // until the user actually exits and enters the zone again.
       const current=lockReading(snapshot,now);
-      if(current===false && reading.value>=NEAR)this.departed=false;
-      if(current===true && reading.value<=FAR)this.approached=false;
+      if(current===false && reading.value>=near)this.departed=false;
+      if(current===true && reading.value<=far)this.approached=false;
       this.count=0;this.pending=undefined;
       return;
     }
