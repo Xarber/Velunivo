@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {accountRequest as request} from './accountSession';
 import { reverseAreaName } from './api';
 import { isRideLocked } from './rideLock';
-import { validRevision } from '../core/accountReconcile';
+import { retryAccountConflict, validRevision } from '../core/accountReconcile';
 import { recordedRides } from './rideHistory';
 
 export const categories = ['recent-neighborhoods', 'ride-insights'] as const;
@@ -63,6 +63,7 @@ export async function readSummary(category: Category, binding?: string): Promise
 
 export async function syncSummaries(status: AccountStatus, ridesRevision?:number) {
   if (!status.signedIn || !status.canSync || !status.account || !status.binding) return 0;
+  const binding=status.binding;
   let completed=0;
   for (const category of categories) {
     if(isRideLocked())throw new Error('423');
@@ -87,19 +88,33 @@ export async function syncSummaries(status: AccountStatus, ridesRevision?:number
         JSON.stringify(data) === JSON.stringify(remote?.data)) continue;
     const empty = Array.isArray(data) ? data.length === 0 : data.rides === 0;
     if (!remote && empty) continue;
-    const result = await (await request('summary/' + category, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json', 'X-Sync-Binding': status.binding,
-        ...(ridesRevision?{'X-Rides-Revision':String(ridesRevision)}:{}),
-        'If-Match': `"${revision}"`,
-      },
-      body: JSON.stringify(data),
-    })).json();
-    if(!validRevision(result.revision)||result.revision<=revision)throw new Error('502');
-    if (await AsyncStorage.getItem(key) === saved) {
-      await AsyncStorage.setItem(key, String(result.revision));
-    }
+    // Two phones may finish the same ride index together. Re-read only
+    // this summary on a collision. Keep the original rides revision so the
+    // server cannot accept an aggregate for a superseded set of rides.
+    await retryAccountConflict(async attempt=>{
+      const latest=attempt?await readSummary(category,status.binding):remote;
+      if(latest&&!validRevision(latest.revision))throw new Error('502');
+      const expected=latest?.revision??0;
+      if(!ridesRevision&&expected!==revision)return;
+      if(isRideLocked())throw new Error('423');
+      if(await AsyncStorage.getItem(key)!==saved)return;
+      if(latest&&JSON.stringify(data)===JSON.stringify(latest.data)){
+        await AsyncStorage.setItem(key,String(expected));return;
+      }
+      const result = await (await request('summary/' + category, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json', 'X-Sync-Binding': binding,
+          ...(ridesRevision?{'X-Rides-Revision':String(ridesRevision)}:{}),
+          'If-Match': `"${expected}"`,
+        },
+        body: JSON.stringify(data),
+      })).json();
+      if(!validRevision(result.revision)||result.revision<=expected)throw new Error('502');
+      if (await AsyncStorage.getItem(key) === saved) {
+        await AsyncStorage.setItem(key, String(result.revision));
+      }
+    });
   }
   return completed;
 }

@@ -68,3 +68,11 @@ test('private archive commits multi-record snapshots only against the expected r
   assert.equal(await repository.read(), null);
   assert.equal(records.size, 0);
 });
+
+test('provider account quotas are never offered as a data conflict retry',async()=>{
+ for(const error of ['Account storage quota exceeded.','App storage quota exceeded.','Storage quota exceeded.']){
+  const repository=accountArchive('https://issuer.example','client','mock','recorded-rides',
+   async(_url,init)=>init?.method==='GET'?new Response(null,{status:404}):Response.json({error},{status:409}));
+  await assert.rejects(repository.write(0,{schema:2,items:[]},true),{status:413});
+ }
+});

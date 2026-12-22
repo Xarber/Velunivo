@@ -15,6 +15,7 @@ export type RideTransport={
   write(index:RideIndex,revision:number):Promise<{revision:number}>;
 };
 export type LocalHistory={
+  incomplete?:ReadonlySet<string>;
   entries:Map<string,ItemRevision>;
   read(id:string):Promise<BackupRide>;
   apply(id:string,revision:ItemRevision,ride?:BackupRide):Promise<void>;
@@ -57,18 +58,25 @@ async function unpack(data:RemoteHistory['data']){
  * the library. Every block is checked before import and the account pointer
  * changes only after every required upload has succeeded. */
 export async function syncIndexedRideHistory(io:RideTransport,
-  snapshot:(progress:(part:number)=>void)=>Promise<LocalHistory>,
+  snapshot:(progress:(part:number)=>void,attempt:number)=>Promise<LocalHistory>,
   guard:()=>Promise<void>,progress:(part:number)=>void=()=>{},
   useLegacy?:(data:AccountArchive|null)=>Promise<boolean>){
   let high=0;
   const report=(part:number)=>{if(part>high){high=part;progress(part);}};
-  return retryAccountConflict(async()=>{
+  return retryAccountConflict(async attempt=>{
     await guard();
     const {revision,data}=await io.read();
     if(data===null?revision!==0:!validRevision(revision))throw new Error('502');
     if(data?.schema!==2&&await useLegacy?.(data))return;
     const {entries,legacy}=await unpack(data);
-    const local=await snapshot(f=>report(f*.25));
+    const local=await snapshot(f=>report(f*.25),attempt);
+    const complete=(value:number)=>{
+      // Only after every healthy ride has synced. Never replace a remote ride,
+      // delete a local one, or publish aggregates from a partial library.
+      if(local.incomplete?.size)throw new Error('incomplete-rides');
+      return value;
+    };
+    if(!data&&!local.entries.size&&local.incomplete?.size)throw new Error('incomplete-rides');
     const ids=[...new Set([...local.entries.keys(),...entries.keys()])].sort();
     const result:RideIndex={schema:2,category:'recorded-rides',items:[]};
     let changed=data?.schema!==2,available:Set<string>|undefined;
@@ -76,12 +84,13 @@ export async function syncIndexedRideHistory(io:RideTransport,
       if(!rideKey(id))throw new Error('422');
       local.check();
       const left=local.entries.get(id),right=entries.get(id);
+      const protectedId=local.incomplete?.has(id);
       const incoming=right&&incomingRevisionWins(left,right);
       const winner=revisionOf(incoming?right:left!);
       const part=(n:number)=>report(.25+.7*(i+n)/ids.length);
       const entry:RideEntry={id,hash:winner.hash,modifiedAt:winner.modifiedAt};
       let ride=legacy.get(id);
-      if(incoming){
+      if(incoming&&!protectedId){
         if(!winner.deleted&&!ride){
           let count=0;
           ride=await decodeRide(right,async hash=>{
@@ -121,10 +130,10 @@ export async function syncIndexedRideHistory(io:RideTransport,
     local.check();
     await guard();
     local.check();
-    if(!changed)return revision;
+    if(!changed)return complete(revision);
     const written=await io.write(parseRideIndex(result),revision);
     if(!validRevision(written.revision)||written.revision<=revision)throw new Error('502');
     local.check();
-    return written.revision;
+    return complete(written.revision);
   });
 }

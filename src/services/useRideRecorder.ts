@@ -1,3 +1,4 @@
+import {checkpointSamples} from '../core/rideArchive';
 import {noteLiveElectricalGps} from './liveElectrical';
 import {peerReconnectCount} from './rideReliabilityEvents';
 import {getGroupActivityRiders,subscribeGroupActivityRiders} from '../groups/activityPresence';
@@ -27,11 +28,9 @@ export function useRideRecorder(active: boolean, enabled: boolean, arrived: bool
     s.ride={...rememberRideRiders(s.ride,getGroupActivityRiders()),reliability:{schema:1,samples:0,preciseGPS:0,poorGPS:0,estimatedSpeed:0,longestGapSeconds:0,bluetoothSamples:0,bluetoothInterruptions:0,peerReconnects:Math.max(0,peerReconnectCount()-s.peerBaseline)}};
     if(!qualifiesRecordedRide(s.ride.meters,s.minimumMeters)){if(status){s.discarded=true;s.ride={...s.ride,status,endedAt:Date.now(),batteryFeedback:undefined};notifyShortRide();}return Promise.resolve(true);}
     if (status) { const endedAt=Date.now(),snapshot=bluetoothBridge.getSnapshot();if(snapshot.vehicleId===s.ride.vehicle.id&&snapshot.state==='connected'&&!snapshot.simulated)s.ride={...s.ride,bluetoothConnected:true};const last=collect.current?sampleBluetooth(snapshot,s.ride.vehicle.id,endedAt):undefined;if(last)s.ride={...s.ride,bluetooth:updateTripBluetooth(s.ride.bluetooth,last,s.ride.startedAt)};const used=automaticBatteryUsage(s.ride.bluetooth,endedAt);s.ride = { ...s.ride, status, endedAt, ...(used!==null?{batteryUsagePercent:used,batteryUsageSource:'bluetooth' as const,batteryFeedback:'answered' as const}:s.ride.bluetoothConnected||(s.ride.bluetooth?.connected&&!s.ride.bluetooth.simulated)?{batteryFeedback:'skipped' as const}:{}) }; }
-    const chunks = [...s.pending].map(([index, samples]) => ({ index, samples: [...samples] }));
-    if (s.buffer.length) chunks.push({ index: s.chunk, samples: [...s.buffer] });
+    const chunks = checkpointSamples(s);
     s.ride = { ...s.ride, chunks: s.chunk + (s.buffer.length ? 1 : 0) }; s.dirty = false;setRecord(s.ride);
     const completed=s.ride;const write = persistRide(s.ride, chunks).then(() => {if(status)void nameRecordedTrip(completed).catch(()=>{}); setError(''); for (const c of chunks) if (c.samples.length >= 100) s.pending.delete(c.index); return true; }).catch(e => { s.dirty = true; setError(`Ride could not be saved: ${e.message}. Check device storage.`); return false; });
-    if (s.buffer.length >= 100) { s.pending.set(s.chunk, [...s.buffer]); s.chunk++; s.buffer = []; }
     return write;
   }, []);
   const accept = useCallback((fix: Fix, arrived = false) => {noteLiveElectricalGps(fix);

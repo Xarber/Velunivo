@@ -19,6 +19,8 @@ const signature=(summary:RecordedRide)=>blockDigest(utf8ToBytes(canonicalJson(su
 type Cache=Record<string,{signature:string;hash:string}>;
 type Edit={modifiedAt:number;deleted?:boolean};
 type CatalogIO={
+  allowPartial?:boolean;
+  refreshHashes?:boolean;
   storage:DataStorage & {getItem:(key:string)=>Promise<string|null>};
   installation:string;
   edits:Record<string,Edit>;
@@ -43,8 +45,14 @@ export async function createRideCatalog(io:CatalogIO,progress:(part:number)=>voi
   const revisions=await getRevisions();
   const ids:string[]=JSON.parse(await storage.getItem(idsKey)??'[]');
   const current=new Map(io.summaries.map(r=>[r.id,r]));
-  if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.length!==current.size||
-    ids.some(id=>!rideKey(id)||!current.has(id)))throw new Error('409');
+  if(!Array.isArray(ids)||ids.some(id=>!rideKey(id)))throw new Error('422');
+  const indexed=new Set(ids);
+  if(indexed.size!==ids.length||[...current.keys()].some(id=>!indexed.has(id)))throw new Error('409');
+  const incomplete=new Set<string>();
+  const skip=(id:string)=>{
+    if(!io.allowPartial)throw new Error('incomplete-rides');
+    incomplete.add(id);
+  };
   const keys=new Set(await storage.getAllKeys());
   const entries=new Map<string,ItemRevision>();
   const cache:Cache={};
@@ -53,24 +61,38 @@ export async function createRideCatalog(io:CatalogIO,progress:(part:number)=>voi
   async function read(id:string):Promise<BackupRide>{
     check();
     const summary=current.get(id);
-    if(!summary||summary.status==='recording')throw new Error('409');
+    if(!summary)throw new Error('incomplete-rides');
+    if(summary.status==='recording')throw new Error('423');
     const samples=await io.samples(summary);
     check();
-    if(samples.length!==summary.samples)throw new Error('409');
+    if(samples.length!==summary.samples)throw new Error('incomplete-rides');
     return portableRide({summary,samples},installation);
   }
   for(const [i,id] of ids.entries()){
     check();
-    const summary=current.get(id)!;
-    if(summary.status==='recording'||summary.chunks!==Math.ceil(summary.samples/100)||
-       !keys.has(summaryKey(id)))throw new Error('409');
-    for(let n=0;n<summary.chunks;n++)if(!keys.has(chunks(id)+n))throw new Error('409');
+    const summary=current.get(id);
+    if(summary?.status==='recording')throw new Error('423');
+    if(!summary||!keys.has(summaryKey(id))){skip(id);continue;}
+    let missing=false;
+    for(let n=0;n<summary.chunks;n++)if(!keys.has(chunks(id)+n)){missing=true;break;}
+    if(missing){skip(id);continue;}
     const key='ride:'+id,previous=revisions[key],edit=io.edits[key];
     // Finalized samples are immutable. Replacements invalidate the cache at
     // import. Require both the summary fingerprint and the stored revision.
     const stamp=signature(summary),hit=saved[key];
-    const hash=hit&&hit.signature===stamp&&rideHash(hit.hash)&&previous?.hash===hit.hash&&!previous.deleted
-      ?hit.hash:(await encodeRide(await read(id))).hash;
+    let hash:string;
+    try{
+      // Portable encoding normalizes the block count on a copy. A complete
+      // older ride with uneven chunks is still valid.
+      hash=!io.refreshHashes&&hit&&hit.signature===stamp&&rideHash(hit.hash)&&previous?.hash===hit.hash&&!previous.deleted
+        ?hit.hash:(await encodeRide(await read(id))).hash;
+    }catch(error){
+      if(error instanceof SyntaxError||error instanceof Error&&
+         ['incomplete-rides','This is not a valid Velunivo backup.'].includes(error.message)){
+        skip(id);continue;
+      }
+      throw error;
+    }
     cache[key]={signature:stamp,hash};
     const intrinsic=summary.endedAt??summary.lastFixAt??summary.startedAt;
     const value=previous?.hash===hash&&!previous.deleted?previous:{
@@ -82,7 +104,7 @@ export async function createRideCatalog(io:CatalogIO,progress:(part:number)=>voi
   }
   // Missing/corrupt storage by itself is never authority to delete a ride.
   for(const key of new Set([...Object.keys(revisions),...Object.keys(io.edits)])){
-    if(!key.startsWith('ride:')||current.has(key.slice(5)))continue;
+    if(!key.startsWith('ride:')||indexed.has(key.slice(5)))continue;
     const previous=revisions[key],edit=io.edits[key];
     if(edit?.deleted&&(!previous||edit.modifiedAt>=previous.modifiedAt)){
       revisions[key]={hash:'0'.repeat(64),modifiedAt:edit.modifiedAt,deleted:true};
@@ -98,14 +120,14 @@ export async function createRideCatalog(io:CatalogIO,progress:(part:number)=>voi
     const latest=await getRevisions();
     const liveIds:string[]=JSON.parse(await storage.getItem(idsKey)??'[]');
     if(canonicalJson(latest[key])!==canonicalJson(revisions[key])||!Array.isArray(liveIds)||
-       liveIds.length!==current.size||liveIds.some(id=>!current.has(id)))throw new Error('409');
+       incomplete.has(id)||liveIds.length!==indexed.size||new Set(liveIds).size!==indexed.size||liveIds.some(id=>!indexed.has(id)))throw new Error('409');
     if(!!portable===!!revision.deleted||portable&&portable.summary.id!==id)throw new Error('422');
     const ride=portable&&portableRide(portable,installation,true);
     const next=liveIds.filter(v=>v!==id);
     const changes:[string,string][]=[];
     if(ride){
       const {summary,samples}=ride;
-      const i=next.findIndex(v=>current.get(v)!.startedAt<=summary.startedAt);
+      const i=next.findIndex(v=>(current.get(v)?.startedAt??0)<=summary.startedAt);
       next.splice(i<0?next.length:i,0,id);
       changes.push([summaryKey(id),JSON.stringify(summary)]);
       for(let offset=0;offset<samples.length;offset+=100){
@@ -116,10 +138,10 @@ export async function createRideCatalog(io:CatalogIO,progress:(part:number)=>voi
     changes.push([idsKey,JSON.stringify(next)],[revisionKey,JSON.stringify(latest)]);
     await commitDataEntries(storage,changes,k=>k===idsKey||k===revisionKey||k===summaryKey(id)||k.startsWith(chunks(id)),
       async()=>{await io.beforeApply();check();},true);
-    if(ride)current.set(id,ride.summary);
-    else current.delete(id);
+    if(ride){current.set(id,ride.summary);indexed.add(id);}
+    else{current.delete(id);indexed.delete(id);}
     revisions[key]=revision;
     io.onChange();
   });
-  return {entries,read,apply,check};
+  return {entries,read,apply,check,incomplete};
 }

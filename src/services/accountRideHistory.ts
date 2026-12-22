@@ -7,7 +7,7 @@ import {syncIndexedRideHistory} from '../core/rideIndexSync';
 import {estimateArchiveBytes} from './accountArchiveSizes';
 import {accountRequest} from './accountSession';
 import {validateRevisions,withSyncQueue} from './automaticSync';
-import {dataEditEpoch,refreshAppData} from './dataChange';
+import {rideEditEpoch,refreshAppData} from './dataChange';
 import {installationId} from './dataTransfer';
 import {readEntityEdits} from './entityEdits';
 import {exclusiveRideEdit,recordedRides,rideSamples} from './rideHistory';
@@ -22,15 +22,15 @@ export async function syncRideHistory(binding:string,enabled:()=>Promise<boolean
   const remote=rideTransport(binding,active,accountRequest,{stage});
   let edited=false;
   try{
-    return await syncIndexedRideHistory(remote,report=>withSyncQueue(async()=>{
+    return await syncIndexedRideHistory(remote,(report,attempt)=>withSyncQueue(async()=>{
       stage?.('preparing');
-      const epoch=dataEditEpoch();
+      const epoch=rideEditEpoch();
       const check=()=>{
         if(isRideLocked())throw new Error('423');
-        if(epoch!==dataEditEpoch())throw new Error('409');
+        if(epoch!==rideEditEpoch())throw new Error('409');
       };
       return createRideCatalog({
-        storage:AsyncStorage,installation:await installationId(),edits:await readEntityEdits(),
+        storage:AsyncStorage,allowPartial:true,refreshHashes:attempt>0,installation:await installationId(),edits:await readEntityEdits(),
         summaries:await recordedRides(),samples:rideSamples,validateRevisions,
         exclusive:fn=>withSyncQueue(()=>exclusiveRideEdit(fn)),check,beforeApply:active,
         onChange(){edited=true;},

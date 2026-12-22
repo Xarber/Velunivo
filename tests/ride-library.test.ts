@@ -57,7 +57,7 @@ test('alternative routes render beneath selected, with exact completed/remaining
   assert.equal(routeLayers([a], a, 1000).at(-1)?.color, ROUTE_GRAY);
 });
 
-import { createRideArchive } from '../src/core/rideArchive';
+import { checkpointSamples,createRideArchive } from '../src/core/rideArchive';
 test('checkpoint writes survive restart, preserve full chunks, and cannot resurrect deleted rides', async () => {
   const data = new Map<string, string>();
   const storage = { getItem: async (key: string) => data.get(key) || null, setItem: async (key: string, value: string) => { data.set(key, value); }, multiGet: async (keys: string[]) => keys.map(k => [k, data.get(k) || null] as [string, string | null]), multiSet: async (entries: [string, string][]) => { entries.forEach(([k, v]) => data.set(k, v)); }, multiRemove: async (keys: string[]) => { keys.forEach(k => data.delete(k)); } };
@@ -66,6 +66,21 @@ test('checkpoint writes survive restart, preserve full chunks, and cannot resurr
   await archive.persistRide(running, [{ index: 0, samples: Array.from({ length: 100 }, (_, i) => sample(1000 + i * 1000)) }, { index: 1, samples: [sample(101000), sample(102000)] }]);
   const first=(await archive.recordedRides())[0];assert.equal(first.status,'recording');assert.equal((await archive.recordedRides())[0],first);await archive.persistRide({...running,name:'Updated title'},[]);const edited=(await archive.recordedRides())[0];assert.notEqual(edited,first);assert.equal(edited.name,'Updated title');
   const reboot = createRideArchive(storage), recovered = (await reboot.recordedRides())[0]; assert.equal(recovered.status, 'interrupted'); assert.equal(recovered.endedAt, 30000); assert.equal((await reboot.rideSamples(recovered)).length, 102);
+  // A pre-fix recording can contain more than 100 points in the first
+  // block if the rider spent a long time waiting at the origin.
+  const legacy={...running,status:'finished' as const,id:'oversize',samples:215,chunks:1};
+  const points=Array.from({length:215},(_,i)=>sample(1000+i*1000));
+  const pending={chunk:0,pending:new Map(),buffer:points};
+  const rotated=checkpointSamples(pending);
+  assert.deepEqual(rotated.map(c=>[c.index,c.samples.length]),[[0,100],[1,100],[2,15]]);
+  assert.deepEqual(rotated.flatMap(c=>c.samples),points);
+  assert.equal(pending.chunk,2);
+  assert.deepEqual(checkpointSamples(pending),rotated);
+  await archive.persistRide(legacy,[{index:0,samples:points}]);
+  const afterRestart=createRideArchive(storage);
+  const old=(await afterRestart.recordedRides()).find(a=>a.id===legacy.id)!;
+  assert.equal((await afterRestart.rideSamples(old)).at(-1)?.fix.timestamp,points.at(-1)?.fix.timestamp);
+  await archive.deleteRecordedRide(legacy);
   const finishing = archive.persistRide({ ...running, status: 'finished', endedAt: 103000 }, []), deletion = archive.deleteRecordedRide(running);
   await Promise.all([finishing, deletion]); assert.deepEqual(await archive.recordedRides(), []); assert.equal([...data.keys()].some(k => k.startsWith('ride-samples-v1:')), false);
 });

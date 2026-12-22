@@ -1,7 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createRideArchive } from '../core/rideArchive';
 import {noteEntityEdit} from './entityEdits';
+import {noteDataMutation} from './dataChange';
 const archive=createRideArchive(AsyncStorage);
+// A final checkpoint can complete after the screen closes. Invalidate any
+// outstanding ride snapshot even if no label or battery edit was made.
+archive.subscribeRides(()=>noteDataMutation('rides'));
 export const { liveRecording, recordedRides, persistRide, rideSamples, subscribeRides, exclusiveRideEdit } = archive;
 
 export async function deleteRecordedRide(...args:Parameters<typeof archive.deleteRecordedRide>){

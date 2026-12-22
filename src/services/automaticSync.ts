@@ -8,7 +8,7 @@ import {sha256} from '@noble/hashes/sha2.js';import {bytesToHex,utf8ToBytes} fro
 import {automaticMerge,AutomaticEnvelope,Revisions,syncItems,syncDigestPayload} from '../core/automaticSync';
 import {parseSyncEnvelope} from '../core/syncPrivateData';
 import {installationId,exportSyncData,importSyncData,importAppData} from './dataTransfer';
-import {dataEditEpoch,refreshAppData} from './dataChange';
+import {dataEditEpoch,rideEditEpoch,refreshAppData} from './dataChange';
 import {revisionKey as key} from '../core/rideCatalog';
 const hash=(value:unknown)=>bytesToHex(sha256(utf8ToBytes(canonicalJson(value))));
 async function exportInternal(allowPrivate=true,scope?:ArchiveKind):Promise<AutomaticEnvelope>{const data=await exportSyncData(allowPrivate,scope),edits=await readEntityEdits(),installation=await installationId();let old:Revisions={};try{old=JSON.parse(await AsyncStorage.getItem(key)||'{}');}catch{}const revisions:Revisions={...old};const present=new Set<string>();for(const [id,item] of syncItems(data.backup)){if(!archiveEntity(scope,id))continue;present.add(id);const digest=await hashCanonical(item),previous=old[id],edit=edits[id]??edits[id.replace('vehicle:vehicle-'+installation+'-','vehicle:')];const intrinsic='summary' in item?item.summary.endedAt??item.summary.lastFixAt??item.summary.startedAt:'savedAt' in item?item.savedAt??0:0;revisions[id]=previous?.hash===digest&&!previous.deleted?previous:{hash:digest,modifiedAt:edit?.modifiedAt??previous?.modifiedAt??intrinsic??0};}for(const [id,v] of Object.entries(old))if(archiveEntity(scope,id)&&!present.has(id)&&!v.deleted&&id!=='vehicle:sharing-scooter')revisions[id]={...v,deleted:true,modifiedAt:edits[id]?.modifiedAt??Date.now()};for(const [id,edit] of Object.entries(edits))if(archiveEntity(scope,id)&&edit.deleted){const portable=id.startsWith('vehicle:default-scooter')||id.startsWith('vehicle:legacy-vehicle')?id.replace('vehicle:','vehicle:vehicle-'+installation+'-'):id;if(!present.has(portable)&&(!revisions[portable]||edit.modifiedAt>=revisions[portable].modifiedAt))revisions[portable]={hash:'0'.repeat(64),modifiedAt:edit.modifiedAt,deleted:true};}await AsyncStorage.setItem(key,JSON.stringify(revisions));return {...data,revisions};}
@@ -33,7 +33,8 @@ export const localAccountArchive=(category:ArchiveKind)=>serialize(async()=>
 
 export const importAccountArchive=(incoming:AccountArchive,category:ArchiveKind,
   guard:()=>Promise<void>)=>serialize(async()=>{
-  const epoch=dataEditEpoch();
+  const clock=category==='recorded-rides'?rideEditEpoch:dataEditEpoch;
+  const epoch=clock();
   const local=await exportInternal(false,category);
   const raw=applyAccountArchive(local,incoming,category);
   validateRevisions(raw.revisions);
@@ -50,7 +51,7 @@ export const importAccountArchive=(incoming:AccountArchive,category:ArchiveKind,
   if(await hashCanonical(current)!==digest)throw new Error('409');
   await importAppData(combined.backup,'overwrite',combined.settings,category,async()=>{
     await guard();
-    if(epoch!==dataEditEpoch())throw new Error('409');
+    if(epoch!==clock())throw new Error('409');
     if(isRideLocked())throw new Error('423');
   });
   const revisions={...combined.revisions};

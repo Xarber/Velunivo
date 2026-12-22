@@ -53,7 +53,7 @@ export function accountArchive(issuer: string, clientId: string, token: string, 
     if (method === 'GET' && response.status === 404) return null;
     if (response.status === 409) {
       const detail = await response.json().catch(() => ({}));
-      if (detail.error === 'App storage quota exceeded.') throw new ArchiveError(413);
+      if (typeof detail?.error==='string' && /(?:storage )?quota exceeded/i.test(detail.error)) throw new ArchiveError(413);
     }
     if (response.status===412) throw new ArchiveError(409);
     if (!response.ok) throw new ArchiveError([401, 403, 409, 413, 422].includes(response.status) ? response.status : 503);

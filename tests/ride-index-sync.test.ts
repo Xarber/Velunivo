@@ -131,9 +131,9 @@ test('local catalog preserves installation IDs, immutable cache, explicit edits,
 test('locally missing data never turns into a delete; explicit deletion is retained before first sync',async()=>{
   const fake=fakeLocal(makeRide());
   fake.items.delete('ride-samples-v1:'+id+':0');
-  await assert.rejects(fake.open(),/409/);
+  await assert.rejects(fake.open(),/incomplete-rides/);
   fake.io.summaries=[];
-  await assert.rejects(fake.open(),/409/);
+  await assert.rejects(fake.open(),/incomplete-rides/);
   const missing=fakeLocal();
   missing.items.set(revisionKey,JSON.stringify({[key]:{modifiedAt:234,hash:zero}}));
   assert.equal((await missing.open()).entries.size,0);
@@ -193,4 +193,59 @@ test('revocation, replacement and recording stop in-flight data from overwriting
 test('portable structure remains stable for empty summaries and missing optional fields',()=>{
   const value=makeRide(0);
   assert.equal(canonicalJson(portableRide(portableRide(value,installation),installation,true)),canonicalJson(value));
+});
+
+test('valid historical rides with nonstandard chunk sizes transfer without changing local boundaries',async()=>{
+ const original=makeRide(205);original.summary.chunks=1;
+ const local=fakeLocal(original),r=remote();
+ local.items.set('ride-samples-v1:'+id+':0',JSON.stringify(original.samples));
+ assert.equal(await syncIndexedRideHistory(r.io,local.open,noop),1);
+ const other=fakeLocal();
+ await syncIndexedRideHistory(r.io,other.open,noop);
+ assert.equal(JSON.parse(other.items.get('ride-summary-v1:'+id)!).chunks,3);
+ assert.equal(JSON.parse(other.items.get('ride-samples-v1:'+id+':2')!).length,5);
+ assert.equal(original.summary.chunks,1);
+});
+
+test('missing local ride protects both copies, allows complete rides to sync and never publishes a false success',async()=>{
+ const local=fakeLocal(makeRide()),other=await packed(makeRide(5,'missing')),r=remote(index(other.entry),2);
+ local.items.set('ride-history-ids-v1',JSON.stringify([id,'missing']));
+ local.items.set('ride-summary-v1:missing','not-readable');
+ local.io.edits['ride:missing']={modifiedAt:900,deleted:true};
+ local.io.allowPartial=true;
+ await assert.rejects(syncIndexedRideHistory(r.io,local.open,noop),/incomplete-rides/);
+ const saved=await r.io.read();
+ assert.equal(saved.revision,3);
+ assert.equal((saved.data as RideIndex).items.length,2);
+ assert.deepEqual((saved.data as RideIndex).items.find(x=>x.id==='missing'),other.entry);
+ assert.equal(local.items.get('ride-summary-v1:missing'),'not-readable');
+ assert.equal(local.applied(),0);
+ await assert.rejects(syncIndexedRideHistory(r.io,local.open,noop),/incomplete-rides/);
+ assert.equal((await r.io.read()).revision,3);
+});
+
+test('a stale hash undergoes a fresh sample read on conflict before committing the index',async()=>{
+ const ride=makeRide(),fake=fakeLocal(ride),r=remote();
+ const old=(await fake.open()).entries.get(id)!;
+ ride.samples[0].fix.accuracy=5;
+ let snapshots=0;
+ const revision=await syncIndexedRideHistory(r.io,(_,attempt)=>{
+  snapshots++;fake.io.refreshHashes=attempt>0;return fake.open();
+ },noop);
+ assert.equal(revision,1);assert.equal(snapshots,2);
+ const current=(await r.io.read()).data as RideIndex;
+ assert.notEqual(current.items[0].hash,old.hash);
+ assert.equal((await decodeRide(current.items[0],async hash=>r.files.get(hash)!)).samples[0].fix.accuracy,5);
+});
+
+test('an unrelated setting or place edit does not invalidate a ride snapshot',async()=>{
+ const {rideEditEpoch,dataEditEpoch,noteDataMutation,refreshAppData}=await import('../src/services/dataChange');
+ const rides=rideEditEpoch(),all=dataEditEpoch();
+ noteDataMutation('other');
+ assert.equal(rideEditEpoch(),rides);
+ assert.equal(dataEditEpoch(),all+1);
+ noteDataMutation('rides');
+ assert.equal(rideEditEpoch(),rides+1);
+ refreshAppData();
+ assert.equal(rideEditEpoch(),rides+2);
 });

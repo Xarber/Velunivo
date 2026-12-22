@@ -5,6 +5,17 @@ import {repairRecordedRide} from './repairRide';
 import { validBatteryUsage } from './batteryLearning';
 import { RecordedRide, RideSample } from './recordings';
 export interface ArchiveStorage { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<unknown>; multiGet(keys: string[]): Promise<readonly (readonly [string, string | null])[]>; multiSet(entries: [string, string][]): Promise<unknown>; multiRemove(keys: string[]): Promise<unknown>; }
+/** A ride waiting to cover the minimum distance can have several hundred
+ * pending samples. Rotate every complete block before publishing a checkpoint. */
+export function checkpointSamples(s:{chunk:number;pending:Map<number,RideSample[]>;buffer:RideSample[]}){
+  const full=Math.floor(s.buffer.length/100);
+  for(let i=0;i<full;i++)s.pending.set(s.chunk++,s.buffer.slice(i*100,(i+1)*100));
+  if(full)s.buffer=s.buffer.slice(full*100);
+  const chunks=[...s.pending].map(([index,samples])=>({index,samples}));
+  if(s.buffer.length)chunks.push({index:s.chunk,samples:[...s.buffer]});
+  return chunks;
+}
+
 export function createRideArchive(AsyncStorage: ArchiveStorage) {
 const indexKey = 'ride-history-ids-v1';
 const summaryKey = (id: string) => `ride-summary-v1:${id}`;
@@ -18,6 +29,33 @@ function liveRecording(id: string, active: boolean) { if (active) liveSessions.a
 let pending: Promise<unknown> = Promise.resolve();
 function queue<T>(task: () => Promise<T>): Promise<T> { const next = pending.then(task, task); pending = next.catch(() => {}); return next; }
 async function readIds(): Promise<string[]> { const raw = await AsyncStorage.getItem(indexKey); return raw ? JSON.parse(raw) : []; }
+async function finishSummary(ride:RecordedRide){
+  const keys=Array.from({length:ride.chunks},(_,i)=>chunkKey(ride.id,i));
+  const parts:RideSample[][]=[];
+  for(let offset=0;offset<keys.length;offset+=25){
+    const block=keys.slice(offset,offset+25);
+    const raw=new Map(await AsyncStorage.multiGet(block));
+    for(const key of block){
+      const samples=JSON.parse(raw.get(key)??'null');
+      if(!Array.isArray(samples))return ride;
+      parts.push(samples);
+    }
+  }
+  const original=parts.flat();
+  if(original.length!==ride.samples)return ride;
+  const repaired=repairRecordedRide(ride,original);
+  if(repaired.samples.length!==original.length)return ride;
+  // Older recordings did not always split at 100. Keep those exact storage
+  // boundaries so a repair neither loses the tail nor requires a migration.
+  let start=0;
+  const edits=parts.map((part,i):[string,string]=>{
+    const slice=repaired.samples.slice(start,start+part.length);
+    start+=part.length;
+    return [keys[i],JSON.stringify(slice)];
+  });
+  for(let i=0;i<edits.length;i+=25)await AsyncStorage.multiSet(edits.slice(i,i+25));
+  return {...analyzeRideEnergy(repaired.summary,repaired.samples),reliability:rideReliability(repaired.samples,ride.reliability?.peerReconnects)};
+}
 function recordedRides(): Promise<RecordedRide[]> { return queue(async () => {
   const ids = await readIds(), all: RecordedRide[] = [],known=new Set(ids);for(const id of summaries.keys())if(!known.has(id))summaries.delete(id);
   for (let offset = 0; offset < ids.length; offset += 50) {
@@ -30,10 +68,7 @@ function recordedRides(): Promise<RecordedRide[]> { return queue(async () => {
       let stored=value;
       if(r.status === 'recording' && !liveSessions.has(r.id))r={...r,status:'interrupted',endedAt:r.lastFixAt||r.startedAt};
       if(r.status!=='recording' && (r.energyAnalysisVersion!==2||r.pathCleanupVersion!==2||r.reliability?.schema!==1)){
-        const raw=await AsyncStorage.multiGet(Array.from({length:r.chunks},(_,i)=>chunkKey(r.id,i)));
-        const repaired=repairRecordedRide(r,raw.flatMap(([,v])=>v?JSON.parse(v):[]));
-        r={...analyzeRideEnergy(repaired.summary,repaired.samples),reliability:rideReliability(repaired.samples,r.reliability?.peerReconnects)};
-        await AsyncStorage.multiSet(Array.from({length:r.chunks},(_,i)=>[chunkKey(r.id,i),JSON.stringify(repaired.samples.slice(i*100,(i+1)*100))]));
+        r=await finishSummary(r);
         stored=JSON.stringify(r);await AsyncStorage.setItem(summaryKey(r.id),stored);
       }
       summaries.set(r.id,{raw:stored,live,value:r});all.push(r);
@@ -51,10 +86,7 @@ function persistRide(ride: RecordedRide, chunks: { index: number; samples: RideS
     // Late recorder checkpoints must not erase a battery answer already saved.
     let summary = existing?.batteryFeedback === 'answered' || existing?.batteryFeedback === 'skipped' ? { ...snapshot, batteryFeedback: existing.batteryFeedback, batteryUsagePercent: existing.batteryUsagePercent, batteryUsageSource:existing.batteryUsageSource } : snapshot;
     if(summary.status!=='recording'){
-      const raw=await AsyncStorage.multiGet(Array.from({length:summary.chunks},(_,i)=>chunkKey(ride.id,i)));
-      const repaired=repairRecordedRide(summary,raw.flatMap(([,v])=>v?JSON.parse(v):[]));
-      summary={...analyzeRideEnergy(repaired.summary,repaired.samples),reliability:rideReliability(repaired.samples,summary.reliability?.peerReconnects)};
-      await AsyncStorage.multiSet(Array.from({length:summary.chunks},(_,i)=>[chunkKey(ride.id,i),JSON.stringify(repaired.samples.slice(i*100,(i+1)*100))]));
+      summary=await finishSummary(summary);
     }
     await AsyncStorage.setItem(summaryKey(ride.id), JSON.stringify(summary));
     const ids = await readIds(); if (!ids.includes(ride.id)) await AsyncStorage.setItem(indexKey, JSON.stringify([ride.id, ...ids]));

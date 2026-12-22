@@ -369,7 +369,11 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
       method, headers, body, redirect: 'error', signal: AbortSignal.timeout(8000),
     });
     if (!upstream.ok) {
-      res.sendStatus([401, 403, 404, 409, 413, 422].includes(upstream.status) ? upstream.status : 503);
+      if(upstream.status===409){
+        const detail=await upstream.json().catch(()=>({}));
+        if(typeof detail?.error==='string'&&/quota exceeded/i.test(detail.error)){res.sendStatus(413);return;}
+      }
+      res.sendStatus([401, 403, 404, 409, 412, 413, 422].includes(upstream.status) ? upstream.status : 503);
       return;
     }
     const result = await upstream.json();
