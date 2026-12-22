@@ -2,6 +2,7 @@
 import {Ionicons} from '@expo/vector-icons';
 import React,{useState} from 'react';
 import {Alert,Platform,StyleSheet,Switch,View} from 'react-native';
+import {allowStepDetection} from '../services/proximitySteps';
 import {useProximitySettings} from '../bluetooth/plugins/proximity';
 import {TRUST_RADII,TrustedStop} from '../bluetooth/plugins/proximityPolicy';
 import {bluetoothBridge} from '../bluetooth/service';
@@ -26,9 +27,21 @@ export default function ProximitySettings({id}:{id:string}){
   const session=bluetoothBridge.verifiedM365(id),serial=bluetoothBridge.association(id)?.identity.serial;
   const {store,state:{value,ready,saving,error}}=useProximitySettings(serial);
   const [adding,setAdding]=useState(false);
+  const [requesting,setRequesting]=useState(false);
   if(!store)return null;
   const switchable=!!session?.setProximityMonitoring;
-  const disabled=!ready||saving;
+  const disabled=!ready||saving||requesting;
+  async function stepDetection(enabled:boolean){
+    if(!store||disabled)return;
+    setRequesting(true);
+    try{
+      if(enabled&&!await allowStepDetection()){
+        Alert.alert(t('Walking detection'),t('Allow motion access in system settings to use recent steps.'));
+        return;
+      }
+      await store.save({...store.get().value,steps:enabled});
+    }finally{setRequesting(false);}
+  }
   const options=places.filter(place=>!value.trusted.some(t=>t.placeId===place.id));
   const caution='Signal strength can change through walls or in a pocket. The scooter may unlock unexpectedly or stay unlocked if it disconnects. Check it before leaving.';
   function toggle(key:'lockFar'|'unlockNear',enabled:boolean){
@@ -55,6 +68,16 @@ export default function ProximitySettings({id}:{id:string}){
           <Switch accessibilityLabel={t(title)} disabled={disabled||(!switchable&&!value[key])} value={value[key]}
             onValueChange={on=>toggle(key,on)} trackColor={{true:p.accent}}/>
         </View>)}
+      {(value.lockFar||value.unlockNear)&&<>
+        <View style={s.row}>
+          <Ionicons name="walk-outline" size={22} color={p.accent}/>
+          <Text style={{flex:1,color:p.text,fontWeight:'600'}}>Walking detection</Text>
+          <Switch accessibilityLabel={t('Walking detection')} disabled={disabled}
+            value={!!value.steps} onValueChange={enabled=>void stepDetection(enabled)} trackColor={{true:p.accent}}/>
+        </View>
+        <Text style={[s.note,{color:p.muted}]}>Recent steps can confirm a change in signal before Bluetooth drops. Steps stay on this phone and are never saved.</Text>
+        {value.lockFar&&<Text style={[s.note,{color:p.muted}]}>Enable local ride notifications to get a warning if the connection drops before lock confirmation.</Text>}
+      </>}
       {!switchable&&<Text style={[s.note,{color:p.muted}]}>Connect a paired scooter with authenticated Bluetooth to enable proximity controls.</Text>}
       <Text style={[s.note,{color:p.muted}]}>Works outside rides while connected. The signal must stay strong or weak for several readings.</Text>
       <Text style={[s.note,{color:p.dark?'#FFB56D':'#994200'}]}>{caution}</Text>

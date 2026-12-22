@@ -59,7 +59,7 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "Velunivo uses motion readings for ride diagnostics and local ride records when recording is enabled."
+          "motionPermission": "Velunivo uses motion for ride diagnostics and recordings. Optional proximity controls use recent steps to recognize walking toward or away from your parked scooter."
         }
       ],
       [

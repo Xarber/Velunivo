@@ -29,10 +29,14 @@ export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufac
  const readDirect=async(target:number,reg:number,size:number)=>{const wire=mi?mi.encrypt(Uint8Array.from([target,1,reg,size])):encrypted?crypto!.encrypt(Uint8Array.from([0x3e,target,1,reg,size])):readPacket(target,reg,size);const body=await exchange(wire,b=>encrypted?b.length===size+4 && b[0]===(target===0x20?0x20:0x22) && b[1]===0x3e && b[2]===1 && b[3]===reg:b.length===size+3 && b[0]===(target===0x20?0x23:0x25) && b[1]===1 && b[2]===reg);return body.slice(encrypted?4:3);};
  let queue:Promise<unknown>=Promise.resolve();const serialized=<T,>(task:()=>Promise<T>):Promise<T>=>{const run=queue.then(task,task);queue=run.catch(()=>{});return run;};
  const read=(target:number,reg:number,size:number)=>serialized(()=>readDirect(target,reg,size));
- const setLocked=(locked:boolean,allowed?:()=>boolean,maximumKmh?:number)=>serialized(async()=>{
-  const updateSpeed=decodeRead(0x23,0xb4,await readDirect(0x20,0xb4,16));
-  ctx.emit(updateSpeed);
-  if(!withinLockSpeed(updateSpeed.fields.speed?.value,maximumKmh))throw new Error(LOCK_SPEED_HINT);
+ const setLocked=(locked:boolean,allowed?:()=>boolean,maximumKmh?:number,recentSpeed?:()=>boolean)=>serialized(async()=>{
+  // Check inside the serialized operation. A recent, below-limit observation
+  // on this same session saves a BLE round trip as the radio gets weaker.
+  if(!recentSpeed?.()){
+    const updateSpeed=decodeRead(0x23,0xb4,await readDirect(0x20,0xb4,16));
+    ctx.emit(updateSpeed);
+    if(!withinLockSpeed(updateSpeed.fields.speed?.value,maximumKmh))throw new Error(LOCK_SPEED_HINT);
+  }
   if(closed||ctx.signal?.aborted||allowed&&!allowed())throw new Error('Connection cancelled');
   const command=locked?0x70:0x71,wire=mi?mi.encrypt(Uint8Array.from([0x20,3,command,1,0])):encrypted?crypto!.encrypt(Uint8Array.from([0x3e,0x20,3,command,1,0])):lockPacket(locked);
   // Some firmware omits write acknowledgements: always verify the actual ESC status afterwards.

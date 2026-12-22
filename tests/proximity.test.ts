@@ -246,3 +246,42 @@ test('a queued lock is discarded if a whole ride starts and ends while the comma
     stop();
   }finally{Date.now=real;}
 });
+
+test('a lost link warns only after an unconfirmed departure outside trusted places',async ctx=>{
+  let now=t;
+  ctx.mock.method(Date,'now',()=>now);
+  const {installProximityMonitor}=await import('../src/bluetooth/plugins/proximityMonitor');
+  async function run(trusted:boolean,confirmed:boolean,signal:number[],walking=false){
+    let s=snapshot(now,-59),update=()=>{},loss=()=>{},warned=0;
+    const commands:boolean[]=[];
+    const session={identity:{serial:'one',model:'test'},close:async()=>{},capabilities:s.capabilities!,
+      setProximityMonitoring:()=>{}} satisfies ProtocolSession;
+    const state={saving:false,ready:true,value:{lockFar:true,unlockNear:false,
+      trusted:trusted?[{placeId:'home',radius:50,proximity:true}]:[]}};
+    const stop=installProximityMonitor({
+      getSnapshot:()=>s,subscribe:fn=>{update=fn;return ()=>{};},
+      onUnexpectedLoss:fn=>{loss=fn;return ()=>{};},
+      verifiedM365:()=>session,
+      setLocked:async(_,locked,valid)=>{if(valid?.())commands.push(locked);},
+    },{
+      store:()=>({get:()=>state,load:async()=>{},subscribe:()=>()=>{}}),walking:()=>walking,
+      riding:()=>false,onRideChange:()=>()=>{},position:()=>({coordinate:[12,42],accuracy:4,timestamp:now}),
+      failed:()=>assert.fail('unexpected failure'),
+      places:async()=>[{id:'home',name:'Home',address:'',coordinate:[12,42]}],
+      report:()=>{},lostUnlocked:()=>warned++,
+    });
+    for(const level of signal){now+=1250;s=snapshot(now,level,false,1/3.6);update();}
+    if(confirmed){now+=400;s=snapshot(now,-80,true);update();}
+    loss();loss();
+    await new Promise<void>(resolve=>setImmediate(resolve));stop();
+    return {warned,commands};
+  }
+  assert.deepEqual(await run(false,false,[-65,-72]),{warned:1,commands:[]});
+  // Losing the connection after the write but before read-back is still unconfirmed.
+  assert.deepEqual(await run(false,false,[-65,-72],true),{warned:1,commands:[true]});
+  assert.deepEqual(await run(false,true,[-65,-72],true),{warned:0,commands:[true]});
+  assert.deepEqual(await run(true,false,[-65,-72],true),{warned:0,commands:[]});
+  assert.deepEqual(await run(false,true,[-65,-72]),{warned:0,commands:[]});
+  assert.deepEqual(await run(false,false,[-55,-57]),{warned:0,commands:[]});
+});
+

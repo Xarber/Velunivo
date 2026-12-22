@@ -5,8 +5,9 @@ import {diagnostic} from '../core/diagnosticEvents';
 import {isRideLocked,subscribeRideLock} from '../services/rideLock';
 import {notifyRideNotice} from '../services/rideNotice';
 import {requestParkingLocation} from '../services/parkingLocation';
-import {parkingUncertain} from '../services/parkingNotice';
-import {recentVehiclePosition} from '../services/vehiclePosition';
+import {parkingUncertain,lockNotConfirmed} from '../services/parkingNotice';
+import {watchWalking} from '../services/proximitySteps';
+import {recentVehiclePosition,recentWalking} from '../services/vehiclePosition';
 import {getProximityStore,savedProximity} from './plugins/proximity';
 import {installProximityMonitor} from './plugins/proximityMonitor';
 import {createProximityWake} from './plugins/proximityWake';
@@ -59,6 +60,9 @@ if(Platform.OS!=='web'){
     riding:isRideLocked,
     onRideChange:subscribeRideLock,
     position:recentVehiclePosition,
+    steps:watchWalking,
+    walking:recentWalking,
+    lostUnlocked:lockNotConfirmed,
     refreshPosition:requestParkingLocation,
     uncertain:parkingUncertain,
     places:async()=>restorePlaces(await AsyncStorage.getItem('places-v1')),

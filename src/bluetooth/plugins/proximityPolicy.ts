@@ -7,7 +7,7 @@ import { m365ControlsAvailable, lockSpeedAllowed, lockReading } from './m365Cont
 
 export const TRUST_RADII = [30, 50, 100, 200, 500] as const;
 export type TrustedStop = {placeId:string; radius:number; proximity:boolean};
-export type ProximitySettings = {lockFar:boolean; unlockNear:boolean; trusted:TrustedStop[]};
+export type ProximitySettings = {lockFar:boolean; unlockNear:boolean; steps?:boolean; trusted:TrustedStop[]};
 export function readProximity(raw:string|null):ProximitySettings {
   const result:ProximitySettings={lockFar:false,unlockNear:false,trusted:[]};
   try {
@@ -15,6 +15,7 @@ export function readProximity(raw:string|null):ProximitySettings {
     if (!Array.isArray(source?.trusted)) return result;
     result.lockFar=source.lockFar===true;
     result.unlockNear=source.unlockNear===true;
+    if(source.steps===true)result.steps=true;
     for (const entry of source.trusted) {
       if (typeof entry?.placeId!=='string'||!entry.placeId || !TRUST_RADII.some(r=>r===entry.radius) ||
         result.trusted.some(t=>t.placeId===entry.placeId)) continue;
@@ -75,9 +76,10 @@ const NEAR=NEAR_DBM, FAR=-88;
 export const SIGNAL_WINDOW=5000;
 export type ProximityAction='lock'|'unlock';
 function inZone(value:number,action:ProximityAction){return action==='lock'?value<=FAR:value>=NEAR;}
-export function canAct(s:BridgeSnapshot,id:string,action:ProximityAction,now=Date.now()) {
+const EARLY_FAR=-69;
+export function canAct(s:BridgeSnapshot,id:string,action:ProximityAction,now=Date.now(),walkingDeparture=false) {
   const r=signalReading(s,id,now,SIGNAL_WINDOW);
-  return !!r&&inZone(r.value,action)&&m365ControlsAvailable(s,id)&&s.controlLimits!==null&&lockSpeedAllowed(s,now,action==='lock',true)&&
+  return !!r&&(inZone(r.value,action)||(walkingDeparture&&action==='lock'&&r.value<=EARLY_FAR))&&m365ControlsAvailable(s,id)&&s.controlLimits!==null&&lockSpeedAllowed(s,now,action==='lock',true)&&
     s.fields.speed!.timestamp>=(s.connectedAt??Infinity)&&lockReading(s,now)===(action==='unlock');
 }
 
@@ -92,25 +94,62 @@ export class ProximityDetector {
   private approached=false;
   private departed=false;
   private connectedAt?:number;
+  private trend:{value:number;timestamp:number}[]=[];
+  private wasLocked?:boolean;
+  private initialApproach=false;
+  private departureAt=0;
+  private early=false;
+  get walkingDeparture(){return this.early;}
+  leftUnlocked(now=Date.now()){
+    return this.departureAt>0&&now>=this.departureAt&&now-this.departureAt<=12500;
+  }
   reset(){
     this.last=this.since=this.count=0;
     this.approached=this.departed=false;
     this.pending=this.connectedAt=undefined;
+    this.trend=[];this.wasLocked=undefined;this.departureAt=0;
+    this.initialApproach=this.early=false;
   }
-  observe(snapshot:BridgeSnapshot,id:string,now=Date.now()):ProximityAction|undefined {
+  observe(snapshot:BridgeSnapshot,id:string,now=Date.now(),walking=false):ProximityAction|undefined {
     const reading=signalReading(snapshot,id,now,SIGNAL_WINDOW);
     if (!reading||!m365ControlsAvailable(snapshot,id)) {this.reset();return;}
     if(this.connectedAt!==snapshot.connectedAt||reading.timestamp-this.last>SIGNAL_WINDOW) this.reset();
     this.connectedAt=snapshot.connectedAt;
     const locked=lockReading(snapshot,now);
+    if(locked!==undefined&&locked!==this.wasLocked){
+      this.initialApproach=this.wasLocked===undefined&&locked&&now-(snapshot.connectedAt??0)<=10000;
+      this.wasLocked=locked;this.trend=[];this.count=0;this.pending=undefined;
+      this.departureAt=0;
+    }
     if(snapshot.controlLimits===null||locked===undefined||!lockSpeedAllowed(snapshot,now,!locked,true)){
-      this.count=0; this.pending=undefined;
+      this.count=0;this.trend=[];this.pending=undefined;
       return;
     }
     // A parked scooter may send several independent RSSI readings between
     // speed updates. Never count an old RSSI twice, even on a new speed event.
     if(reading.timestamp<=this.last)return;
     this.last=reading.timestamp;
+    this.early=false;
+    // Three independent samples, all with the same verified lock state.
+    // Two changes in the same direction defeat an isolated radio dip.
+    this.trend=[...this.trend.slice(-2),reading];
+    const [a,b,c]=this.trend;
+    const steady=c&&c.timestamp-a.timestamp>=1200&&c.timestamp-a.timestamp<=6000;
+    const falling=steady&&a.value-b.value>=3&&b.value-c.value>=3&&a.value-c.value>=12;
+    const rising=steady&&b.value-a.value>=3&&c.value-b.value>=3&&c.value-a.value>=12;
+    if(!locked&&this.approached&&reading.value<=EARLY_FAR&&
+       (falling||reading.value<=FAR||walking&&a.value-reading.value>=8))this.departureAt=now;
+    if(reading.value>EARLY_FAR+4)this.departureAt=0;
+    if(walking&&falling&&this.approached&&canAct(snapshot,id,'lock',now,true)){
+      this.approached=false;this.early=true;this.count=0;this.pending=undefined;
+      return 'lock';
+    }
+    const arrived=this.initialApproach&&steady&&now-(snapshot.connectedAt??0)<=15000&&
+      c.timestamp-a.timestamp>=2200&&this.trend.every(sample=>sample.value>=NEAR-1);
+    if(walking&&(rising&&this.departed||arrived)&&canAct(snapshot,id,'unlock',now)){
+      this.departed=this.initialApproach=false;this.count=0;this.pending=undefined;
+      return 'unlock';
+    }
     if(reading.value<=NEAR-10) this.departed=true;
     if(reading.value>=FAR+14) this.approached=true;
     const action=this.approached&&inZone(reading.value,'lock')?'lock':

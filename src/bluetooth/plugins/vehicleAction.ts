@@ -17,14 +17,14 @@ export function createVehicleAction(bridge:Bridge,riding:()=>boolean){
       !!session&&session===bridge.verifiedM365(id)&&initial.connectedAt===bridge.getSnapshot().connectedAt&&
       m365ControlsAvailable(bridge.getSnapshot(),id);
     if(!current())throw new Error(failed);
-    // Refresh on every lock-screen tap. The last render may predate a long
-    // suspension, or a button press on the dashboard.
-    if(!session?.refreshTelemetry)throw new Error(failed);
-    const started=Date.now();
-    await session.refreshTelemetry();
+    // A previous sample still counts while it is recent. Probe after a
+    // suspension, not on every tap. The absolute target is verified afterward.
+    if(lockReading(initial)===undefined||!lockSpeedAllowed(initial,Date.now(),lock)){
+      if(!session?.refreshTelemetry)throw new Error(failed);
+      await session.refreshTelemetry();
+    }
     const refreshed=bridge.getSnapshot(),actual=lockReading(refreshed);
-    if(!current()||actual===undefined||refreshed.extensions.locked.timestamp<started||
-       (refreshed.fields.speed?.timestamp??0)<started)throw new Error(failed);
+    if(!current()||actual===undefined)throw new Error(failed);
     if(actual===lock)return;
     if(!lockSpeedAllowed(refreshed,Date.now(),lock))throw new Error(LOCK_SPEED_HINT);
     await bridge.setLocked(id,lock,current);

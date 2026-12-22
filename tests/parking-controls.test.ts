@@ -139,7 +139,8 @@ test('Live Activity refreshes expired background readings before acting and conf
   await assert.rejects(action('ride-prompt:lock:other'));
   await assert.rejects(action('bad'));
   await assert.rejects(action(lock,Date.now()-9000));
-  speed=2;await assert.rejects(action(lock));speed=0;
+  assert.equal(refreshCount,1,'recent readings need no new probe');
+  speed=2;s.fields.speed!.value=speed;await assert.rejects(action(lock));speed=0;
   s=snapshot(Date.now()-60000);blocked=true;await assert.rejects(action(lock));blocked=false;
   assert.equal(commandCount,2);
   s.connectedAt=connected;
@@ -149,3 +150,52 @@ test('Live Activity refreshes expired background readings before acting and conf
   assert.equal(commandCount,3);
   assert.equal(lockReading(s),false);
 });
+
+test('walking and a steady radio trend trigger earlier, within the selected controller limit',()=>{
+  const now=Date.now();
+  function sample(signals:number[],walking=true,locked=false,speed=1.5/3.6,max=2) {
+    const detector=new ProximityDetector();
+    return signals.map((value,i)=>{
+      const time=now+i*1250,s=snapshot(time,value,locked,speed);
+      s.connectedAt=now;s.controlLimits={...defaultLimits,lockLimitKmh:max,unlockLimitKmh:max};
+      return detector.observe(s,'one',time,walking);
+    });
+  }
+  assert.deepEqual(sample([-56,-62,-71]),[undefined,undefined,'lock']);
+  assert.deepEqual(sample([-79,-67,-54],true,true),[undefined,undefined,'unlock']);
+  assert.deepEqual(sample([-50,-51,-48],true,true),[undefined,undefined,'unlock']);
+  for(const result of [
+    sample([-56,-62,-71],false),sample([-60,-55,-80]),sample([-55,-60,-71],true,false,1),
+    sample([-55,-60,-71],true,false,1/3.6,0),sample([-79,-67,-54],true,true,1.5/3.6,1),
+    sample([-50,-51,-48],false,true),sample([-79,-67,-61],true,true),
+  ])assert(result.every(action=>action===undefined));
+});
+
+test('walking uses two recent, accurate OS speeds only, and clears on a stop',async()=>{
+  const {recentWalking}=await import('../src/services/vehiclePosition');
+  const now=Date.now();
+  const post=(offset:number,speed:number,accuracy=4)=>observeVehiclePosition({
+    timestamp:now+offset,coords:{latitude:42,longitude:12,accuracy,speed},
+  } as LocationObject,now+offset);
+  clearVehiclePosition();
+  post(0,1.2);assert(!recentWalking(now,now));
+  post(1200,1);assert(recentWalking(now,now+1200));assert(!recentWalking(now+1,now+1200));
+  assert(!recentWalking(now,now+6000));
+  post(2500,0);assert(!recentWalking(now,now+2500));
+  post(3800,1,44);post(5000,1);assert(!recentWalking(now,now+5000));
+  clearVehiclePosition();
+});
+
+test('recent nonzero scooter speed can authorize lock and unlock without a redundant refresh',async()=>{
+  let s=snapshot(Date.now()-1200,-52,false,1/3.6);
+  const session:ProtocolSession={identity:{serial:'synthetic',model:'test'},capabilities:s.capabilities!,close:async()=>{},
+    async refreshTelemetry(){assert.fail('duplicate read');}};
+  const run=createVehicleAction({
+    getSnapshot:()=>s,verifiedM365:()=>session,setLocked:async(_,locked,valid)=>{
+      assert(valid?.());s={...s,extensions:{locked:{...s.extensions.locked,value:locked,timestamp:Date.now()}}};
+    },
+  },()=>false);
+  await run('ride-prompt:lock:one');assert(lockReading(s));
+  await run('ride-prompt:unlock:one');assert.equal(lockReading(s),false);
+});
+
