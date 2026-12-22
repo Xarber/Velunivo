@@ -19,7 +19,7 @@ export interface BLELink {
 }
 export interface ManufacturerDiscoveryFilter { companyIdentifier:number; dataPrefix:readonly number[]; }
 export interface BLETransport { chooseDevice?(services:string[],manufacturerFilters?:readonly ManufacturerDiscoveryFilter[]):Promise<BLEDeviceInfo>; ready(requestPermission:boolean):Promise<void>; observeState(listener:(state:AdapterState)=>void):()=>void; scan(services:string[],listener:(device:BLEDeviceInfo)=>void,error:(e:Error)=>void):Promise<()=>void>; connect(device:BLEDeviceInfo,signal?:AbortSignal):Promise<BLELink>; }
-export interface ProtocolSession { shfw?:import('./plugins/pro2Controls').Pro2Controls; identity:{serial?:string; firmware?:string; model:string}; capabilities:Capabilities; close():Promise<void>; refreshTelemetry?():Promise<void>; setLocked?(locked:boolean,allowed?:()=>boolean):Promise<void>; setProximityMonitoring?(enabled:boolean):void; }
+export interface ProtocolSession { shfw?:import('./plugins/pro2Controls').Pro2Controls; identity:{serial?:string; firmware?:string; model:string}; capabilities:Capabilities; close():Promise<void>; refreshTelemetry?():Promise<void>; setLocked?(locked:boolean,allowed?:()=>boolean,maximumKmh?:number):Promise<void>; setProximityMonitoring?(enabled:boolean):void; }
 export interface VehicleProtocolPlugin {
  id:string; manufacturer:string; vehicleTypes:readonly VehicleType[]; models:readonly string[]; services:readonly string[]; capabilities:Capabilities; simulator?:boolean; manufacturerFilters?:readonly ManufacturerDiscoveryFilter[];
  detect(device:BLEDeviceInfo):Detection;
@@ -27,7 +27,7 @@ export interface VehicleProtocolPlugin {
 }
 export interface Association { schema:1; vehicleId:string; vehicleType:VehicleType; device:BLEDeviceInfo; pluginId:string; identity:ProtocolSession['identity']; associatedAt:number; credentials?:Record<string,string>; simulated?:boolean; }
 export interface ConnectionDiagnostics {attempts:number;failures:number;disconnects:number;}
-export interface BridgeSnapshot {connectionDiagnostics?:ConnectionDiagnostics; rePairRequired?:boolean; state:ConnectionState; message:string; vehicleId?:string; device?:BLEDeviceInfo; pluginId?:string; simulated?:boolean; fields:Telemetry; extensions:Record<string,Reading>; capabilities?:Capabilities; connectedAt?:number; }
+export interface BridgeSnapshot {controlLimits?:import('./plugins/stationaryLimits').ControlLimits|null; connectionDiagnostics?:ConnectionDiagnostics; rePairRequired?:boolean; state:ConnectionState; message:string; vehicleId?:string; device?:BLEDeviceInfo; pluginId?:string; simulated?:boolean; fields:Telemetry; extensions:Record<string,Reading>; capabilities?:Capabilities; connectedAt?:number; }
 export const vehicleType = (kind:'escooter'|'ebike'):VehicleType => kind==='ebike'?'electric_bike':'electric_scooter';
 
 /** The OS/browser grant is separate from protocol registration; do not retry it silently. */

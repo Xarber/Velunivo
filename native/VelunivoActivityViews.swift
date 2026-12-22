@@ -201,7 +201,7 @@ private struct VelunivoJoinActions: View {
     } else {
      Link(destination: data.actionURL) { Image(systemName: "person.badge.plus").frame(width: 36, height: 32) }
     }
-   }.buttonStyle(.bordered).foregroundStyle(Color.mint)
+   }.buttonStyle(.bordered).foregroundStyle(Color.mint).disabled(source == "VelunivoNavigationTest")
   }
  }
 }
@@ -209,7 +209,7 @@ private struct VelunivoJoinActions: View {
 
 // Scooter operations require authentication. URLs can open the vehicle page only.
 @available(iOS 17.0, *)
-private struct VelunivoVehicleIntent: LiveActivityIntent {
+struct VelunivoVehicleIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "Velunivo"
   static var isDiscoverable: Bool = false
   static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -217,9 +217,27 @@ private struct VelunivoVehicleIntent: LiveActivityIntent {
   @Parameter(title: "Source") var source: String
   init() { target = ""; source = "" }
   init(source: String, target: String) { self.source = source; self.target = target }
+  @MainActor
   func perform() async throws -> some IntentResult {
     guard source == "VelunivoVehicle" || source == "VelunivoRidingPrompt" else { return .result() }
-    WidgetsEvents.shared.sendNotification(type: .userEvent, data: ["source": source, "target": target, "timestamp": Int(Date().timeIntervalSince1970 * 1000)])
+    // A public URL, developer preview or dismissed activity cannot request a write.
+    let allowed = Activity<LiveActivityAttributes>.activities.contains { activity in
+      let state = activity.content.state
+      guard state.name == source else { return false }
+      let data = VelunivoActivityData(state.props)
+      if source == "VelunivoVehicle", target.hasPrefix("vehicle-retry:") {
+        return data.pairingRequired && data.values["retryTarget"] as? String == target
+      }
+      return (target.hasPrefix("ride-prompt:lock:") || target.hasPrefix("ride-prompt:unlock:"))
+        && data.values["promptLockTarget"] as? String == target
+    }
+    guard allowed else { return .result() }
+    await VelunivoVehicleHandoff.shared.submit(target: target) {
+      WidgetsEvents.shared.sendNotification(type: .userEvent, data: [
+        "source": source, "target": "vehicle-action:available",
+        "timestamp": Int(Date().timeIntervalSince1970 * 1000)
+      ])
+    }
     return .result()
   }
 }
@@ -262,7 +280,7 @@ private struct VelunivoVehicleContent: View {
             Image(systemName: target.hasPrefix("ride-prompt:unlock:") ? "lock.open" : "lock")
               .font(.title3.weight(.medium)).frame(width: 44, height: 44)
           }.buttonStyle(.plain).foregroundStyle(Color.mint)
-            .disabled(stale || source != "VelunivoVehicle" || !(data.values["promptLockEnabled"] as? Bool ?? false))
+            .disabled(source != "VelunivoVehicle" || (!stale && !(data.values["promptLockEnabled"] as? Bool ?? false)))
             .accessibilityLabel(data.values["promptLockLabel"] as? String ?? "Vehicle lock")
         }
       } else {
@@ -284,6 +302,7 @@ private struct VelunivoRidePromptIntent: LiveActivityIntent {
   init() { target = ""; source = "" }
   init(source: String, target: String) { self.source = source; self.target = target }
   func perform() async throws -> some IntentResult {
+    guard source == "VelunivoRidingPrompt" || source == "VelunivoVehicle" else { return .result() }
     WidgetsEvents.shared.sendNotification(type: .userEvent, data: ["source": source, "target": target, "timestamp": Int(Date().timeIntervalSince1970 * 1000)])
     return .result()
   }
@@ -324,7 +343,7 @@ private struct VelunivoRidingPromptContent: View {
             Label(data.values["recordLabel"] as? String ?? "Start recording", systemImage: "play.fill")
           }.foregroundStyle(Color.mint)
         }
-      }.font(.subheadline).disabled(stale)
+      }.font(.subheadline).disabled(stale).disabled(source == "VelunivoNavigationTest")
     }
   }
 }

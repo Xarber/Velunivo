@@ -1,92 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {storeFor,idle,createStore} from './shfwStore';
 import {useEffect, useRef, useSyncExternalStore} from 'react';
 import {bluetoothBridge} from '../service';
 import type {Fix} from '../../core/types';
 import {notifyRideNotice} from '../../services/rideNotice';
-import {readEvidence, WheelEvidence, WheelSampler} from './shfwCalibration';
-import {ShfwPreferences, readPreferences} from './shfwPreferences';
-import {shfwKey} from './shfwStorage';
+import {WheelSampler} from './shfwCalibration';
 import {SunsetTrigger} from './shfwSunset';
 import type {Pro2Controls} from './pro2Controls';
+export {clearShfwStores} from './shfwStore';
 
-interface LocalState {
-  preferences:ShfwPreferences;
-  evidence?:WheelEvidence;
-  ready:boolean;
-  saving:boolean;
-  error?:string;
-}
-const idle:LocalState={preferences:readPreferences(null),ready:false,saving:false};
-
-function createStore(serial:string) {
-  let state=idle, dirty=0;
-  let load:Promise<void>|undefined;
-  let persistence=Promise.resolve();
-  const listeners=new Set<()=>void>();
-  function update(patch:Partial<LocalState>) {
-    state={...state,...patch};
-    listeners.forEach(fn=>fn());
-  }
-  async function initialize(){
-    try {
-      const [preferences,calibration]=await Promise.all([shfwKey(serial,'preferences'),shfwKey(serial,'calibration')]);
-      const [prefs,evidence]=await Promise.all([AsyncStorage.getItem(preferences),AsyncStorage.getItem(calibration)]);
-      update({preferences:readPreferences(prefs),evidence:readEvidence(evidence),ready:true,error:undefined});
-    } catch {update({error:'Could not read scooter controls.'});}
-  }
-  function flush() {
-    if (!dirty) return persistence;
-    dirty=0;
-    const evidence=state.evidence;
-    persistence=persistence.then(async()=>{
-      const key=await shfwKey(serial,'calibration');
-      if (evidence) await AsyncStorage.setItem(key,JSON.stringify(evidence));
-      else await AsyncStorage.removeItem(key);
-    }).catch(()=>{dirty++; update({error:'Could not save scooter controls.'});});
-    return persistence;
-  }
-  return {
-    subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn);};},
-    getSnapshot:()=>state,
-    open(){
-      if (!state.ready && !load) load=initialize().finally(()=>{load=undefined;});
-    },
-    async save(patch:Partial<ShfwPreferences>) {
-      if (!state.ready || state.saving) return false;
-      const next=readPreferences(JSON.stringify({...state.preferences,...patch}));
-      update({saving:true,error:undefined});
-      try {
-        await AsyncStorage.setItem(await shfwKey(serial,'preferences'),JSON.stringify(next));
-        update({preferences:next});
-        return true;
-      } catch {
-        update({error:'Could not save scooter controls.'});
-        return false;
-      } finally {update({saving:false});}
-    },
-    record(evidence:WheelEvidence){
-      update({evidence});
-      if (++dirty>=6 || evidence.ratios.length===1) void flush();
-    },
-    reset(){
-      update({evidence:undefined});
-      dirty++;
-      void flush();
-    },
-    flush,
-  };
-}
-const stores=new Map<string,ReturnType<typeof createStore>>();
-function storeFor(serial:string) {
-  let store=stores.get(serial);
-  if (!store){store=createStore(serial);stores.set(serial,store);}
-  return store;
-}
-export async function clearShfwStores() {
-  await Promise.all([...stores.values()].map(s=>s.flush()));
-  stores.clear();
-}
 const noSubscription=()=>()=>{};
 const noController=()=>undefined;
 const noSettings=()=>idle;

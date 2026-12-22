@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {ControlLimits,readLimits,validLimit,defaultLimits} from './stationaryLimits';
 import {PROFILES} from './pro2ShfwLayout';
 
 export const PROFILE_ICONS = {
@@ -13,15 +14,14 @@ export const PROFILE_ICONS = {
 } as const;
 export type ProfileIcon = keyof typeof PROFILE_ICONS;
 export type ProfileLabel = {name:string;icon?:ProfileIcon};
-export interface ShfwPreferences {
+export interface ShfwPreferences extends ControlLimits {
   labels:readonly ProfileLabel[];
   autoLights:boolean;
   calibration:boolean;
-  wheelLimitKmh:number;
 }
-export const DEFAULT_WHEEL_LIMIT_KMH=2;
+export const DEFAULT_WHEEL_LIMIT_KMH=defaultLimits.wheelLimitKmh;
 export function validWheelLimit(value:unknown):value is number {
-  return typeof value==='number' && Number.isInteger(value) && value>=0 && value<=10;
+  return validLimit(value);
 }
 export function belowWheelLimit(speed:unknown,limit:number) {
   return validWheelLimit(limit)&&typeof speed==='number'&&Number.isFinite(speed)&&speed>=0&&
@@ -39,7 +39,7 @@ export function readPreferences(raw:string|null): ShfwPreferences {
   try {saved=JSON.parse(raw||'null');} catch { /* Missing and invalid settings opt out. */ }
   return {
     autoLights:saved?.autoLights===true,calibration:saved?.calibration===true,
-    wheelLimitKmh:validWheelLimit(saved?.wheelLimitKmh)?saved.wheelLimitKmh:DEFAULT_WHEEL_LIMIT_KMH,
+    ...readLimits(saved),
     labels:PROFILES.map(profile=>normalizeLabel(saved?.labels?.[profile-1])),
   };
 }

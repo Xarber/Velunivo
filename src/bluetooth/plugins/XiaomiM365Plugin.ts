@@ -29,8 +29,10 @@ export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufac
  const readDirect=async(target:number,reg:number,size:number)=>{const wire=mi?mi.encrypt(Uint8Array.from([target,1,reg,size])):encrypted?crypto!.encrypt(Uint8Array.from([0x3e,target,1,reg,size])):readPacket(target,reg,size);const body=await exchange(wire,b=>encrypted?b.length===size+4 && b[0]===(target===0x20?0x20:0x22) && b[1]===0x3e && b[2]===1 && b[3]===reg:b.length===size+3 && b[0]===(target===0x20?0x23:0x25) && b[1]===1 && b[2]===reg);return body.slice(encrypted?4:3);};
  let queue:Promise<unknown>=Promise.resolve();const serialized=<T,>(task:()=>Promise<T>):Promise<T>=>{const run=queue.then(task,task);queue=run.catch(()=>{});return run;};
  const read=(target:number,reg:number,size:number)=>serialized(()=>readDirect(target,reg,size));
- const setLocked=(locked:boolean,allowed?:()=>boolean)=>serialized(async()=>{
-  const speed=decodeRead(0x23,0xb4,await readDirect(0x20,0xb4,16)).fields.speed?.value;if(!withinLockSpeed(speed))throw new Error(LOCK_SPEED_HINT);
+ const setLocked=(locked:boolean,allowed?:()=>boolean,maximumKmh?:number)=>serialized(async()=>{
+  const updateSpeed=decodeRead(0x23,0xb4,await readDirect(0x20,0xb4,16));
+  ctx.emit(updateSpeed);
+  if(!withinLockSpeed(updateSpeed.fields.speed?.value,maximumKmh))throw new Error(LOCK_SPEED_HINT);
   if(closed||ctx.signal?.aborted||allowed&&!allowed())throw new Error('Connection cancelled');
   const command=locked?0x70:0x71,wire=mi?mi.encrypt(Uint8Array.from([0x20,3,command,1,0])):encrypted?crypto!.encrypt(Uint8Array.from([0x3e,0x20,3,command,1,0])):lockPacket(locked);
   // Some firmware omits write acknowledgements: always verify the actual ESC status afterwards.
@@ -67,13 +69,17 @@ export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufac
   wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
  }) : undefined;
  const unavailable=new Map<number,number>();let tick=0,lastSignal=0,proximity=false;
- async function cycle(){if(closed)return;try{const request=scheduledRead(tick++);if(Date.now()-(unavailable.get(request.reg) ?? 0)>=60000){try{const data=await read(request.target,request.reg,request.size);verboseDiagnostic('bluetooth','read-response',{target:request.target,register:request.reg,bytes:Array.from(data)});ctx.emit(decodeRead(request.target===0x20?0x23:0x25,request.reg,data));if(request.reg===0xb4){failures=0;lastControllerResponse=Date.now();}}catch(error){diagnostic('bluetooth','read-failed',{target:request.target,register:request.reg,error:error instanceof Error?error.message:'Read failed'});if(request.reg!==0xb4)unavailable.set(request.reg,Date.now());else if(++failures>=5&&Date.now()-lastControllerResponse>=20000){await link.disconnect();return;}}}if(!closed && (proximity?Date.now()-lastSignal>=1200:tick%10===0)){
+ async function cycle(){if(closed)return;try{const request=scheduledRead(tick++);if(Date.now()-(unavailable.get(request.reg) ?? 0)>=60000){try{const data=await read(request.target,request.reg,request.size);verboseDiagnostic('bluetooth','read-response',{target:request.target,register:request.reg,bytes:Array.from(data)});ctx.emit(decodeRead(request.target===0x20?0x23:0x25,request.reg,data));if(request.reg===0xb4){failures=0;lastControllerResponse=Date.now();}}catch(error){diagnostic('bluetooth','read-failed',{target:request.target,register:request.reg,error:error instanceof Error?error.message:'Read failed'});if(request.reg!==0xb4){if(request.reg!==0xb2)unavailable.set(request.reg,Date.now());}else if(++failures>=5&&Date.now()-lastControllerResponse>=20000){await link.disconnect();return;}}}if(!closed && (proximity?Date.now()-lastSignal>=1200:tick%10===0)){
    lastSignal=Date.now();
    const signal=await link.readRSSI();
    if(!closed&&signal!==null&&signal>=-126&&signal<0&&Date.now()-lastSignal<3000)
-     ctx.emit({fields:{signal:{value:signal,timestamp:lastSignal,source:'vehicle',unit:'dBm'}}});
+     ctx.emit({fields:{signal:{value:signal,timestamp:Date.now(),source:'vehicle',unit:'dBm'}}});
   }}catch{/* disconnection is owned by bridge */}if(!closed && shfw)void shfw.poll();if(!closed)poll=setTimeout(()=>void cycle(),350);}
  poll=setTimeout(()=>void cycle(),350);
- return {shfw,setProximityMonitoring:mi||encrypted?(enabled:boolean)=>{proximity=enabled;}:undefined,identity:{serial:serialText,firmware,model:'Xiaomi M365 family'},capabilities,close,setLocked,refreshTelemetry:async()=>{ctx.emit(decodeRead(0x23,0xb4,await read(0x20,0xb4,16)));}} satisfies ProtocolSession;
+ return {shfw,setProximityMonitoring:mi||encrypted?(enabled:boolean)=>{proximity=enabled;}:undefined,identity:{serial:serialText,firmware,model:'Xiaomi M365 family'},capabilities,close,setLocked,refreshTelemetry:async()=>{
+   ctx.emit(decodeRead(0x23,0xb4,await read(0x20,0xb4,16)));
+   // Status is a separate register. Missing status must not discard a valid speed.
+   if(!closed)try{ctx.emit(decodeRead(0x23,0xb2,await read(0x20,0xb2,2)));}catch{diagnostic('bluetooth','lock-status-unavailable');}
+  }} satisfies ProtocolSession;
  }catch(e){await close();throw e;}
  }};

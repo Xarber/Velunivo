@@ -143,4 +143,10 @@ export async function syncVehicleActivity(props?:NavigationActivity){
 export function hasVehicleActivity(){
  try{return !!availableVehicle();}catch{return false;}
 }
-export function observeVehicleAction(_fn:(target:string)=>void){return ()=>{};}
+export function observeVehicleAction(fn:(target:string,tapped:number)=>Promise<void>){
+ let active=true,release:(()=>void)|undefined;
+ void import('./vehicleIntent').then(({observeIntent})=>{
+   if(active)release=observeIntent(fn);
+ }).catch(()=>{lastActivityError='Vehicle action listener unavailable';});
+ return ()=>{active=false;release?.();};
+}

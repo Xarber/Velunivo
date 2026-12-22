@@ -3,7 +3,7 @@ import {Ionicons} from '@expo/vector-icons';
 import React,{useEffect,useState} from 'react';
 import {View} from 'react-native';
 import type {BridgeSnapshot} from '../bluetooth/types';
-import {signalReading} from '../bluetooth/plugins/proximityPolicy';
+import {NEAR_DBM,signalReading} from '../bluetooth/plugins/proximityPolicy';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
 import {usePalette} from './ui';
@@ -27,7 +27,7 @@ export default function VehicleSignalMeter({snapshot,id}:{snapshot:BridgeSnapsho
     <Text style={{flex:1,color:p.muted,fontSize:14}}>{label}</Text>
     <Text style={{color:p.text,fontVariant:['tabular-nums']}}>{value}</Text>
     <View style={{flexDirection:'row',alignItems:'flex-end',gap:3}}>
-      {[-126,-87,-75,-60,-43].map((level,i)=><View key={level} style={{
+      {[-126,-87,-75,-65,NEAR_DBM].map((level,i)=><View key={level} style={{
         borderRadius:2,width:4,height:5+3*i,backgroundColor:reading.value>=level?p.accent:p.line,
       }}/>)}
     </View>

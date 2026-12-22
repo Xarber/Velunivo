@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type {SavedPlace} from '../../core/places';
 import type {BluetoothVehicleBridge} from '../bridge';
-import {lockSpeedAllowed} from './m365ControlPolicy';
-import {canAct,isTrustedStop,Position,ProximityDetector,ProximitySettings,signalReading} from './proximityPolicy';
+import {lockReading,lockSpeedAllowed,speedExpiry} from './m365ControlPolicy';
+import {canAct,resolveTrustedStop,trustedStopStatus,Position,ProximityDetector,ProximitySettings,signalReading,SIGNAL_WINDOW} from './proximityPolicy';
 
 type Entry={value:ProximitySettings;ready:boolean;saving:boolean};
 type Store={
@@ -16,6 +16,8 @@ type Options={
   onRideChange(listener:()=>void):()=>void;
   position(since:number):Position|undefined;
   places():Promise<readonly SavedPlace[]>;
+  refreshPosition?(since:number):Promise<Position|undefined>;
+  uncertain?():void;
   failed():void;
   report(event:string):void;
   signal?(timestamp:number):void;
@@ -33,7 +35,7 @@ export function installProximityMonitor(
     const detector=new ProximityDetector();
     let live=true,busy=false,started=false,parked:Position|undefined;
     let state:Entry|undefined;
-    let hasSignal=false,epoch=0;
+    let hasSignal=false,epoch=0,lastProbe=0,probing=false;
     function inspect(){
       if(!live)return;
       const next=store.get();
@@ -48,11 +50,19 @@ export function installProximityMonitor(
       }
       if(!started||busy)return;
       const snapshot=bridge.getSnapshot();
-      const signal=signalReading(snapshot,id,Date.now(),3500);
+      const now=Date.now();
+      const signal=signalReading(snapshot,id,now,SIGNAL_WINDOW);
       if(signal)options.signal?.(signal.timestamp);
       if(!signal&&hasSignal){hasSignal=false;options.report('signal-unavailable');}
       if(signal&&!hasSignal){hasSignal=true;options.report('fresh-signal');}
-      if(!signal||!lockSpeedAllowed(snapshot))parked=undefined;
+      // Core Bluetooth can wake us on a radio event before JS timers run.
+      // One probe refreshes the session. A missing reply never permits a write.
+      if(signal&&session.refreshTelemetry&&!probing&&now-lastProbe>=5000&&
+        ((speedExpiry(snapshot)??0)<now||lockReading(snapshot,now)===undefined)){
+        probing=true;lastProbe=now;
+        void session.refreshTelemetry().catch(()=>options.report('speed-unavailable')).finally(()=>{probing=false;});
+      }
+      if(!signal||!lockSpeedAllowed(snapshot,now,true,true))parked=undefined;
       else if(signal.value>=-74)parked=options.position(snapshot.connectedAt??Infinity)??parked;
       const action=detector.observe(snapshot,id);
       if(!action||!(action==='lock'?next.value.lockFar:next.value.unlockNear))return;
@@ -67,13 +77,23 @@ export function installProximityMonitor(
       void (async()=>{
         const checkPlaces=action==='lock'&&next.value.trusted.some(t=>t.proximity);
         const places=checkPlaces?await options.places():[];
-        const eligible=()=>{
-          if(!valid())return false;
-          const position=parked&&Date.now()-parked.timestamp<=30000?parked:options.position(connection??Infinity);
-          return !checkPlaces||!isTrustedStop(next.value,places,position,true);
-        };
+        let stillOutside=()=>true;
+        if(checkPlaces){
+          if(!valid())return;
+          const since=connection??Infinity;
+          // Prefer the point measured while the phone was still by the scooter.
+          const check=await resolveTrustedStop(next.value,places,parked??options.position(since),true,
+            async()=>options.refreshPosition?.(since));
+          if(!valid()){options.report('skipped');return;}
+          if(check.status!=='outside'){
+            if(check.status==='uncertain')options.uncertain?.();
+            options.report('skipped');return;
+          }
+          stillOutside=()=>trustedStopStatus(next.value,places,check.position,true)==='outside';
+        }
+        const eligible=()=>valid()&&stillOutside();
         if(!eligible()){options.report('skipped');return;}
-        await bridge.setLocked(id,action==='lock',eligible);
+        await bridge.setLocked(id,action==='lock',eligible,true);
         options.report(action+'-confirmed');
       })().catch(()=>{
         if(live&&epoch===requestedAtEpoch){options.report('command-failed');options.failed();}

@@ -10,13 +10,20 @@ import {notifyRejectedPairing,notifyRideEvent} from './localNotifications';
 import {handleRidingPromptLock,retryRejectedPairing} from './ridingPrompt';
 import {observeVehicleAction,syncVehicleActivity} from './useNavigationActivity';
 import {t} from '../i18n/core';
+import {diagnostic} from '../core/diagnosticEvents';
 
-export function handleVehicleAction(target:string){
+export async function handleVehicleAction(target:string,tapped=Date.now()){
  if(target.startsWith('vehicle-retry:')){
   let id:string;try{id=decodeURIComponent(target.slice('vehicle-retry:'.length));}catch{return;}
-  void retryRejectedPairing(id).catch(()=>{}); // The persistent pairing banner remains actionable.
+  await retryRejectedPairing(id).catch(()=>{}); // The persistent pairing banner remains actionable.
  }else if(/^ride-prompt:(lock|unlock):/.test(target)){
-  void handleRidingPromptLock(target).catch(()=>notifyRideEvent('vehicle-control-failed','Vehicle control failed',t('The scooter did not confirm the lock change. Check it before leaving.')));
+  try{
+   await handleRidingPromptLock(target,tapped);
+   diagnostic('bluetooth','activity-lock-confirmed');
+  }catch{
+   diagnostic('bluetooth','activity-lock-unconfirmed');
+   await notifyRideEvent('vehicle-control-failed','Vehicle control failed',t('The scooter did not confirm the lock change. Check it before leaving.'));
+  }
  }
 }
 

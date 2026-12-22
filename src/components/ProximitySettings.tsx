@@ -56,7 +56,7 @@ export default function ProximitySettings({id}:{id:string}){
             onValueChange={on=>toggle(key,on)} trackColor={{true:p.accent}}/>
         </View>)}
       {!switchable&&<Text style={[s.note,{color:p.muted}]}>Connect a paired scooter with authenticated Bluetooth to enable proximity controls.</Text>}
-      <Text style={[s.note,{color:p.muted}]}>Works outside rides, including in the background when fresh signal readings are available. Stay connected at 2 km/h or less.</Text>
+      <Text style={[s.note,{color:p.muted}]}>Works outside rides while connected. The signal must stay strong or weak for several readings.</Text>
       <Text style={[s.note,{color:p.dark?'#FFB56D':'#994200'}]}>{caution}</Text>
     </View>}
     <View style={[styles.card,{backgroundColor:p.card}]}>
@@ -64,7 +64,7 @@ export default function ProximitySettings({id}:{id:string}){
         <Ionicons name="location-outline" size={22} color={p.accent}/>
         <Text style={[s.title,{color:p.text}]}>Trusted places</Text>
       </View>
-      <Text style={[s.note,{color:p.muted}]}>Skip automatic locking here when a ride ends. Without a recent, accurate location inside the radius, locking still applies.</Text>
+      <Text style={[s.note,{color:p.muted}]}>Skip locking here when a ride ends. If a fresh location is inconclusive, check and lock the scooter yourself.</Text>
       {value.trusted.map(rule=>{
         const {placeId}=rule;
         const place=places.find(p=>p.id===placeId);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import Slider from '@react-native-community/slider';
+import {StationarySettings,StationarySlider} from './StationaryControls';
 import {freshReading} from '../bluetooth/telemetry';
 import {Ionicons} from '@expo/vector-icons';
 import React,{useState} from 'react';
@@ -9,7 +9,7 @@ import {belowWheelLimit,PROFILE_ICONS,ProfileIcon,ProfileLabel} from '../bluetoo
 import {confirmedCaps,MODES,ProfileNumber,SpeedMode,validDiameter} from '../bluetooth/plugins/pro2ShfwLayout';
 import {REQUIRED_PAIRS,wheelSuggestion} from '../bluetooth/plugins/shfwCalibration';
 import {useShfw} from '../bluetooth/plugins/useShfw';
-import {safeStationary} from '../bluetooth/plugins/m365ControlPolicy';
+import {withinStationarySpeed} from '../bluetooth/plugins/stationaryLimits';
 import {useBluetoothVehicle} from '../bluetooth/react';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
@@ -79,7 +79,7 @@ function LabelEditor({profile,labels,store,saving}:{profile:ProfileNumber;labels
   </>;
 }
 
-function SpeedEditor({profile,hardware,state,disabled}:Context & {profile:ProfileNumber}) {
+function SpeedEditor({profile,hardware,state,disabled,limit}:Context & {profile:ProfileNumber;limit:number}) {
   const p=usePalette(),[editing,setEditing]=useState<{mode:SpeedMode;before:number;next:number}>();
   if (!state.limits) return null;
   const limits=state.limits[profile-1];
@@ -110,33 +110,12 @@ function SpeedEditor({profile,hardware,state,disabled}:Context & {profile:Profil
           </View>
           <Button title={t('Save speed limit')+' · '+editing.next+' km/h'} icon="checkmark"
             loading={state.busy==='speed'} disabled={disabled||editing.next===editing.before||editing.before!==limits[mode]}
-            onPress={()=>void hardware.setLimit(profile,mode,editing.before,editing.next).then(()=>setEditing(undefined)).catch(()=>{})}/>
+            onPress={()=>void hardware.setLimit(profile,mode,editing.before,editing.next,limit).then(()=>setEditing(undefined)).catch(()=>{})}/>
         </MotionView>}
       </View>;
     })}
     <Note>These limits change the scooter. Your route planning settings stay the same.</Note>
   </>;
-}
-
-function WheelThreshold({store,local,disabled}:{store:Store;local:ReturnType<typeof useShfw>['local'];disabled:boolean}) {
-  const p=usePalette();
-  const [preview,setPreview]=useState<number>();
-  const limit=local.preferences.wheelLimitKmh;
-  const shown=preview??limit;
-  const text=shown===0?t('Stationary'):shown+' km/h';
-  return <View style={[s.group,{backgroundColor:p.bg}]}>
-    <View style={s.row}>
-      <Text style={{flex:1,fontWeight:'600',color:p.text}}>Wheel adjustment limit</Text>
-      <Text style={{fontWeight:'700',color:p.accent}}>{text}</Text>
-    </View>
-    <Slider minimumValue={0} maximumValue={10} step={1} value={limit}
-      accessibilityLabel={t('Wheel adjustment limit')} accessibilityValue={{min:0,max:10,now:shown,text}}
-      minimumTrackTintColor={p.accent} maximumTrackTintColor={p.line} thumbTintColor={p.accent}
-      style={{width:'100%',height:44}} disabled={disabled||local.saving||!local.ready}
-      onValueChange={n=>setPreview(Math.round(n))}
-      onSlidingComplete={n=>void store.save({wheelLimitKmh:Math.round(n)}).finally(()=>setPreview(undefined))}/>
-    <Note>Wheel edits require a lower speed. Choose zero to require a full stop. This does not change motor start speed.</Note>
-  </View>;
 }
 
 function WheelEditor({hardware,state,disabled,store,local}:Context & {store:Store;local:ReturnType<typeof useShfw>['local']}) {
@@ -167,7 +146,8 @@ function WheelEditor({hardware,state,disabled,store,local}:Context & {store:Stor
         <Ionicons name="refresh-outline" size={18} color={p.accent}/><Text style={{color:p.accent,fontWeight:'600'}}>Restart calibration</Text>
       </PressMotion>}
     </MotionView>}
-    <WheelThreshold store={store} local={local} disabled={!!state.busy}/>
+    <StationarySlider store={store} local={local} setting="wheelLimitKmh" disabled={!!state.busy}/>
+    <Note>Wheel edits require a lower speed. Choose zero to require a full stop. This does not change motor start speed.</Note>
     <Field label={t('Diameter in inches')} keyboardType="decimal-pad" maxLength={4} value={text} onChangeText={setInput}/>
     {!valid&&<Text accessibilityRole="alert" style={{color:p.dark?'#FFB56D':'#994200'}}>Enter 5.0 to 20.0 inches in steps of 0.1.</Text>}
     <Note>Changing wheel diameter affects reported speed and distance. Check your tire size before saving.</Note>
@@ -184,7 +164,10 @@ export default function ShfwSettings({id}:{id:string}) {
   const {hardware,state,store,local}=useShfw(id);
   const [target,setTarget]=useState<ProfileNumber>();
   const ready=!!state && state.status==='ready' && !state.recovery;
-  const stopped=safeStationary(scooter) && scooter.fields.charging?.value!==true;
+  const limit=local.preferences.speedLimitKmh;
+  const speed=scooter.fields.speed;
+  const stopped=local.ready&&!local.saving&&speed?.unit==='m/s'&&speed.source==='vehicle'&&
+    speed.timestamp>=(scooter.connectedAt??Infinity)&&withinStationarySpeed(speed.value,limit)&&scooter.fields.charging?.value!==true;
   const editing=target??state?.active??1;
   const wheelSpeed=freshReading(scooter.fields,'speed');
   const wheelAllowed=local.ready && !local.saving && !state?.busy && scooter.fields.charging?.value!==true &&
@@ -192,6 +175,7 @@ export default function ShfwSettings({id}:{id:string}) {
   const labels=local.preferences.labels;
   const disabled=!stopped||!!state?.busy;
   return <>
+    {store&&<StationarySettings store={store} local={local} disabled={!!state?.busy}/>}
     <View style={[styles.card,{backgroundColor:p.card}]}>
       <Header title={t('SHFW profiles')} icon="options-outline">
         {hardware && state?.status!=='unsupported' && <IconButton icon="refresh-outline" label={t('Refresh')}
@@ -206,8 +190,9 @@ export default function ShfwSettings({id}:{id:string}) {
         <ShfwProfilePicker label={t('Profile to edit')} value={editing} labels={labels} onSelect={setTarget} disabled={!!state.busy}/>
         <Note>Select a profile to edit it. Switch profiles in Ride controls.</Note>
         <LabelEditor key={editing} profile={editing} labels={labels} store={store} saving={!local.ready||local.saving}/>
+        <StationarySlider store={store} local={local} setting="speedLimitKmh" disabled={!!state.busy}/>
         {!stopped && <Note>Stop and unplug the scooter before changing speed limits.</Note>}
-        <SpeedEditor key={'limit-'+editing} profile={editing} hardware={hardware} state={state} disabled={disabled}/>
+        <SpeedEditor limit={limit} key={'limit-'+editing} profile={editing} hardware={hardware} state={state} disabled={disabled}/>
       </>}
       {!!local.error && <Text accessibilityRole="alert" style={{color:p.text}}>{local.error}</Text>}
     </View>

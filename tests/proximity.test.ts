@@ -30,7 +30,9 @@ test('lock boundary is inclusive in controls, proximity and the native prompt. C
     assert.equal(!!ridingPromptProps(s,'one',t).promptLockEnabled,ok);
     if(kmh===2)assert.equal(safeStationary(s,t),false);
   }
-  assert(!lockSpeedAllowed(snapshot(t),t+3001));
+  assert(lockSpeedAllowed(snapshot(t),t+15000));
+  assert(!lockSpeedAllowed(snapshot(t),t+15001));
+  assert(!lockSpeedAllowed(snapshot(t,-90,false,.01),t+3001));
   assert(!lockSpeedAllowed(snapshot(t),t-1));
   assert(!lockSpeedAllowed({...snapshot(t),connectedAt:t+1},t+5));
   for (const change of [{source:'gps' as const},{unit:'%' as const},{value:true}]){

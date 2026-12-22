@@ -4,11 +4,14 @@ import {restorePlaces} from '../core/places';
 import {diagnostic} from '../core/diagnosticEvents';
 import {isRideLocked,subscribeRideLock} from '../services/rideLock';
 import {notifyRideNotice} from '../services/rideNotice';
+import {requestParkingLocation} from '../services/parkingLocation';
+import {parkingUncertain} from '../services/parkingNotice';
 import {recentVehiclePosition} from '../services/vehiclePosition';
 import {getProximityStore,savedProximity} from './plugins/proximity';
 import {installProximityMonitor} from './plugins/proximityMonitor';
 import {createProximityWake} from './plugins/proximityWake';
 import {restoreBluetoothPreferences} from './preferences';
+import {storeFor} from './plugins/shfwStore';
 import {shfwJournal} from './plugins/shfwStorage';
 import * as Crypto from 'expo-crypto';
 import { BluetoothVehicleBridge } from './bridge';
@@ -20,7 +23,7 @@ import {takePendingKey} from './accountKeyCache';
 import { associationStorage,lockedCredentialAccessEnabled } from './persistence';
 export const registry=new PluginRegistry().register(XiaomiM365Plugin).register(SimulatorPlugin);
 export const bluetoothBridge=new BluetoothVehicleBridge(registry,transport,associationStorage,n=>Crypto.getRandomBytes(n),shfwJournal,
-  id=>takePendingKey(id,lockedCredentialAccessEnabled));
+  id=>takePendingKey(id,lockedCredentialAccessEnabled),storeFor);
 // Includes automatically re-established connections. Discovery never starts a recovery.
 bluetoothBridge.subscribe(()=>{
  const id=bluetoothBridge.getSnapshot().vehicleId;
@@ -56,6 +59,8 @@ if(Platform.OS!=='web'){
     riding:isRideLocked,
     onRideChange:subscribeRideLock,
     position:recentVehiclePosition,
+    refreshPosition:requestParkingLocation,
+    uncertain:parkingUncertain,
     places:async()=>restorePlaces(await AsyncStorage.getItem('places-v1')),
     failed:()=>notifyRideNotice({title:'Vehicle control failed',message:'The scooter did not confirm the lock change. Check it before leaving.'}),
     report,

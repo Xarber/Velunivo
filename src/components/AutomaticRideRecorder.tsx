@@ -1,6 +1,6 @@
 import {vehicleActivityProps} from '../core/vehicleActivity';
 import {currentActivityExtras} from '../services/activityExtras';
-import {handleVehicleAction,useVehicleStatus} from '../services/useVehicleStatus';
+import {useVehicleStatus} from '../services/useVehicleStatus';
 import {publishAutomaticRecordingView} from '../services/automaticRecordingView';
 import {wakeRegistrationDecision} from '../core/bluetoothStartup';
 import {canPairVehicle} from '../bluetooth/policy';
@@ -152,9 +152,8 @@ export default function AutomaticRideRecorder(){
   if(Platform.OS!=='ios')return;let alive=true,sub:{remove():void}|undefined;
   void import('expo-widgets').then(({addUserInteractionListener})=>{if(!alive)return;sub=addUserInteractionListener(event=>{if(!n.liveActivities||!Number.isFinite(event.timestamp)||Math.abs(Date.now()-event.timestamp)>120000||
      (event.source!=='VelunivoRidingPrompt'&&event.source!=='VelunivoVehicle'))return;
-    if(event.source==='VelunivoVehicle'&&event.target?.startsWith('vehicle-retry:')){handleVehicleAction(event.target);return;}
     if(isRideLocked())return;
-    if(event.target?.startsWith('ride-prompt:lock:')||event.target?.startsWith('ride-prompt:unlock:')){handleVehicleAction(event.target);return;}if(event.target==='ride-prompt:record'){void stopRidingPromptActivity();requestRecordingStart();router.push('/offline/record-trip');}else if(event.target==='ride-prompt:search'){void stopRidingPromptActivity();router.push('/?plan=1');}});}).catch(()=>{});
+    if(event.target==='ride-prompt:record'){void stopRidingPromptActivity();requestRecordingStart();router.push('/offline/record-trip');}else if(event.target==='ride-prompt:search'){void stopRidingPromptActivity();router.push('/?plan=1');}});}).catch(()=>{});
   return()=>{alive=false;sub?.remove();};
  },[n.liveActivities]);
  return null;

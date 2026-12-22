@@ -3,7 +3,7 @@ import { distance } from '../../core/geo';
 import type { SavedPlace } from '../../core/places';
 import type { Fix } from '../../core/types';
 import type { BridgeSnapshot } from '../types';
-import { m365ControlsAvailable, lockSpeedAllowed } from './m365ControlPolicy';
+import { m365ControlsAvailable, lockSpeedAllowed, lockReading } from './m365ControlPolicy';
 
 export const TRUST_RADII = [30, 50, 100, 200, 500] as const;
 export type TrustedStop = {placeId:string; radius:number; proximity:boolean};
@@ -25,15 +25,38 @@ export function readProximity(raw:string|null):ProximitySettings {
 }
 
 export type Position=Pick<Fix,'coordinate'|'accuracy'|'timestamp'>;
-export function isTrustedStop(settings:ProximitySettings,places:readonly SavedPlace[],fix:Position|undefined,
-                              forProximity:boolean,now=Date.now()) {
-  if (!fix || !(fix.timestamp<=now && now-fix.timestamp<=30000 && fix.accuracy>0 && fix.accuracy<=50)) return false;
-  return settings.trusted.some(({placeId,radius,proximity})=>{
-    if (forProximity&&!proximity) return false;
+export type StopStatus='inside'|'outside'|'uncertain';
+
+/** Use both edges of the accuracy circle. Neither a missing fix nor an
+ * overlapping circle establishes that the scooter is outside a trusted place. */
+export function trustedStopStatus(settings:ProximitySettings,places:readonly SavedPlace[],fix:Position|undefined,
+                                  forProximity:boolean,now=Date.now()):StopStatus {
+  let result:StopStatus='outside';
+  for(const {placeId,radius,proximity} of settings.trusted){
+    if(forProximity&&!proximity)continue;
     const place=places.find(p=>p.id===placeId);
-    // An uncertain position on a boundary cannot silently exempt a whole street.
-    return !!place && distance(place.coordinate,fix.coordinate)+fix.accuracy<=radius;
-  });
+    if(!place)continue; // Removing a saved place removes its exception.
+    if(!fix||!(fix.timestamp<=now&&now-fix.timestamp<=30000&&fix.accuracy>0&&fix.accuracy<=50)||
+       !(Math.abs(fix.coordinate[0])<=180&&Math.abs(fix.coordinate[1])<=90))return 'uncertain';
+    const meters=distance(place.coordinate,fix.coordinate);
+    if(meters+fix.accuracy<=radius)return 'inside';
+    if(!Number.isFinite(meters)||meters-fix.accuracy<=radius)result='uncertain';
+  }
+  return result;
+}
+export function isTrustedStop(settings:ProximitySettings,places:readonly SavedPlace[],fix:Position|undefined,
+                              forProximity:boolean,now=Date.now()){
+  return trustedStopStatus(settings,places,fix,forProximity,now)==='inside';
+}
+
+export async function resolveTrustedStop(settings:ProximitySettings,places:readonly SavedPlace[],
+                                         cached:Position|undefined,forProximity:boolean,
+                                         refresh:()=>Promise<Position|undefined>){
+  let position=cached;
+  if(trustedStopStatus(settings,places,position,forProximity)==='uncertain'){
+    position=await refresh().catch(()=>undefined);
+  }
+  return {position,status:trustedStopStatus(settings,places,position,forProximity)};
 }
 
 // dBm describes a radio measurement, never a distance or an identity.
@@ -45,23 +68,21 @@ export function signalReading(snapshot:BridgeSnapshot,vehicleId:string,now=Date.
   return {value:r.value,timestamp:r.timestamp};
 }
 
-const NEAR=-43, FAR=-88;
+// A near transition is measured in dBm, not a percent of a guessed distance.
+// Require 10 dB of separation so a jittering radio cannot undo a manual lock.
+export const NEAR_DBM=-55;
+const NEAR=NEAR_DBM, FAR=-88;
+export const SIGNAL_WINDOW=5000;
 export type ProximityAction='lock'|'unlock';
 function inZone(value:number,action:ProximityAction){return action==='lock'?value<=FAR:value>=NEAR;}
-function lockReading(s:BridgeSnapshot,now:number) {
-  const lock=s.extensions.locked;
-  if(lock?.source==='vehicle'&&lock.unit==='boolean'&&typeof lock.value==='boolean'&&
-     lock.timestamp>=(s.connectedAt??Infinity)&&lock.timestamp<=now&&now-lock.timestamp<=9000)return lock.value;
-}
-
 export function canAct(s:BridgeSnapshot,id:string,action:ProximityAction,now=Date.now()) {
-  const r=signalReading(s,id,now,3500);
-  return !!r&&inZone(r.value,action)&&m365ControlsAvailable(s,id)&&lockSpeedAllowed(s,now)&&
+  const r=signalReading(s,id,now,SIGNAL_WINDOW);
+  return !!r&&inZone(r.value,action)&&m365ControlsAvailable(s,id)&&s.controlLimits!==null&&lockSpeedAllowed(s,now,action==='lock',true)&&
     s.fields.speed!.timestamp>=(s.connectedAt??Infinity)&&lockReading(s,now)===(action==='unlock');
 }
 
 /** One detector per authenticated connection. Require a transition, then three
- * distinct low-speed samples. A held signal never undoes a manual override.
+ * distinct signal samples at low speed. A held signal never undoes a manual override.
  * No pending action survives disconnection, stale speed or an active ride. */
 export class ProximityDetector {
   private last=0;
@@ -71,26 +92,26 @@ export class ProximityDetector {
   private approached=false;
   private departed=false;
   private connectedAt?:number;
-  private lastSpeed=0;
   reset(){
-    this.last=this.since=this.count=this.lastSpeed=0;
+    this.last=this.since=this.count=0;
     this.approached=this.departed=false;
     this.pending=this.connectedAt=undefined;
   }
   observe(snapshot:BridgeSnapshot,id:string,now=Date.now()):ProximityAction|undefined {
-    const reading=signalReading(snapshot,id,now,3500);
+    const reading=signalReading(snapshot,id,now,SIGNAL_WINDOW);
     if (!reading||!m365ControlsAvailable(snapshot,id)) {this.reset();return;}
-    if(this.connectedAt!==snapshot.connectedAt||reading.timestamp-this.last>3500) this.reset();
+    if(this.connectedAt!==snapshot.connectedAt||reading.timestamp-this.last>SIGNAL_WINDOW) this.reset();
     this.connectedAt=snapshot.connectedAt;
-    if (!lockSpeedAllowed(snapshot,now)) {
+    const locked=lockReading(snapshot,now);
+    if(snapshot.controlLimits===null||locked===undefined||!lockSpeedAllowed(snapshot,now,!locked,true)){
       this.count=0; this.pending=undefined;
       return;
     }
-    const speedTime=snapshot.fields.speed!.timestamp;
-    if(reading.timestamp<=this.last||speedTime<=this.lastSpeed)return;
+    // A parked scooter may send several independent RSSI readings between
+    // speed updates. Never count an old RSSI twice, even on a new speed event.
+    if(reading.timestamp<=this.last)return;
     this.last=reading.timestamp;
-    this.lastSpeed=speedTime;
-    if(reading.value<=NEAR-14) this.departed=true;
+    if(reading.value<=NEAR-10) this.departed=true;
     if(reading.value>=FAR+14) this.approached=true;
     const action=this.approached&&inZone(reading.value,'lock')?'lock':
       this.departed&&inZone(reading.value,'unlock')?'unlock':undefined;

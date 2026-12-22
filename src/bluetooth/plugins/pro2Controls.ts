@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {extendedRange,validLimit,withinStationarySpeed} from './stationaryLimits';
 import {belowWheelLimit,DEFAULT_WHEEL_LIMIT_KMH} from './shfwPreferences';
 import {decodeRead} from './m365Packets';
 import {confirmedCaps, Limits, MODES, profileNumber, ProfileNumber, PROFILES, SHFW, SpeedMode, validDiameter} from './pro2ShfwLayout';
@@ -107,21 +108,25 @@ export function createPro2Controls(io:Pro2Transport) {
     update({limits});
   }
 
-  async function guard(setting:boolean,wheelLimit?:number) {
+  async function guard() {
     online();
     const identity = await io.readOrdinary(0x20,0x10,14);
     requireState(identity.length === 14 && String.fromCharCode(...identity).replace(/\0/g,'') === io.serial,closed);
     await firmware();
     const bms = await io.readOrdinary(0x22,0x30,2);
     requireState(decodeRead(0x25,0x30,bms).fields.charging?.value === false, 'Unplug the scooter before using these controls.');
-    if (setting) {
-      const frame = decodeRead(0x23,0xb4,await io.readOrdinary(0x20,0xb4,16)).fields;
-      const speed = frame.speed?.value;
-      requireState(typeof frame.batteryPercent?.value === 'number' && frame.batteryPercent.value <= 100,stopped);
-      if (wheelLimit!==undefined)
-        requireState(belowWheelLimit(speed,wheelLimit),'Slow down below your wheel adjustment limit.');
-      else requireState(typeof speed === 'number' && speed >= 0 && speed <= .15,stopped);
-    }
+    online();
+  }
+
+  // Read speed after the target word has been checked and immediately before
+  // writing. Profile and light commands never use this stationary interlock.
+  async function checkSettingSpeed(limit:number,wheel:boolean){
+    const frame=decodeRead(0x23,0xb4,await io.readOrdinary(0x20,0xb4,16)).fields;
+    const speed=frame.speed?.value;
+    requireState(typeof frame.batteryPercent?.value==='number'&&frame.batteryPercent.value<=100,stopped);
+    requireState(validLimit(limit,extendedRange.maximum()),stopped);
+    if(wheel)requireState(belowWheelLimit(speed,limit),'Slow down below your wheel adjustment limit.');
+    else requireState(withinStationarySpeed(speed,limit),stopped);
     online();
   }
 
@@ -168,7 +173,7 @@ export function createPro2Controls(io:Pro2Transport) {
       // A late or conflicting preference may be intentional. Require an
       // explicit review before clearing just our flag in that case.
       requireState(manual || (age >= 0 && age <= recoveryWindow && current === (record.before | SHFW.alwaysOn)),interrupted);
-      await guard(false);
+      await guard();
       const fresh = await word(address);
       requireState(fresh === current,interrupted);
       await write(address,fresh & ~SHFW.alwaysOn);
@@ -195,7 +200,7 @@ export function createPro2Controls(io:Pro2Transport) {
     return operate('profile',()=>io.serialize(async()=>{
       requireState(profileNumber(profile),changed);
       const expected = state.active;
-      await guard(false);
+      await guard();
       const current = await active();
       if (current === profile) return;
       requireState(current===expected,changed);
@@ -204,14 +209,15 @@ export function createPro2Controls(io:Pro2Transport) {
     }));
   }
 
-  async function setLimit(profile:ProfileNumber, mode:SpeedMode, expected:number, kmh:number) {
+  async function setLimit(profile:ProfileNumber, mode:SpeedMode, expected:number, kmh:number,limit=0) {
     return operate('speed',()=>io.serialize(async()=>{
       requireState(profileNumber(profile) && MODES.includes(mode) && state.limits &&
         state.limits[profile-1][mode] === expected && confirmedCaps(state.limits).includes(kmh),changed);
-      await guard(true);
+      await guard();
       const address = SHFW.limit(profile,mode);
       const current = await word(address);
       requireState((current & 255) === expected,changed);
+      await checkSettingSpeed(limit,false);
       if (kmh !== expected) await write(address,(current & 0xff00) | kmh);
       await speeds();
       requireState(state.limits[profile-1][mode] === kmh,changed);
@@ -221,8 +227,9 @@ export function createPro2Controls(io:Pro2Transport) {
   async function setDiameter(expected:number, inches:number, wheelLimit=DEFAULT_WHEEL_LIMIT_KMH) {
     return operate('wheel',()=>io.serialize(async()=>{
       requireState(validDiameter(inches) && validDiameter(expected) && state.diameter===expected,changed);
-      await guard(true,wheelLimit);
+      await guard();
       requireState(await word(SHFW.wheel) === expected*10,changed);
+      await checkSettingSpeed(wheelLimit,true);
       if (inches !== expected) await write(SHFW.wheel,inches*10);
       await wheel();
       requireState(state.diameter===inches,changed);
@@ -235,7 +242,7 @@ export function createPro2Controls(io:Pro2Transport) {
       let sentAt = 0;
       try {
         await io.serialize(async()=>{
-          await guard(false);
+          await guard();
           const profile = await active(), address = SHFW.lights(profile);
           const before = await word(address);
           requireState(before !== 0xffff && await active() === profile,changed);

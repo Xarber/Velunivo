@@ -23,11 +23,15 @@ test('patch is repeatable and refuses unreviewed upstream versions',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'velunivo-widgets-test-'));
  try {
   fs.mkdirSync(path.join(root,'native'));fs.copyFileSync('native/VelunivoActivityViews.swift',path.join(root,'native/VelunivoActivityViews.swift'));
+  fs.copyFileSync('native/VelunivoVehicleHandoff.swift',path.join(root,'native/VelunivoVehicleHandoff.swift'));
   const dir=path.join(root,'node_modules/expo-widgets');fs.mkdirSync(path.join(dir,'ios/Widgets'),{recursive:true});
+  fs.writeFileSync(path.join(dir,'ios/WidgetsModule.swift'),'    Name("ExpoWidgets")');
   fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify({version:'57.0.23'}));
   for(const name of ['WidgetLiveActivity.swift','Utils.swift'])fs.copyFileSync(`node_modules/expo-widgets/ios/Widgets/${name}`,path.join(dir,'ios/Widgets',name));
   const utilsFile=path.join(dir,'ios/Widgets/Utils.swift');fs.writeFileSync(utilsFile,fs.readFileSync(utilsFile,'utf8').replace(' || name == "VelunivoSharedTrip"',''));
   applyPatch(root);assert.match(fs.readFileSync(utilsFile,'utf8'),/name == "VelunivoSharedTrip"/);const before=fs.readFileSync(path.join(dir,'ios/Widgets/WidgetLiveActivity.swift'),'utf8');applyPatch(root);
+  assert.equal(fs.readFileSync(path.join(dir,'ios/WidgetsModule.swift'),'utf8').split('claimVelunivoVehicleAction').length,2);
+  assert.match(fs.readFileSync(path.join(dir,'ios/VelunivoVehicleHandoff.swift'),'utf8'),/CheckedContinuation/);
   assert.equal(fs.readFileSync(path.join(dir,'ios/Widgets/WidgetLiveActivity.swift'),'utf8'),before);
   fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify({version:'57.0.24'}));assert.throws(()=>applyPatch(root),/Review native activity patch/);
   assert.throws(()=>patchSources('changed','changed',''),/source changed/);

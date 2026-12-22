@@ -1,3 +1,4 @@
+import {extendedRange} from '../src/bluetooth/plugins/stationaryLimits';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -150,7 +151,22 @@ test('profile switching works while riding, wheel size observes its own adjustab
  await c.setDiameter(8.5,9,3);
  for(const limit of [-1,0,2,2.1,11,NaN])await assert.rejects(c.setDiameter(9,8.5,limit));
  env.speed=10/3.6;await assert.rejects(c.setDiameter(9,8.5,10));
- env.speed=9/3.6;await c.setDiameter(9,8.5,10);
+ env.speed=9/3.6;await assert.rejects(c.setDiameter(9,8.5,10));
+ extendedRange.set(true);
+ try{await c.setDiameter(9,8.5,10);}finally{extendedRange.set(false);}
  env.speed=0;await c.setDiameter(8.5,9,0);
  assert.equal(log.length,4);
+});
+
+test('speed edits use the selected threshold on a new direct controller read while lights and profiles still work in motion',async()=>{
+ const {controller,env,log}=fixture();await controller.refresh();
+ env.speed=1/3.6;
+ await assert.rejects(controller.setLimit(2,'Sport',30,29,0));
+ await controller.setLimit(2,'Sport',30,29,1);
+ assert.equal(log.at(-1)?.address,76);
+ env.speed=3;await assert.rejects(controller.setLimit(2,'Sport',29,30,5),/Stop and unplug/);
+ await controller.selectProfile(1);
+ await controller.lights();
+ assert.equal(controller.getSnapshot().active,1);
+ assert.equal(controller.getSnapshot().lightResult,'released');
 });

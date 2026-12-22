@@ -1,6 +1,6 @@
 import {applyMatchedKey} from '../core/accountPairings';
 import type {ScooterKey} from '../../server/shared/pairingData';
-import {lockSpeedAllowed,LOCK_SPEED_HINT} from './plugins/m365ControlPolicy';
+import {lockLimit,lockSpeedAllowed,LOCK_SPEED_HINT} from './plugins/m365ControlPolicy';
 import {diagnostic,verboseDiagnostic} from '../core/diagnosticEvents';
 import {openWithApprovalRetry} from './approvalRetry';
 import { Association, BLEDeviceInfo, BLELink, BLETransport, BridgeSnapshot, ProtocolSession, VehicleType, MissingBLEGrantError, SavedPairingRejectedError } from './types';
@@ -15,7 +15,30 @@ export class BluetoothVehicleBridge {
  get autoReconnect(){return this.automatic;}
  set autoReconnect(value:boolean){this.automatic=value;if(!value && this.retry){clearTimeout(this.retry);this.retry=undefined;}else if(value)this.foreground();}
  constructor(readonly registry:PluginRegistry,private transport:BLETransport,private storage:AssociationStorage,private random:(length:number)=>Uint8Array,private shfwStorage?:import('./plugins/pro2Controls').ShfwStorage,
-   private claimAccountKey?:(id:string)=>Promise<ScooterKey|undefined>){}
+   private claimAccountKey?:(id:string)=>Promise<ScooterKey|undefined>,
+   private controlStore?:(serial:string)=>Pick<ReturnType<typeof import('./plugins/shfwStore').storeFor>,'getSnapshot'|'subscribe'|'open'>){}
+ private stopLimits?:()=>void;
+ private observeLimits(){
+  this.stopLimits?.();this.stopLimits=undefined;
+  const serial=this.session?.identity.serial;
+  if(!this.controlStore||!serial||this.snapshot.simulated||this.snapshot.pluginId!=='xiaomi-m365-v1'){
+   this.snapshot={...this.snapshot,controlLimits:undefined};
+   return;
+  }
+  const store=this.controlStore(serial);
+  const read=()=>{
+   const state=store.getSnapshot();
+   if(!state.ready||state.saving)return null;
+   const {lockLimitKmh,unlockLimitKmh,speedLimitKmh,wheelLimitKmh}=state.preferences;
+   return {lockLimitKmh,unlockLimitKmh,speedLimitKmh,wheelLimitKmh};
+  };
+  this.snapshot={...this.snapshot,controlLimits:read()};
+  this.stopLimits=store.subscribe(()=>{
+   const controlLimits=read();
+   if(JSON.stringify(controlLimits)!==JSON.stringify(this.snapshot.controlLimits))this.publish({controlLimits});
+  });
+  void store.open();
+ }
  /** Update matching associations without interrupting an active link. A new
   * controller or an unmatched serial still requires an explicit local scan. */
  acceptSyncedKeys(keys:ScooterKey[]){
@@ -41,7 +64,10 @@ export class BluetoothVehicleBridge {
  private publish(value:Partial<BridgeSnapshot>){if(value.fields)verboseDiagnostic('bluetooth','telemetry',{fields:value.fields,simulated:value.simulated??this.snapshot.simulated});if(value.state||value.message)diagnostic('bluetooth','state',{state:value.state??this.snapshot.state,message:value.message});const vehicleId=value.vehicleId??this.snapshot.vehicleId,simulated=value.simulated??this.snapshot.simulated;
  if(vehicleId&&value.fields){const key=vehicleId+':'+(value.device?.id??this.snapshot.device?.id??'')+':'+!!simulated,previous=this.telemetryCache.get(key)??{},supported=value.capabilities?.fields??this.snapshot.capabilities?.fields??Object.keys({...previous,...value.fields}) as import('./types').Metric[];value={...value,fields:normalize({fields:value.fields},supported,previous)};this.telemetryCache.set(key,value.fields!);}
  if(vehicleId){let counters=this.connectionCounters.get(vehicleId);if(!counters){counters={attempts:0,failures:0,disconnects:0};this.connectionCounters.set(vehicleId,counters);}if(value.state&&value.state!==this.snapshot.state){if(value.state==='connecting'||value.state==='reconnecting'&&value.message==='Connecting to vehicle…')counters.attempts++;if(value.state==='error'&&(this.snapshot.state==='connecting'||this.snapshot.state==='reconnecting'||this.snapshot.state==='authenticating'))counters.failures++;if(value.state==='disconnected'&&this.snapshot.state==='connected')counters.disconnects++;}value={...value,connectionDiagnostics:{...counters}};}
- this.snapshot={...this.snapshot,...value};for(const fn of this.listeners)fn();}
+ this.snapshot={...this.snapshot,...value};
+ if(value.state==='connected')this.observeLimits();
+ if(value.state&&value.state!=='connected'){this.stopLimits?.();this.stopLimits=undefined;}
+ for(const fn of this.listeners)fn();}
  // A background task and the app can be created by the same launch. Never
  // replace a live session's saved association with a second startup object.
  private boot?:Promise<void>;
@@ -153,8 +179,26 @@ export class BluetoothVehicleBridge {
  private async reconnectOnce(vehicleId:string){if(this.rePairNeeded.has(vehicleId))throw new SavedPairingRejectedError('Your scooter pairing has changed. Close other scooter apps and pair again to update the saved connection.');const a=this.links.get(vehicleId);if(!a)throw new Error('No associated Bluetooth vehicle');if(this.snapshot.state==='connected' && this.snapshot.vehicleId===vehicleId && !this.snapshot.simulated)return;this.manual=false;this.target=a;if(this.inflight)await this.inflight.catch(()=>{});if(this.snapshot.state==='connected' && this.snapshot.vehicleId===vehicleId && !this.snapshot.simulated)return;await this.drop(false);await this.connect(a);}
 
  private lockGeneration=0;
- async setLocked(vehicleId:string,locked:boolean,allowed?:()=>boolean){if(this.snapshot.vehicleId!==vehicleId||this.snapshot.state!=='connected'||this.snapshot.simulated||!this.session?.setLocked)throw new Error('Connect a supported vehicle first.');if(!lockSpeedAllowed(this.snapshot))throw new Error(LOCK_SPEED_HINT);const generation=++this.lockGeneration,session=this.session;
-  await session.setLocked!(locked,()=>this.session===session&&generation===this.lockGeneration&&(!allowed||allowed()));}
+ async setLocked(vehicleId:string,locked:boolean,allowed?:()=>boolean,automatic=false){
+  const session=this.session,connection=this.snapshot.connectedAt;
+  if(this.snapshot.vehicleId!==vehicleId||this.snapshot.state!=='connected'||this.snapshot.simulated||!session?.setLocked)
+    throw new Error('Connect a supported vehicle first.');
+  const generation=++this.lockGeneration,expires=Date.now()+8000;
+  const current=()=>this.session===session&&generation===this.lockGeneration&&this.snapshot.state==='connected'&&
+    this.snapshot.connectedAt===connection&&this.snapshot.vehicleId===vehicleId&&Date.now()<=expires&&(!allowed||allowed());
+  if(this.snapshot.controlLimits===null&&this.controlStore&&session.identity.serial)
+    await this.controlStore(session.identity.serial).open();
+  if(!current()||this.snapshot.controlLimits===null)throw new Error('Connection cancelled');
+  const limit=lockLimit(this.snapshot,locked,automatic);
+  const eligible=()=>current()&&this.snapshot.controlLimits!==null&&lockLimit(this.snapshot,locked,automatic)===limit;
+  // A background tap can arrive after the ordinary polling timer was frozen.
+  // Refresh only on this connection, then re-check the session and the request.
+  if(!lockSpeedAllowed(this.snapshot,Date.now(),locked,automatic)&&session.refreshTelemetry)
+    await session.refreshTelemetry();
+  if(!eligible())throw new Error('Connection cancelled');
+  if(!lockSpeedAllowed(this.snapshot,Date.now(),locked,automatic))throw new Error(LOCK_SPEED_HINT);
+  await session.setLocked(locked,eligible,limit);
+ }
  async disconnect(){this.manual=true;this.endScan();if(this.retry)clearTimeout(this.retry);this.retry=undefined;await this.drop(false);this.publish({state:'disconnected',message:'Disconnected'});}
  private async drop(_unused:boolean){++this.generation;this.abort?.abort();this.abort=undefined;this.disconnectListener?.();this.disconnectListener=undefined;const session=this.session,link=this.link;this.session=undefined;this.link=undefined;await session?.close().catch(()=>{});await link?.disconnect().catch(()=>{});}
  async forget(vehicleId:string){for(const key of this.telemetryCache.keys())if(key.startsWith(vehicleId+':'))this.telemetryCache.delete(key);if(this.target?.vehicleId===vehicleId){await this.disconnect();this.target=undefined;}const next=[...this.links.values()].filter(a=>a.vehicleId!==vehicleId);await this.storage.save(next);const old=this.links.get(vehicleId);if(old)this.discoveryCredentials.delete(old.device.id);this.links.delete(vehicleId);this.rePairNeeded.delete(vehicleId);this.publish(this.snapshot.vehicleId===vehicleId?{vehicleId:undefined,device:undefined,pluginId:undefined,fields:{},extensions:{},simulated:false,rePairRequired:false,capabilities:undefined}:{});}
