@@ -13,7 +13,8 @@ import type {RecordedRide} from '../src/core/recordings';
 
 const wait=async()=>{};
 function phone(id:string):AutomaticEnvelope{
-  const summary={id,endedAt:5000,status:'finished',vehicle:defaultGarage.vehicles[0]} as RecordedRide;
+  const summary:RecordedRide={id,name:id,startedAt:1250,endedAt:5000,status:'finished',vehicle:defaultGarage.vehicles[0],
+    startLabel:'Start',endLabel:'Finish',samples:0,chunks:0,meters:0,preview:[]};
   return {format:'velunivo-device-sync',schema:1,revisions:{['ride:'+id]:{modifiedAt:5000,hash:id.repeat(64)}},
     backup:{format:'velunivo',schema:1,garage:structuredClone(defaultGarage),createdAt:5000,
       language:'system',bluetooth:defaultBluetoothPreferences,navigation:defaultNavigationOptions,
