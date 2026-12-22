@@ -242,6 +242,10 @@ const rows:Record<string,[it:string,es:string,fr:string,de:string,pt:string]>={
   "Viewing shared trip": ["Stai seguendo un viaggio condiviso","Siguiendo un viaje compartido","Suivi d’un trajet partagé","Geteilte Fahrt verfolgen","Acompanhando uma viagem compartilhada"],
   "Reconnecting to Bluetooth…": ["Riconnessione Bluetooth…","Reconectando por Bluetooth…","Reconnexion Bluetooth…","Bluetooth-Verbindung wird wiederhergestellt…","Restabelecendo a conexão Bluetooth…"],
   "Disconnected": ["Disconnesso","Desconectado","Déconnecté","Getrennt","Desconectado"],
+  "No reading": ["Nessun dato","Sin datos","Aucune mesure","Kein Messwert","Sem leitura"],
+  "The selected speed stays on the left. A dash means there’s no current reading.": ["La velocità scelta resta a sinistra. Un trattino indica che il dato non è disponibile al momento.","La velocidad seleccionada se mantiene a la izquierda. Un guion indica que no hay datos actuales.","La vitesse choisie reste à gauche. Un tiret indique qu’aucune mesure récente n’est disponible.","Die gewählte Geschwindigkeit steht links. Ein Strich bedeutet, dass kein aktueller Messwert vorliegt.","A velocidade escolhida fica à esquerda. Um traço indica que não há uma leitura atual."],
+  "GPS shows a dash while waiting for a fix.": ["In attesa del segnale GPS viene mostrato un trattino.","Mientras se espera la señal GPS, se muestra un guion.","Un tiret s’affiche en attendant le signal GPS.","Bis ein GPS-Signal vorliegt, siehst du einen Strich.","Enquanto aguarda o sinal de GPS, aparece um traço."],
+  "If the dashboard is unavailable, the speedometer shows GPS.": ["Se il cruscotto non invia dati, il tachimetro mostra la velocità GPS.","Si el panel no envía datos, el velocímetro muestra la velocidad GPS.","Si le tableau de bord est indisponible, le compteur affiche la vitesse GPS.","Wenn das Fahrzeug keine Geschwindigkeit meldet, zeigt der Tacho die GPS-Geschwindigkeit an.","Se o painel não enviar dados, o velocímetro mostra a velocidade do GPS."],
 };
 
 export const vehicleMessages=Object.fromEntries(['it','es','fr','de','pt'].map((language,i)=>[

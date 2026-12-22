@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {dashboardReading} from '../bluetooth/policy';
+import {canPairVehicle,dashboardReading} from '../bluetooth/policy';
 import {metricVisible,type BluetoothPreferences} from '../bluetooth/preferences';
 import type {BridgeSnapshot} from '../bluetooth/types';
 import {freshFix} from './rideView';
@@ -7,7 +7,11 @@ import type {Fix,NavigationOptions} from './types';
 
 export type SpeedOptions=Pick<NavigationOptions,'preferredSpeed'|'showBothSpeeds'|'showOtherSpeed'>;
 export type SpeedValue={source:'gps'|'dashboard';kmh:number;estimated:boolean;demo:boolean};
-export type SpeedDisplay={primary?:SpeedValue;secondary?:SpeedValue;inTelemetry?:SpeedValue};
+export type SpeedDisplay={
+  primarySource:SpeedValue['source'];primary?:SpeedValue;
+  secondarySource?:SpeedValue['source'];secondary?:SpeedValue;
+  inTelemetry?:SpeedValue;
+};
 
 function measured(value:unknown):value is number {
   return typeof value==='number'&&Number.isFinite(value)&&value>=0;
@@ -21,11 +25,22 @@ export function rideSpeeds(
 ):SpeedDisplay{
   const gps:SpeedValue|undefined=fix&&freshFix(fix,now)&&measured(fix.speed)
     ?{source:'gps',kmh:fix.speed*3.6,estimated:fix.speedSource==='estimated',demo:simulation}:undefined;
-  const reading=snapshot&&(!simulation||snapshot.simulated)&&metricVisible(visibility,'speed')
-    ?dashboardReading(snapshot,vehicleId,'speed',now):undefined;
+  const dashboardAllowed=canPairVehicle(vehicleId)&&metricVisible(visibility,'speed')&&
+    (!simulation||!!snapshot?.simulated);
+  const reading=snapshot&&dashboardAllowed?dashboardReading(snapshot,vehicleId,'speed',now):undefined;
   const dashboard:SpeedValue|undefined=reading&&reading.unit==='m/s'&&measured(reading.value)
     ?{source:'dashboard',kmh:reading.value*3.6,estimated:false,demo:reading.source==='simulator'}:undefined;
-  const [preferred,other]=options.preferredSpeed==='gps'?[gps,dashboard]:[dashboard,gps];
-  return {primary:preferred??other,secondary:options.showBothSpeeds&&preferred?other:undefined,
-    inTelemetry:options.showOtherSpeed?other:undefined};
+  const gpsFirst=options.preferredSpeed==='gps';
+  const [preferred,other]=gpsFirst?[gps,dashboard]:[dashboard,gps];
+  const dual=options.showBothSpeeds&&dashboardAllowed;
+  // The chosen GPS slot can never inherit a dashboard value. Preserve the
+  // default single-value dashboard's GPS fallback on unconnected vehicles.
+  const primary=dual||gpsFirst?preferred:dashboard??gps;
+  return {
+    primarySource:primary?.source??(dashboardAllowed?options.preferredSpeed:'gps'),
+    primary,
+    secondarySource:dual?(gpsFirst?'dashboard':'gps'):undefined,
+    secondary:dual?other:undefined,
+    inTelemetry:options.showOtherSpeed?other:undefined,
+  };
 }

@@ -40,14 +40,24 @@ test('stale or absent speeds never duplicate a fallback or treat missing data as
     {...snapshot,fields:{}},{...snapshot,fields:{speed:{...speed,timestamp:now-3001}}},
     {...snapshot,fields:{speed:{...speed,value:NaN}}},{...snapshot,fields:{speed:{...speed,unit:'%' as const}}}]){
     const value=rideSpeeds(both,visible,'one',{...fix,speed:0},s,now);
-    assert.equal(value.primary?.kmh,0);
-    assert.equal(value.primary?.source,'gps');
-    assert.equal(value.secondary,undefined);
+    assert.equal(value.primarySource,'dashboard');
+    assert.equal(value.primary,undefined);
+    assert.equal(value.secondarySource,'gps');
+    assert.equal(value.secondary?.kmh,0);
+    assert.equal(rideSpeeds(options,visible,'one',fix,s,now).primary?.source,'gps');
     assert.equal(rideSpeeds(both,visible,'one',null,s,now).primary,undefined);
   }
   for(const f of [null,{...fix,speed:-1},{...fix,speed:null},{...fix,accuracy:999},{...fix,timestamp:0}]){
-    assert.equal(rideSpeeds(gpsFirst,visible,'one',f,snapshot,now).primary?.source,'dashboard');
-    assert.equal(rideSpeeds(gpsFirst,visible,'one',f,snapshot,now).secondary,undefined);
+    const dual=rideSpeeds(gpsFirst,visible,'one',f,snapshot,now);
+    assert.equal(dual.primarySource,'gps');
+    assert.equal(dual.primary,undefined);
+    assert.equal(dual.secondarySource,'dashboard');
+    assert.equal(dual.secondary?.kmh,21.6);
+    const single=rideSpeeds({...gpsFirst,showBothSpeeds:false},visible,'one',f,snapshot,now);
+    assert.equal(single.primarySource,'gps');
+    assert.equal(single.primary,undefined);
+    assert.equal(single.secondarySource,undefined);
+    assert.equal(single.inTelemetry?.source,'dashboard');
   }
 });
 
