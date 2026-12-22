@@ -213,3 +213,76 @@ test('all profile pairs and active slots select only the default at start, then 
   }
  }
 });
+
+test('a late profile acknowledgement is confirmed once by strict readback',async()=>{
+ const f=fixture(),io=f.io,read=io.request;
+ await f.controller.refresh();
+ let reads=0;
+ io.request=async(body,matches)=>{
+  if(body[2]===SHFW.active&&f.log.length){
+   reads++;
+   if(reads!==3)throw new Error('dropped notification');
+  }
+  return read(body,matches);
+ };
+ await f.controller.selectProfile(3);
+ assert.equal(reads,3);
+ assert.equal(f.controller.getSnapshot().active,3);
+ assert.equal(f.controller.getSnapshot().error,undefined);
+ assert.equal(f.log.length,1);
+});
+
+test('ambiguous switch keeps last confirmed controls visible until passive polling reconciles the actual scooter',async ctx=>{
+ ctx.mock.timers.enable({apis:['Date'],now:500000});
+ const f=fixture(),c=f.controller,read=f.io.request;
+ c.start();
+ await new Promise(resolve=>setImmediate(resolve));
+ const layout=c.getSnapshot();
+ assert.equal(layout.verifiedLayout,true);
+ f.io.request=async(body,match)=>{
+  if(f.log.length&&body[2]===SHFW.active)throw Error('interrupted');
+  return read(body,match);
+ };
+ await assert.rejects(c.selectProfile(1),/unconfirmed/);
+ assert.equal(f.bank[178],1);
+ const pending=c.getSnapshot();
+ assert.equal(pending.active,2);
+ assert.equal(pending.verifiedLayout,true);
+ assert.equal(pending.checkedAt,undefined);
+ assert.equal(pending.diameter,layout.diameter);
+ assert.deepEqual(pending.limits,layout.limits);
+ await assert.rejects(c.selectProfile(3));
+ f.io.request=read;
+ await c.poll();
+ assert.equal(c.getSnapshot().active,2);
+ ctx.mock.timers.tick(1001);
+ await c.poll();
+ assert.equal(c.getSnapshot().active,1);
+ assert.equal(c.getSnapshot().status,'ready');
+ assert.equal(c.getSnapshot().error,undefined);
+ assert.equal(f.log.length,1);
+});
+
+test('late wake restarts stalled reads without restoring any light journal or accepting new firmware',async ctx=>{
+ ctx.mock.timers.enable({apis:['Date'],now:500000});
+ for(const reason of ['pending','firmware','normal']){
+  const f=fixture(),c=f.controller;
+  c.start();
+  await new Promise(resolve=>setImmediate(resolve));
+  ctx.mock.timers.tick(35000);
+  f.env.malformed=true;
+  await c.poll();
+  assert.equal(c.getSnapshot().status,'unavailable');
+  f.env.malformed=false;
+  if(reason==='pending'){
+   f.journal.value=JSON.stringify({profile:2,before:0x1031,at:Date.now()});
+   f.bank[SHFW.lights(2)]=0x1031|SHFW.alwaysOn;
+  }
+  if(reason==='firmware')f.bank[0]=0;
+  ctx.mock.timers.tick(1100);
+  await c.poll();
+  assert.equal(c.getSnapshot().status,reason==='normal'?'ready':reason==='firmware'?'unsupported':'unavailable');
+  if(reason==='pending')assert(c.getSnapshot().recovery);
+  assert.equal(f.log.length,0);
+ }
+});

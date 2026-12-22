@@ -79,7 +79,7 @@ export function useShfwRide(active:boolean, vehicleId:string, fix:Fix|null) {
               !current.saving&&current.preferences.autoProfile&&current.preferences.primaryProfile===desired;
           };
           void hardware.selectProfile(desired,allowed).catch(()=>{
-            if(live)notifyRideNotice({title:'Profile unchanged',message:'Could not confirm the starting profile. Check the scooter before riding.'});
+            if(live)notifyRideNotice({title:'Profile change not confirmed',message:'Could not confirm the starting profile. Check the scooter before riding.'});
           });
           return;
         }

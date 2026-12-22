@@ -50,11 +50,12 @@ export default function ShfwRideControls({vehicleId}:{vehicleId:string}) {
         {usable && active?'SHFW · '+profileTitle(active,labels[active-1]):t('Scooter controls')}
       </Text>
     </View>
-    {usable && active && <>
-      <ShfwProfilePicker label={t('Active profile')} value={active} labels={labels} onSelect={select} disabled={!unplugged||!!busy}/>
+    {state.verifiedLayout && active && <>
+      {!usable&&<Text style={{color:p.muted,fontSize:13}}>{t('Last confirmed profile')+' · '+profileTitle(active,labels[active-1])}</Text>}
+      <ShfwProfilePicker label={t(usable?'Active profile':'Last confirmed profile')} value={active} labels={labels} onSelect={select} disabled={!usable||!unplugged||!!busy}/>
       <Text style={{color:p.muted,fontSize:13}}>{unplugged?'Switching profiles can also change riding mode.':'Unplug the scooter before using these controls.'}</Text>
       <Button title={t('Turn on both lights')} icon="bulb-outline" secondary
-        disabled={!!busy||s.fields.charging?.value===true} onPress={()=>void requestRideLights(vehicleId,hardware).catch(()=>{})}/>
+        disabled={!usable||!!busy||!unplugged} onPress={()=>void requestRideLights(vehicleId,hardware).catch(()=>{})}/>
       {!state.lightResult && <Text style={{color:p.muted,fontSize:13}}>Check both lights. Use the scooter button to switch them off.</Text>}
     </>}
     {(busy||state.error||state.lightResult||state.recovery) && <ShfwStatus hardware={hardware} state={state}/>}

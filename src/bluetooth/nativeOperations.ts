@@ -1,3 +1,4 @@
+import {responseDeadline} from './responseDeadline';
 import {diagnostic,verboseDiagnostic} from '../core/diagnosticEvents';
 /** BLE-PLX adapter operations, kept independent of React Native for failure-path tests. */
 export interface NativeCharacteristicInfo {
@@ -13,9 +14,9 @@ export function nativeOperations(device:NativeWriteDevice,cancel:(id:string)=>Pr
  let ended=false,writes:Promise<void>=Promise.resolve(),notificationReady:Promise<void>=Promise.resolve();
  const transactions=new Set<string>(),closeWaiters=new Set<()=>void>();
  const bounded=async<T>(operation:Promise<T>,message:string,onTimeout?:()=>void):Promise<T>=>{
-  let timer:ReturnType<typeof setTimeout>|undefined;let stop:()=>void=()=>{};
-  try{return await Promise.race([operation,new Promise<never>((_,reject)=>{stop=()=>reject(new Error('Bluetooth session closed'));closeWaiters.add(stop);if(ended){stop();return;}timer=setTimeout(()=>{onTimeout?.();reject(new Error(message));},timing.timeout);})]);}
-  finally{clearTimeout(timer);closeWaiters.delete(stop);}
+  let cancelDeadline:(()=>void)|undefined;let stop:()=>void=()=>{};
+  try{return await Promise.race([operation,new Promise<never>((_,reject)=>{stop=()=>reject(new Error('Bluetooth session closed'));closeWaiters.add(stop);if(ended){stop();return;}cancelDeadline=responseDeadline(timing.timeout,()=>{onTimeout?.();reject(new Error(message));});})]);}
+  finally{cancelDeadline?.();closeWaiters.delete(stop);}
  };
  const characteristic=async(service:string,id:string)=>{
   const found=(await bounded(device.characteristicsForService(service),'Bluetooth service discovery timed out.')).find(c=>c.uuid.toLowerCase()===id.toLowerCase());

@@ -10,6 +10,7 @@ export interface ShfwState {
   status: 'checking' | 'ready' | 'unsupported' | 'unavailable';
   active?: ProfileNumber;
   checkedAt?: number;
+  verifiedLayout?: boolean;
   diameter?: number;
   limits?: readonly Limits[];
   busy?: Action;
@@ -64,6 +65,11 @@ function parsePending(raw:string): PendingLight {
 export function createPro2Controls(io:Pro2Transport) {
   let state: ShfwState = {status:'checking'};
   let started = false, polling = false, lastPoll = 0;
+  let retryAfter=0,misses=0;
+  const deferRead=()=>{
+    retryAfter=Date.now()+Math.min(30000,1000*2**Math.min(misses++,5));
+  };
+  const recovered=()=>{misses=0;retryAfter=0;};
   const listeners = new Set<()=>void>();
   const update = (patch:Partial<ShfwState>) => {
     state = {...state,...patch};
@@ -83,17 +89,19 @@ export function createPro2Controls(io:Pro2Transport) {
   async function firmware() {
     const matches = (await word(0)) === SHFW.signature && (await words(SHFW.versionWord,3)).join('.') === SHFW.version;
     if (!matches) {
-      update({status:'unsupported', active:undefined, checkedAt:undefined, limits:undefined, diameter:undefined});
+      update({status:'unsupported', verifiedLayout:false, active:undefined, checkedAt:undefined, limits:undefined, diameter:undefined});
       throw new ControlError('These controls require a Xiaomi Pro 2 running SHFW 3.12.4.');
     }
   }
-  async function active() {
-    const profile = await word(SHFW.active);
+  function observedProfile(profile:number) {
     requireState(profileNumber(profile), unknownResult);
     io.profileUpdated(profile);
     lastPoll = Date.now();
     update({active:profile,checkedAt:lastPoll});
     return profile;
+  }
+  async function active() {
+    return observedProfile(await word(SHFW.active));
   }
   async function wheel() {
     const diameter = (await word(SHFW.wheel)) / 10;
@@ -137,10 +145,18 @@ export function createPro2Controls(io:Pro2Transport) {
     requireState(Number.isInteger(next) && next>=0 && next<=0xffff,unknownResult);
     try { await io.send(Uint8Array.of(0x20,0x32,address,next & 255,next >>> 8)); }
     catch { online(); }
-    for (const ms of [90,160]) {
+    for (const ms of address===SHFW.active?[90,160,300]:[90,160]) {
       await io.wait(ms);
       online();
-      try { if (await word(address) === next) return; }
+      try {
+        const observed=await word(address);
+        if(observed===next){
+          // This is the matched device reply, not the requested value.
+          // Requiring another exchange here lost successful confirmations.
+          if(address===SHFW.active)observedProfile(observed);
+          return;
+        }
+      }
       catch { online(); }
     }
     throw new ControlError(unknownResult);
@@ -156,10 +172,12 @@ export function createPro2Controls(io:Pro2Transport) {
     try { await task(); }
     catch (error) {
       const message = state.recovery ? interrupted : error instanceof ControlError ? error.message : unknownResult;
-      // Disable editing after an ambiguous response until a new full read.
+      // Keep same-session controls visible. Cached values identify the last
+      // confirmed layout, never authority to send another command.
       const invalidate = action === 'inspect' || message === unknownResult || message === closed || message === changed;
+      if(invalidate && state.status!=='unsupported')deferRead();
       update({error:message,...(invalidate && state.status !== 'unsupported' ?
-        {status:'unavailable' as const,checkedAt:undefined,limits:undefined,diameter:undefined} : {})});
+        {status:'unavailable' as const,checkedAt:undefined} : {})});
       throw new ControlError(message);
     } finally { update({busy:undefined}); }
   }
@@ -193,7 +211,8 @@ export function createPro2Controls(io:Pro2Transport) {
     await active();
     await wheel();
     await speeds();
-    update({status:'ready'});
+    recovered();
+    update({status:'ready',verifiedLayout:true});
   }));
 
   async function selectProfile(profile:ProfileNumber,permitted:()=>boolean=()=>true) {
@@ -207,7 +226,6 @@ export function createPro2Controls(io:Pro2Transport) {
       if (current === profile || !permitted()) return;
       requireState(current===expected,changed);
       await write(SHFW.active,profile);
-      requireState(await active()===profile,changed);
     }));
   }
 
@@ -276,6 +294,45 @@ export function createPro2Controls(io:Pro2Transport) {
     });
   }
 
+  // A missed reply only initiates validated reads. Recovery must never replay
+  // a profile command or perform a queued light restoration in the background.
+  async function reconcile(force=false) {
+    const now=Date.now();
+    if(!started||polling||state.busy||!io.connected()||state.status==='unsupported'||state.recovery)return;
+    const full=state.status==='unavailable';
+    if(!force&&(now<retryAfter||(!full&&!retryAfter&&now-lastPoll<10000)))return;
+    polling=true;
+    lastPoll=now;
+    try{
+      await io.serialize(async()=>{
+        if(state.busy||!io.connected()||state.recovery)return;
+        if(full){
+          await firmware();
+          if(await io.storage.get(io.serial)!==null){
+            update({recovery:true,error:interrupted});
+            return;
+          }
+        }
+        await active();
+        // A Live Activity tap can refresh its binding using one read.
+        if(!force||full)await wheel();
+        if(full){
+          await speeds();
+          online();
+          update({status:'ready',verifiedLayout:true,error:undefined});
+        }
+        recovered();
+      });
+    }catch{
+      if(!io.connected()||state.recovery||state.busy||!stateIsSupported())return;
+      deferRead();
+      if(full||Date.now()-(state.checkedAt??0)>=freshness){
+        update({status:'unavailable',error:state.error??unknownResult,checkedAt:undefined});
+      }
+    }finally{polling=false;}
+  }
+  function stateIsSupported(){return state.status!=='unsupported';}
+
   return {
     subscribe(fn:()=>void) { listeners.add(fn); return ()=>{listeners.delete(fn);}; },
     getSnapshot:()=>state,
@@ -286,15 +343,8 @@ export function createPro2Controls(io:Pro2Transport) {
     },
     refresh:()=>inspect(), restore:()=>inspect(true),
     selectProfile, setLimit, setDiameter, lights,
-    async poll() {
-      if (!started || polling || state.status!=='ready' || state.busy || Date.now()-lastPoll < 10_000) return;
-      polling=true;
-      lastPoll=Date.now();
-      try { await io.serialize(async()=>{ await active(); await wheel(); }); }
-      catch {
-        if (Date.now()-(state.checkedAt??0) >= freshness) update({status:'unavailable',error:closed,checkedAt:undefined});
-      } finally { polling=false; }
-    },
+    poll:()=>reconcile(),
+    refreshProfile:()=>reconcile(true),
   };
 }
 

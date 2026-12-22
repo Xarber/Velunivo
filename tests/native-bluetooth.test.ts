@@ -9,3 +9,16 @@ test('native notification failure rejects registration rather than writing befor
 test('closing native operations cancels active writes and prevents subsequent chunks',async()=>{const f=fixture();f.d.writeCharacteristicWithResponseForService=()=>new Promise(()=>{});const operation=f.operations.write('mi','control',new Uint8Array(40));await new Promise(r=>setTimeout(r,5));f.operations.close();assert.equal(f.cancelled.length,1);await assert.rejects(operation,/closed/);await assert.rejects(f.operations.write('mi','control',Uint8Array.of(1)),/closed/);});
 
 test('a timed-out native write poisons only that transport session, preventing queued writes on a stuck radio',async()=>{const f=fixture();f.d.writeCharacteristicWithResponseForService=()=>new Promise(()=>{});const one=f.operations.write('mi','control',Uint8Array.of(1)),two=f.operations.write('mi','control',Uint8Array.of(2));await assert.rejects(one,/timed out/);await assert.rejects(two,/closed/);assert.equal(f.cancelled.length,1);});
+
+import {responseDeadline} from '../src/bluetooth/responseDeadline';
+test('overdue timer gives native data a single delivery turn after suspension',ctx=>{
+ ctx.mock.timers.enable({apis:['setTimeout','Date'],now:10000});
+ let expired=0;
+ const stop=responseDeadline(1800,()=>{expired++;});
+ ctx.mock.timers.tick(6000);assert.equal(expired,0);stop();
+ ctx.mock.timers.tick(200);assert.equal(expired,0);
+ responseDeadline(1800,()=>{expired++;});
+ ctx.mock.timers.tick(6000);ctx.mock.timers.tick(101);assert.equal(expired,1);
+ responseDeadline(1800,()=>{expired++;});
+ ctx.mock.timers.tick(1800);assert.equal(expired,2);
+});

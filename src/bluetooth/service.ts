@@ -46,10 +46,20 @@ export const proximityWake=createProximityWake(bluetoothBridge,{
   report,
 });
 if(Platform.OS!=='web'){
+  // Use only existing wakes. During suspension the protocol's regular JS
+  // timer may not tick. poll() is serialized, rate limited and read-only.
+  const resumeControls=()=>{
+    const {vehicleId,state}=bluetoothBridge.getSnapshot();
+    if(vehicleId&&state==='connected')void bluetoothBridge.shfw(vehicleId)?.poll();
+  };
+  if(Platform.OS==='ios')onVehiclePosition(()=>{
+    if(AppState.currentState==='background')resumeControls();
+  });
   let lastStateChange=Date.now(),reported=false;
   AppState.addEventListener('change',state=>{
     lastStateChange=Date.now();reported=false;
     if(state==='background')void proximityWake.resume();
+    if(state==='active'||state==='background')resumeControls();
   });
   installProximityMonitor(bluetoothBridge,{
     signal(timestamp){
@@ -82,7 +92,7 @@ if(Platform.OS!=='web'){
     failed:()=>notifyRideNotice({title:'Vehicle control failed',message:'The scooter did not confirm the lock change. Check it before leaving.'}),
     report,
   });
-  transport.observeRestoration?.(()=>{void proximityWake.resume();});
+  transport.observeRestoration?.(()=>{void proximityWake.resume();resumeControls();});
   // Independent of the automatic recording toggle. Uses an existing OS wake,
   // never registers an additional location watcher or requests permissions.
   void proximityWake.resume();

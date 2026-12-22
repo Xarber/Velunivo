@@ -174,7 +174,7 @@ export default function ShfwSettings({id}:{id:string}) {
   const wheelAllowed=local.ready && !local.saving && !state?.busy && scooter.fields.charging?.value!==true &&
     wheelSpeed?.unit==='m/s' && belowWheelLimit(wheelSpeed.value,local.preferences.wheelLimitKmh);
   const labels=local.preferences.labels;
-  const disabled=!stopped||!!state?.busy;
+  const disabled=!ready||!stopped||!!state?.busy;
   return <>
     {store&&<StationarySettings store={store} local={local} disabled={!!state?.busy}/>}
     <View style={[styles.card,{backgroundColor:p.card}]}>
@@ -186,8 +186,8 @@ export default function ShfwSettings({id}:{id:string}) {
         'These controls require a Xiaomi Pro 2 running SHFW 3.12.4.':'Connect your scooter to check for compatible SHFW controls.'}</Note>}
       {hardware && state && state.status!=='unsupported' && (state.busy||state.error||state.lightResult||state.recovery) &&
         <ShfwStatus hardware={hardware} state={state}/>}
-      {ready && hardware && store && state.active && <>
-        <Note>{t('Active profile')+' · '+profileTitle(state.active,labels[state.active-1])}</Note>
+      {state?.verifiedLayout && hardware && store && state.active && <>
+        <Note>{t(ready?'Active profile':'Last confirmed profile')+' · '+profileTitle(state.active,labels[state.active-1])}</Note>
         <ShfwProfilePicker label={t('Profile to edit')} value={editing} labels={labels} onSelect={setTarget} disabled={!!state.busy}/>
         <Note>Select a profile to edit it. Switch profiles in Ride controls.</Note>
         <LabelEditor key={editing} profile={editing} labels={labels} store={store} saving={!local.ready||local.saving}/>
@@ -197,7 +197,7 @@ export default function ShfwSettings({id}:{id:string}) {
       </>}
       {!!local.error && <Text accessibilityRole="alert" style={{color:p.text}}>{local.error}</Text>}
     </View>
-    {ready && hardware && store && <>
+    {state?.verifiedLayout && hardware && store && <>
       <View style={[styles.card,{backgroundColor:p.card}]}>
         <Header icon="play-circle-outline" title={t('Ride start profile')}/>
         <Toggle title="Switch profile at ride start" value={local.preferences.autoProfile}
@@ -220,7 +220,7 @@ export default function ShfwSettings({id}:{id:string}) {
         <Note>Uses your ride location once it gets dark. Velunivo briefly enables Always on and restores the previous setting.</Note>
         <Note>Check both lights. Use the scooter button to switch them off.</Note>
       </View>
-      <WheelEditor key={state.diameter} hardware={hardware} state={state} store={store} local={local} disabled={!wheelAllowed}/>
+      <WheelEditor key={state.diameter} hardware={hardware} state={state} store={store} local={local} disabled={!ready||!wheelAllowed}/>
     </>}
   </>;
 }
