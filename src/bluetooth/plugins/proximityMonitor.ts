@@ -33,13 +33,13 @@ export function installProximityMonitor(
     const detector=new ProximityDetector();
     let live=true,busy=false,started=false,parked:Position|undefined;
     let state:Entry|undefined;
-    let hasSignal=false;
+    let hasSignal=false,epoch=0;
     function inspect(){
       if(!live)return;
       const next=store.get();
       const enabled=next.ready&&!next.saving&&!options.riding()&&(next.value.lockFar||next.value.unlockNear);
       if(next!==state||enabled!==started){
-        parked=undefined;hasSignal=false;detector.reset();state=next;
+        epoch++;parked=undefined;hasSignal=false;detector.reset();state=next;
         if(enabled!==started){
           started=enabled;
           session.setProximityMonitoring?.(enabled);
@@ -58,8 +58,8 @@ export function installProximityMonitor(
       if(!action||!(action==='lock'?next.value.lockFar:next.value.unlockNear))return;
       // Guard again after disk access, on the serialized command queue and
       // immediately before the write, after the scooter's own speed check.
-      const connection=snapshot.connectedAt;
-      const valid=()=>live&&started&&store.get()===next&&!options.riding()&&
+      const connection=snapshot.connectedAt,requestedAtEpoch=epoch;
+      const valid=()=>live&&epoch===requestedAtEpoch&&started&&store.get()===next&&!options.riding()&&
         bridge.verifiedM365(id)===session&&bridge.getSnapshot().connectedAt===connection&&
         canAct(bridge.getSnapshot(),id,action);
       if(!valid())return;
@@ -76,7 +76,7 @@ export function installProximityMonitor(
         await bridge.setLocked(id,action==='lock',eligible);
         options.report(action+'-confirmed');
       })().catch(()=>{
-        if(live){options.report('command-failed');options.failed();}
+        if(live&&epoch===requestedAtEpoch){options.report('command-failed');options.failed();}
       }).finally(()=>{busy=false;});
     }
     const unsubscribe=store.subscribe(inspect);

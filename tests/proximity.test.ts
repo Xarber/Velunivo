@@ -207,3 +207,40 @@ test('background signal changes can lock and unlock without a mounted UI, and re
     assert(events.includes('fresh-signal')&&events.includes('lock-confirmed')&&events.includes('unlock-confirmed'));
   }finally{Date.now=real;}
 });
+
+test('a queued lock is discarded if a whole ride starts and ends while the command waits',async()=>{
+  const real=Date.now;
+  let time=t;
+  Date.now=()=>time;
+  try{
+    let s=snapshot(time,-62),riding=false;
+    const session={identity:{serial:'one',model:'test'},close:async()=>{},capabilities:s.capabilities!,
+      setProximityMonitoring:()=>{}} satisfies ProtocolSession;
+    let update=()=>{},ride=()=>{},complete=()=>{};
+    const state={ready:true,saving:false,value:{...readProximity(null),lockFar:true}};
+    const queue=new Promise<void>(resolve=>{complete=resolve;});
+    let validBefore=false,validAfter=false;
+    const stop=installProximityMonitor({
+      getSnapshot:()=>s,subscribe:fn=>{update=fn;return ()=>{};},
+      verifiedM365:()=>session,
+      setLocked:async(_,locked,valid)=>{
+        validBefore=locked&&!!valid?.();
+        await queue;
+        validAfter=!!valid?.();
+        if(!validAfter)throw new Error('Canceled');
+      },
+    },{
+      store:()=>({get:()=>state,load:async()=>{},subscribe:()=>()=>{}}),
+      riding:()=>riding,onRideChange:fn=>{ride=fn;return ()=>{};},position:()=>undefined,
+      failed:()=>assert.fail('an intentionally canceled command should not raise an alert'),
+      places:async()=>[],report:()=>{},
+    });
+    for(const level of [-90,-93,-94]){time+=1200;s=snapshot(time,level);update();}
+    assert(validBefore);
+    riding=true;ride();riding=false;ride();
+    complete();
+    await new Promise<void>(resolve=>setImmediate(resolve));
+    assert(!validAfter);
+    stop();
+  }finally{Date.now=real;}
+});
