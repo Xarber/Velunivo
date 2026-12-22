@@ -121,7 +121,7 @@ Object.assign(italian,{
 'Pick {endpoint} on map':'Scegli {endpoint} sulla mappa','Browse saved places for {endpoint}':'Luoghi salvati per {endpoint}',
 'GPS unavailable · {error}':'GPS non disponibile · {error}',
 'Use flat map':'Usa vista 2D','Use 3D map':'Usa vista 3D','Back to navigation':'Torna alla navigazione',
-'Default':'Standard','Enhanced':'Avanzata','Premium':'Premium','Demo':'Demo','Vehicle':'Veicolo','Recorded speed':'Velocità registrata',
+'Default':'Standard','Enhanced':'Avanzata','Premium':'Premium','Demo':'Prova','Vehicle':'Veicolo','Recorded speed':'Velocità registrata',
 'Battery percentage':'Percentuale batteria','Total odometer':'Chilometraggio totale','Battery voltage':'Tensione batteria','Battery current':'Corrente batteria','Motor power':'Potenza motore','Battery charge cycles':'Cicli di carica batteria','Estimated remaining range':'Autonomia residua stimata','Connection status':'Stato della connessione',
 'Range':'Autonomia','Battery temperature':'Temperatura batteria','Controller / motor temperature':'Temperatura centralina / motore',
 'No route found.':'Nessun percorso trovato.','No route found':'Nessun percorso trovato','Address search unavailable':'Ricerca indirizzi non disponibile','Public service is busy. Wait a moment and try again.':'Il servizio è occupato. Attendi un momento e riprova.',

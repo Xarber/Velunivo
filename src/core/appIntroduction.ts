@@ -7,6 +7,16 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.9.1',items:[
+  {icon:'speedometer-outline',title:'Your speed display',text:'Choose GPS or dashboard speed, show both side by side or keep a second reading in ride telemetry.'},
+  {icon:'location-outline',title:'Trusted parking',text:'Before locking automatically, Velunivo checks your position again if a trusted place is nearby or location is uncertain.'},
+  {icon:'walk-outline',title:'Walking away',text:'AirLock can use walking and signal changes to act earlier and warn you if the scooter disconnects without confirming a lock.'},
+  {icon:'lock-closed-outline',title:'Scooter controls',text:'Set separate speed thresholds. A Lock Screen action can ask the scooter for a recent reading.'},
+  {icon:'options-outline',title:'Ride start profile',text:'Choose a starting profile once per ride. The Live Activity offers the alternate only while the starting profile is active.'},
+  {icon:'cloud-outline',title:'Large ride histories',text:'X-Center ID sync can resume interrupted uploads and merge individual rides without sending the entire collection again.'},
+  {icon:'key-outline',title:'Pairing on the web',text:'Opt in separately on a trusted browser to sync scooter keys. On iPhone the locked-access setting is also in Bluetooth.'},
+  {icon:'phone-portrait-outline',title:'Live Activity previews',text:'Preview options now match each activity, including pairing warnings on the vehicle layout.'},
+ ]},
  {version:'2.9.0',items:[
   {icon:'options-outline',title:'Scooter profiles and lights',text:'Switch profiles and turn on both lights in Ride controls on a compatible Pro 2.'},
   {icon:'lock-closed-outline',title:'Proximity and trusted places',text:'Try experimental Bluetooth locking and choose where automatic locking should pause.'},
