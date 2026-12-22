@@ -65,7 +65,7 @@ export class BluetoothVehicleBridge {
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn);};};
  private publish(value:Partial<BridgeSnapshot>){if(value.fields)verboseDiagnostic('bluetooth','telemetry',{fields:value.fields,simulated:value.simulated??this.snapshot.simulated});if(value.state||value.message)diagnostic('bluetooth','state',{state:value.state??this.snapshot.state,message:value.message});const vehicleId=value.vehicleId??this.snapshot.vehicleId,simulated=value.simulated??this.snapshot.simulated;
  if(vehicleId&&value.fields){const key=vehicleId+':'+(value.device?.id??this.snapshot.device?.id??'')+':'+!!simulated,previous=this.telemetryCache.get(key)??{},supported=value.capabilities?.fields??this.snapshot.capabilities?.fields??Object.keys({...previous,...value.fields}) as import('./types').Metric[];value={...value,fields:normalize({fields:value.fields},supported,previous)};this.telemetryCache.set(key,value.fields!);}
- if(vehicleId){let counters=this.connectionCounters.get(vehicleId);if(!counters){counters={attempts:0,failures:0,disconnects:0};this.connectionCounters.set(vehicleId,counters);}if(value.state&&value.state!==this.snapshot.state){if(value.state==='connecting'||value.state==='reconnecting'&&value.message==='Connecting to vehicle…')counters.attempts++;if(value.state==='error'&&(this.snapshot.state==='connecting'||this.snapshot.state==='reconnecting'||this.snapshot.state==='authenticating'))counters.failures++;if(value.state==='disconnected'&&this.snapshot.state==='connected')counters.disconnects++;}value={...value,connectionDiagnostics:{...counters}};}
+ if(vehicleId){let counters=this.connectionCounters.get(vehicleId);if(!counters){counters={attempts:0,failures:0,disconnects:0};this.connectionCounters.set(vehicleId,counters);}if(value.state&&value.state!==this.snapshot.state){if(value.state==='connecting'||value.state==='reconnecting'&&value.message==='Connecting to vehicle…')counters.attempts++;if(value.state==='error'&&(this.snapshot.state==='connecting'||this.snapshot.state==='reconnecting'||this.snapshot.state==='authenticating'))counters.failures++;if((value.state==='disconnected'||value.linkLostAt)&&this.snapshot.state==='connected')counters.disconnects++;}value={...value,connectionDiagnostics:{...counters}};}
  // A retry can move through several connection states. Keep the original
  // loss time until the same vehicle is recovered or deliberately dismissed.
  if(value.state==='connected'||this.manual||value.simulated||
@@ -94,7 +94,29 @@ export class BluetoothVehicleBridge {
      a.device.id!==this.link?.device.id || !a.identity.serial || a.identity.serial!==this.session?.identity.serial)return;
   return this.session;
  }
- private observe(){if(this.adapterStop)return;this.adapterStop=this.transport.observeState(state=>{if(this.snapshot.simulated)return;if(state==='PoweredOff' || state==='Unauthorized' || state==='Unsupported'){this.endScan();void this.drop(false);this.publish({state:'error',message:state==='PoweredOff'?'Bluetooth is turned off.':state==='Unauthorized'?'Bluetooth permission is denied.':'Bluetooth is unavailable on this device.'});}else if(state==='PoweredOn' && this.target && this.consumers.size && !this.manual && this.autoReconnect)this.schedule();});}
+ private adapterBlocked=false;
+ private draining?:Promise<void>;
+ private observe(){
+  if(this.adapterStop)return;
+  this.adapterStop=this.transport.observeState(state=>{
+   if(this.snapshot.simulated)return;
+   if(state==='PoweredOn'){
+    const restored=this.adapterBlocked;
+    this.adapterBlocked=false;
+    if(restored)this.attempt=0;
+    this.schedule(restored);
+    return;
+   }
+   if(state==='Unknown')return;
+   this.adapterBlocked=true;
+   this.endScan();
+   if(this.retry)clearTimeout(this.retry);
+   this.retry=undefined;
+   const temporary=state==='PoweredOff'||state==='Resetting';
+   const message=temporary?'Bluetooth is turned off.':state==='Unauthorized'?'Bluetooth permission is denied.':'Bluetooth is unavailable on this device.';
+   this.loseLink(temporary,message);
+  });
+ }
  async discover(type:VehicleType,onDevice:(device:BLEDeviceInfo,pluginId:string,model:string)=>void,vehicleId?:string){if(this.transport.chooseDevice)return this.discoverWeb(type,onDevice,vehicleId);await this.disconnect();try{await this.transport.ready(true);this.observe();}catch(e){this.publish({state:'error',message:e instanceof Error?e.message:'Bluetooth is unavailable'});throw e;}this.publish({state:'scanning',message:'Looking for supported vehicles…'});const seen=new Set<string>(),eligible=this.registry.forType(type);if(!eligible.length){this.publish({state:'idle',message:'No supported Bluetooth protocols are installed for this vehicle type yet.'});return;}this.stopScan=await this.transport.scan(eligible.some(p=>p.manufacturerFilters?.length)?[]:[...new Set(eligible.flatMap(p=>p.services))],d=>{const hit=this.registry.identify(d,type);if(hit && d.connectable!==false){if(!seen.has(d.id)){seen.add(d.id);verboseDiagnostic('bluetooth','recognized-device',{protocol:hit.plugin.id,model:hit.detection.model,services:d.services,rssi:d.rssi,manufacturerBytes:d.manufacturerData?.length,companyIdentifier:d.manufacturerData&&d.manufacturerData.length>=2?d.manufacturerData[0]|d.manufacturerData[1]<<8:undefined});}onDevice(d,hit.plugin.id,hit.detection.model || hit.plugin.manufacturer);}},e=>{this.endScan();this.publish({state:'error',message:e.message});});this.scanTimer=setTimeout(()=>{this.endScan();if(this.snapshot.state==='scanning')this.publish({state:'idle',message:'Scan finished. Move near your vehicle and retry if it was not found.'});},12000);}
  private async discoverWeb(type:VehicleType,onDevice:(device:BLEDeviceInfo,pluginId:string,model:string)=>void,vehicleId?:string){
   if(vehicleId && !canPairVehicle(vehicleId))throw new Error('Public sharing vehicles cannot connect to Bluetooth.');
@@ -150,13 +172,50 @@ export class BluetoothVehicleBridge {
    associatedAt:staged?.associatedAt??Date.now()};await this.disconnect();this.manual=false;this.target=a;try{await this.connect(a,true);a.identity=this.session!.identity;this.links.set(vehicleId,a);await this.storage.save([...this.links.values()]);this.publish({message:'Vehicle associated with Velunivo. No OS bonding was requested.'});}catch(e){if(previous)this.links.set(vehicleId,previous);else this.links.delete(vehicleId);await this.drop(false);this.publish({state:'error',message:e instanceof Error?e.message:'Could not connect'});throw e;}}
  private async connect(a:Association,permission=false){if(this.inflight)return this.inflight;const run=this.connectOnce(a,permission);this.inflight=run;try{await run;}finally{if(this.inflight===run)this.inflight=undefined;}}
  private async connectOnce(a:Association,permission:boolean){if(!canPairVehicle(a.vehicleId))throw new Error('Public sharing vehicles cannot connect to Bluetooth.');this.endScan();if(!a.simulated)this.observe();const generation=++this.generation;const abort=new AbortController();this.abort=abort;this.publish({state:this.attempt?'reconnecting':'connecting',message:'Connecting to vehicle…',rePairRequired:this.rePairNeeded.has(a.vehicleId),vehicleId:a.vehicleId,device:a.device,pluginId:a.pluginId,simulated:a.simulated,fields:this.snapshot.vehicleId===a.vehicleId && !!this.snapshot.simulated===!!a.simulated?this.snapshot.fields:{},extensions:{}});let link:BLELink|undefined;const credentials={...a.credentials};try{if(!a.simulated)await this.transport.ready(permission);link=a.simulated?{device:a.device,hasCharacteristic:async()=>true,write:async()=>{},monitor:()=>()=>{},onDisconnect:()=>()=>{},disconnect:async()=>{},readRSSI:async()=>-50}:await this.transport.connect(a.device,abort.signal);if(generation!==this.generation){await link.disconnect();throw new Error('Connection cancelled');}this.link=link;const plugin=this.registry.get(a.pluginId);if(!plugin || !plugin.vehicleTypes.includes(a.vehicleType))throw new Error('Unsupported vehicle protocol');this.publish({state:'authenticating',capabilities:plugin.capabilities});const opened=await openWithApprovalRetry(plugin,link,this.transport,{signal:abort.signal,shfwStorage:this.shfwStorage,random:this.random,credentials,phase:message=>{if(generation===this.generation)this.publish({message});},emit:update=>{if(generation===this.generation){const fields=normalize(update,plugin.capabilities.fields,this.snapshot.fields);this.publish({fields,extensions:{...this.snapshot.extensions,...update.extensions}});}}},next=>{link=next;this.link=next;});link=opened.link;const session=opened.session;if(generation!==this.generation){await session.close();throw new Error('Connection cancelled');}this.disconnectListener=link.onDisconnect(()=>{void this.lostConnection(generation);});this.session=session;if(a.identity.serial && session.identity.serial!==a.identity.serial)throw new Error('That is a different vehicle. Choose the originally paired vehicle.');if(!a.simulated && this.links.get(a.vehicleId)===a && JSON.stringify(credentials)!==JSON.stringify(a.credentials)){const updated={...a,credentials,identity:session.identity};await this.storage.save([...this.links.values()].map(v=>v===a?updated:v));a.credentials=credentials;a.identity=session.identity;}else a.credentials=credentials;if(generation!==this.generation){await session.close();throw new Error('Connection cancelled');}this.rePairNeeded.delete(a.vehicleId);this.grantNeeded.delete(a.vehicleId);this.attempt=0;this.publish({state:'connected',message:a.simulated?'SIMULATED telemetry — no Bluetooth vehicle':'Connected',connectedAt:Date.now(),rePairRequired:false,capabilities:session.capabilities});}catch(e){if(generation===this.generation){if(e instanceof MissingBLEGrantError){this.grantNeeded.add(a.vehicleId);this.manual=true;}if(e instanceof SavedPairingRejectedError){this.manual=true;this.rePairNeeded.add(a.vehicleId);}await this.drop(false);this.publish({state:'error',rePairRequired:this.rePairNeeded.has(a.vehicleId),message:e instanceof Error?e.message:'Bluetooth connection failed'});}throw e;}}
- private async lostConnection(generation:number){if(generation!==this.generation)return;
-  const lostAt=this.snapshot.linkLostAt??(this.snapshot.state==='connected'&&!this.snapshot.simulated?Date.now():undefined);
-  if(!this.manual&&this.snapshot.state==='connected'&&!this.snapshot.simulated){
-    for(const fn of this.lossListeners){try{fn();}catch{/* Alerts must not interfere with reconnect. */}}
+ private lostConnection(generation:number){
+  if(generation!==this.generation)return;
+  this.loseLink(true);
+  this.schedule(!!this.transport.reconnectOnWake);
+ }
+ // Adapter and peripheral events may arrive in either order. Publish the
+ // first loss synchronously, before iOS suspends the app or closes the link.
+ private loseLink(temporary:boolean,message?:string){
+  const wasConnected=!this.manual&&this.snapshot.state==='connected'&&!this.snapshot.simulated;
+  const lostAt=temporary?(this.snapshot.linkLostAt??(wasConnected?Date.now():undefined)):undefined;
+  if(wasConnected){
+   for(const fn of this.lossListeners){try{fn();}catch{/* Alerts must not interfere with reconnect. */}}
   }
-  const dropped=this.drop(false),after=this.generation;await dropped;if(after!==this.generation||this.manual)return;this.publish({state:'disconnected',linkLostAt:lostAt,message:'Vehicle disconnected. GPS guidance continues.'});this.schedule();}
- private schedule(){if(this.snapshot.state==='connected' || !this.target || !this.consumers.size || this.manual || !this.autoReconnect || this.retry || this.inflight)return;this.publish({state:'reconnecting',message:'Waiting to reconnect. GPS guidance continues.'});this.retry=setTimeout(()=>{this.retry=undefined;const a=this.target;if(a)void this.connect(a).catch(()=>this.schedule());},Math.min(30000,1000*2**Math.min(this.attempt++,5)));}
+  const closing=this.drop(false);
+  const drain=this.draining?Promise.all([this.draining,closing]).then(()=>{}):closing;
+  this.draining=drain;
+  void drain.then(()=>{if(this.draining===drain)this.draining=undefined;});
+  this.publish({state:message?'error':'disconnected',linkLostAt:lostAt,
+   message:message??'Vehicle disconnected. GPS guidance continues.'});
+ }
+ private schedule(immediate=false){
+  if(this.adapterBlocked||this.snapshot.state==='connected'||!this.target||!this.consumers.size||
+     this.manual||!this.autoReconnect||this.retry)return;
+  const generation=this.generation;
+  if(this.draining||this.inflight){
+   if(this.draining||immediate){
+    void Promise.allSettled([this.draining,this.inflight]).then(()=>{
+     if(generation===this.generation)this.schedule(immediate);
+    });
+   }
+   return;
+  }
+  const connect=()=>{
+   this.retry=undefined;
+   if(this.adapterBlocked||this.manual||!this.autoReconnect||!this.consumers.size||
+      generation!==this.generation||!this.target||this.inflight)return;
+   void this.connect(this.target).catch(()=>this.schedule());
+  };
+  // Hand a pending connection to CoreBluetooth during this wake. A JS
+  // timer alone may not fire again until the phone is unlocked.
+  if(immediate){connect();return;}
+  this.publish({state:'reconnecting',message:'Waiting to reconnect. GPS guidance continues.'});
+  this.retry=setTimeout(connect,Math.min(30000,1000*2**Math.min(this.attempt++,5)));
+ }
  acquire(vehicleId:string){if(!canPairVehicle(vehicleId))return()=>{};const token=Symbol();this.consumers.add(token);const a=this.target?.simulated && this.target.vehicleId===vehicleId?this.target:this.links.get(vehicleId);if(a && (this.target?.vehicleId!==vehicleId || !this.manual)){this.target=a;this.manual=false;if(this.snapshot.state!=='connected' || this.snapshot.vehicleId!==vehicleId || !!this.snapshot.simulated!==!!a.simulated)void (a.simulated?this.connect(a):this.reconnect(vehicleId)).catch(()=>this.schedule());}return()=>{this.consumers.delete(token);if(!this.consumers.size){if(this.retry)clearTimeout(this.retry);this.retry=undefined;const dropped=this.drop(false),after=this.generation;void dropped.then(()=>{if(after===this.generation&&!this.consumers.size)this.publish({state:'disconnected',linkLostAt:undefined,message:'Ride ended · disconnected'});});}};}
  /** Only an explicit tap may restore a lost browser grant. Keep the approved scooter token. */
  async reconnectFromUser(vehicleId:string){
@@ -229,6 +288,6 @@ export class BluetoothVehicleBridge {
  async simulate(vehicleId:string,type:VehicleType){if(!canPairVehicle(vehicleId))throw new Error('Public sharing vehicles cannot have Bluetooth simulations.');const p=this.registry.get('simulator-v1');if(!p?.simulator || !p.vehicleTypes.includes(type))throw new Error('Simulator not installed');await this.disconnect();this.manual=false;this.target={schema:1,vehicleId,vehicleType:type,device:{id:'velunivo:simulator',name:'Developer simulator',rssi:-50,services:[]},pluginId:p.id,identity:{model:'SIMULATED'},associatedAt:Date.now(),simulated:true};await this.connect(this.target);}
  async stopSimulation(resumeReal=true){if(!this.target?.simulated)return;const id=this.target.vehicleId;await this.disconnect();this.target=resumeReal?this.links.get(id):undefined;this.manual=false;if(this.target && this.consumers.size)await this.connect(this.target);}
  /** Keep leased links while backgrounded. Returning from suspension also repairs a silently stale session. */
- foreground(){if(!this.target || !this.consumers.size || this.manual || !this.autoReconnect)return;if(this.snapshot.state!=='connected'){this.schedule();return;}const latest=Math.max(0,...Object.entries(this.snapshot.fields).filter(([field])=>field!=='signal').map(([,reading])=>reading?.timestamp ?? 0));if(!this.snapshot.simulated && Date.now()-latest>30000 && !this.refreshing && !this.inflight){this.refreshing=true;const target=this.target;void (async()=>{if(this.session?.refreshTelemetry){try{await this.session.refreshTelemetry();return;}catch{/* A real failed probe, rather than timestamp age alone, justifies reconnecting. */}}if(this.manual||this.target!==target||!this.consumers.size)return;await this.drop(false);await this.connect(target);})().catch(()=>this.schedule()).finally(()=>{this.refreshing=false;});}}
+ foreground(){if(this.adapterBlocked||!this.target || !this.consumers.size || this.manual || !this.autoReconnect)return;if(this.snapshot.state!=='connected'){this.schedule();return;}const latest=Math.max(0,...Object.entries(this.snapshot.fields).filter(([field])=>field!=='signal').map(([,reading])=>reading?.timestamp ?? 0));if(!this.snapshot.simulated && Date.now()-latest>30000 && !this.refreshing && !this.inflight){this.refreshing=true;const target=this.target,generation=this.generation;void (async()=>{if(this.session?.refreshTelemetry){try{await this.session.refreshTelemetry();return;}catch{/* A real failed probe, rather than timestamp age alone, justifies reconnecting. */}}if(this.manual||this.target!==target||!this.consumers.size||generation!==this.generation)return;this.loseLink(true);this.schedule(true);})().catch(()=>this.schedule()).finally(()=>{this.refreshing=false;});}}
 
 }

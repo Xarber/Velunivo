@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
+import {vehicleActivityPublisher} from '../src/core/vehicleActivityPublisher';
 import assert from 'node:assert/strict';
 import {needsPairing,vehicleActivityProps,vehicleActivityKey,remainingVehicleKm} from '../src/core/vehicleActivity';
 import {androidLiveContent} from '../src/core/androidLiveUpdate';
@@ -60,4 +61,54 @@ test('only an unplanned same-device gap retains an action-free reconnecting stat
  assert.equal(vehicleActivityProps({...dropped,simulated:true},association,vehicle,prefs,'km',false,now),undefined);
  assert.equal(vehicleActivityProps({...dropped,device:{...device,id:'other'}},association,vehicle,prefs,'km',false,now),undefined);
  assert.equal(activityTestData('vehicle-connected',{vehicleStatus:'reconnecting'}).promptLockTarget,undefined);
+});
+
+test('iOS keeps a short noninteractive bridge across Control Center and a locked reconnect',()=>{
+ const gap:BridgeSnapshot={...s,state:'error',linkLostAt:now};
+ const props=vehicleActivityProps(gap,association,vehicle,prefs,'km',false,now+65000,true)!;
+ assert.equal(props.vehicleStatus,'reconnecting');
+ assert.equal(props.updatedAt,now);
+ assert(!props.profileTarget&&!props.promptLockTarget&&!props.batteryPercent);
+ assert.equal(vehicleActivityProps(gap,association,vehicle,prefs,'km',false,now+120000,true),undefined);
+ assert.equal(vehicleActivityProps(gap,association,vehicle,prefs,'km',true,now+2000,true),undefined);
+ assert.equal(vehicleActivityProps(gap,association,vehicle,{...prefs,autoReconnect:false},'km',false,now+5,true),undefined);
+ assert.equal(vehicleActivityProps({...s,connectedAt:now+65001},association,vehicle,prefs,'km',false,now+65001,true)?.vehicleStatus,'connected');
+});
+
+test('native publisher serializes updates and coalesces an obsolete end before reconnect',async()=>{
+ const calls:string[]=[];
+ let resolve!:(shown:boolean)=>void;
+ const wait=new Promise<boolean>(done=>{resolve=done;});
+ const connected=vehicleActivityProps(s,association,vehicle,prefs,'km',false,now)!;
+ const gap=vehicleActivityProps({...s,state:'error',linkLostAt:now},association,vehicle,prefs,'km',false,now)!;
+ const publish=vehicleActivityPublisher(async data=>{
+  calls.push(data?.vehicleStatus??'end');
+  if(calls.length===1)return wait;
+  return !!data;
+ },()=>now);
+ const first=publish({foreground:false,props:gap});
+ await publish({foreground:false});
+ await publish({foreground:false,props:connected,connection:now+1});
+ assert.deepEqual(calls,['reconnecting']);
+ resolve(true);await first;
+ await publish({foreground:false,props:connected,connection:now+1});
+ assert.deepEqual(calls,['reconnecting','connected']);
+ await publish({foreground:false,props:connected,connection:now+2});
+ await publish({foreground:false});
+ assert.deepEqual(calls,['reconnecting','connected','connected','end']);
+});
+
+test('failed presentation is retried on the next wake and foreground entry bypasses throttling',async()=>{
+ let time=now,calls=0;
+ const props=vehicleActivityProps(s,association,vehicle,prefs,'km',false,now)!;
+ const send=vehicleActivityPublisher(async()=>{calls++;if(calls===1)throw Error('interrupted');return calls>=3;},()=>time);
+ await send({props,foreground:false});
+ await send({props,foreground:false});
+ assert.equal(calls,1);
+ time+=1500;
+ await send({props,foreground:false});
+ assert.equal(calls,2);
+ await send({props,foreground:true});
+ await send({props,foreground:true});
+ assert.equal(calls,3);
 });

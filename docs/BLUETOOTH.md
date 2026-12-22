@@ -158,3 +158,9 @@ The bridge/plugin contract now declares optional lock/unlock commands. Xiaomi fi
 
 ## Charging status (2.5.0)
 Read-only BMS register0x30 bit6 (`IsCharging`), documented in https://github.com/etransport/ninebot-docs/wiki/M365BMS, supplies positive charging proof. Negative current may be regenerative braking and is never used as charger proof. Unsupported/timeout registers retain existing poll backoff; do not fabricate a charging reading. This decoder needs charger-connected hardware validation. Bridge caches valid partial fields separately per vehicle and real/simulated source; missing/invalid updates retain the last valid reading with original timestamp. Forget removes cached readings.
+
+### 2.9.3 vehicle status and saved connections
+
+The Bluetooth bridge treats PoweredOff and Resetting as temporary losses of an established link. The first loss controls the deadline across duplicate callbacks and retries. The first iOS recovery is submitted to CoreBluetooth immediately after cleanup, followed by the normal bounded backoff on failure. Manual disconnect, disabled auto-reconnect, revoked permission, a removed association and release of the final lease remain distinct.
+
+Vehicle status listens to connection events directly. A single publisher coalesces overlapping native operations and reacts immediately to a new session or foreground transition. It holds an existing read-only status for 15 seconds, with a maximum of two minutes while iOS is inactive. After 15 seconds the widget shows Disconnected. The next valid connection updates that same instance. A new local activity may require returning to the foreground after dismissal, expiry, or a cold launch. No action targets are attached to a disconnected status. Real-device checks must cover Control Center, locked reconnect, permission denial, prompt promotion and explicit disconnection.

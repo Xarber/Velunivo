@@ -27,13 +27,16 @@ export function needsPairing(snapshot:BridgeSnapshot,association:Association|und
 // Preserve the same ActivityKit instance through the first few automatic
 // retries. Connecting events must never extend the original deadline.
 export const vehicleReconnectWindow=15000;
-export function vehicleReconnectUntil(snapshot:BridgeSnapshot){
+// iOS can update the existing instance on a Bluetooth wake. A new
+// foreground presentation may be unavailable while the phone is locked.
+export const backgroundReconnectWindow=120000;
+export function vehicleReconnectUntil(snapshot:BridgeSnapshot,backgroundIOS=false){
  const lost=snapshot.linkLostAt;
  if(lost&&snapshot.state!=='connected'&&!snapshot.simulated&&!snapshot.rePairRequired)
-  return lost+vehicleReconnectWindow;
+  return lost+(backgroundIOS?backgroundReconnectWindow:vehicleReconnectWindow);
 }
 
-export function vehicleActivityProps(snapshot:BridgeSnapshot,association:Association|undefined,vehicle:Vehicle,preferences:BluetoothPreferences,unit:'km'|'mi',inRide:boolean,now=Date.now()):NavigationActivity|undefined{
+export function vehicleActivityProps(snapshot:BridgeSnapshot,association:Association|undefined,vehicle:Vehicle,preferences:BluetoothPreferences,unit:'km'|'mi',inRide:boolean,now=Date.now(),backgroundIOS=false):NavigationActivity|undefined{
  if(!association||vehicle.id!==association.vehicleId||snapshot.vehicleId!==vehicle.id||snapshot.device?.id!==association.device.id||
   snapshot.pluginId!==association.pluginId||snapshot.simulated||association.simulated)return;
  const name=vehicle.name.trim().slice(0,60)||t('Connected vehicle');
@@ -43,7 +46,7 @@ export function vehicleActivityProps(snapshot:BridgeSnapshot,association:Associa
   retryLabel:t('Retry now'),retryTarget:'vehicle-retry:'+encodeURIComponent(vehicle.id)
  };
  if(inRide)return;
- const until=vehicleReconnectUntil(snapshot);
+ const until=vehicleReconnectUntil(snapshot,backgroundIOS);
  if(preferences.autoReconnect&&until&&now>=snapshot.linkLostAt!&&now<until){
   return {...empty,vehicleStatus:'reconnecting',turn:t('Reconnecting to Bluetooth…'),
    oldLabel:t('Disconnected'),updatedAt:snapshot.linkLostAt};

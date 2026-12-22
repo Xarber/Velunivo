@@ -183,3 +183,47 @@ test('browser pairing adopts the verified session immediately, with no second co
 test('foreground keeps a healthy leased BLE link and repairs stale sessions after suspension without re-pairing',async t=>{
  let now=100000;t.mock.method(Date,'now',()=>now);const f=fixture();await f.bridge.pair('scooter','electric_scooter',device,XiaomiM365Plugin.id);const release=f.bridge.acquire('scooter');f.bridge.foreground();assert.equal(f.connects,1);now+=31000;f.bridge.foreground();f.bridge.foreground();await new Promise(r=>setTimeout(r,30));assert.equal(f.connects,1);assert.equal(f.bridge.getSnapshot().state,'connected');assert.equal(f.records.length,1);assert.equal(f.bridge.getSnapshot().fields.speed?.timestamp,now);await f.bridge.disconnect();now+=31000;f.bridge.foreground();assert.equal(f.connects,1);release();
 });
+
+for(const first of ['power','peripheral']){
+ test('adapter cycle preserves the loss and starts one saved connection on wake, '+first+' first',async()=>{
+  const f=fixture();
+  let radio!:(state:import('../src/bluetooth/types').AdapterState)=>void;
+  f.transport.observeState=fn=>{radio=fn;return ()=>{};};
+  await f.bridge.pair('scooter','electric_scooter',device,XiaomiM365Plugin.id);
+  const release=f.bridge.acquire('scooter');
+  try{
+   if(first==='peripheral')f.lose();
+   radio('PoweredOff');
+   const lost=f.bridge.getSnapshot().linkLostAt;
+   assert.ok(lost);
+   if(first==='power')f.lose();
+   radio('Resetting');radio('PoweredOff');
+   f.bridge.foreground();
+   assert.equal(f.bridge.getSnapshot().linkLostAt,lost);
+   assert.equal(f.connects,1);
+   radio('PoweredOn');radio('PoweredOn');
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(f.connects,2);
+   assert.equal(f.bridge.getSnapshot().state,'connected');
+   assert.equal(f.bridge.getSnapshot().linkLostAt,undefined);
+   radio('PoweredOff');
+   await f.bridge.disconnect();
+   radio('PoweredOn');
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(f.bridge.getSnapshot().linkLostAt,undefined);
+   assert.equal(f.connects,2);
+  }finally{release();}
+ });
+}
+test('iOS can hand off reconnect without a JS retry timer and respects lease release',async()=>{
+ const f=fixture();
+ Object.assign(f.transport,{reconnectOnWake:true});
+ await f.bridge.pair('scooter','electric_scooter',device,XiaomiM365Plugin.id);
+ const release=f.bridge.acquire('scooter');
+ f.lose();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.connects,2);
+ f.lose();release();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.connects,2);
+ assert.equal(f.bridge.getSnapshot().linkLostAt,undefined);
+});
