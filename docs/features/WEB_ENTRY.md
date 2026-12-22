@@ -20,6 +20,12 @@ The web Velunivo logo is an accessible About Velunivo button. It reopens the int
 - The web storage adapter leaves the small browser entry marker in localStorage. Older clients could transfer it into IndexedDB on app startup and then return to the landing page on a subsequent visit. On an undecided root visit the gate looks up just that marker in a read-only transaction before mounting the app. It aborts creation of an absent store and falls back to the introduction after 600 ms if the lookup stalls. An old positive result restores the local marker, while explicit entry links, deep links and `?landing=1` take priority. No app records are removed by recovery.
 - Test ordinary first entry, two reloads, a visit through Settings, the logo shortcut, an old IndexedDB-only marker, a blocked storage provider and a failed release lookup. Checking one reload alone may miss the previous storage migration race.
 
+### Updating the web shell
+
+Run Expo's web export with a fresh Metro cache (`--clear` in an isolated temporary directory) after changing the build revision. Check the visible version and short commit in Settings → Developer Options after deployment. Searching the bundle for a hash alone is insufficient because it contains commit history.
+
+The PWA build adds Expo's exported Ionicons and MaterialCommunityIcons URLs to the service worker install list. These two families render menu and vehicle actions. Their hashed filenames participate in the shell revision. An updated worker can therefore reopen the controls offline before a first online app visit. Other font families and private data stay out of this precache.
+
 ## Validation
 
 Lint, type checking and all 557 JavaScript tests passed. Added tests for first/repeat visits, explicit entry/reopen URLs, deep-link bypass, and rejecting foreign-frame/wrong-origin/malformed open requests. Existing offline cache isolation tests passed.

@@ -6,7 +6,16 @@ const landingPath=`${dir}/about.html`;
 const landing=(await fs.readFile(landingPath,'utf8')).replace(
   /(\/(?:about-entry\.js|about\.css)\?v=)[a-f0-9]{16}(?=")/g,'$1__BUILD__',
 );
-const worker=await fs.readFile('public/sw.js','utf8');
+// FontFace loads after the first page render. A new worker cannot rely on its
+// predecessor's runtime font cache after activation. Only ship UI font families.
+const fontRoot='assets/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts';
+const iconFonts=(await fs.readdir(`${dir}/${fontRoot}`,{withFileTypes:true}).catch(error=>{
+  if(error.code==='ENOENT')return [];
+  throw error;
+})).filter(file=>file.isFile()&&/^(?:Ionicons|MaterialCommunityIcons)(?:\.[0-9a-f]{8,64})?\.ttf$/i.test(file.name))
+  .map(file=>`/${fontRoot}/${file.name}`).sort();
+const worker=(await fs.readFile('public/sw.js','utf8')).replace('/* EXPO_ICON_FONTS */',
+  iconFonts.map(url=>JSON.stringify(url)+',').join(''));
 const digest=crypto.createHash('sha256').update(html).update(landing).update(worker);
 // Marketing documents must invalidate their own cached content without replacing the app shell.
 for(const name of ['about.css','about-entry.js','pwa/logo-apple.svg','pwa/logo-android.svg','pwa/logo-github.svg','pwa/alt-source.png','pwa/obtainium.png']){try{digest.update(await fs.readFile(`${dir}/${name}`));}catch(error){if(error.code!=='ENOENT')throw error;}}

@@ -22,7 +22,7 @@ test('an installed older worker cannot shadow the landing script and styles on u
  const {tmpdir}=await import('node:os');
  const {join}=await import('node:path');
  const dir=fs.mkdtempSync(join(tmpdir(),'velunivo-landing-'));
- t.after(()=>{for(const file of fs.readdirSync(dir))fs.unlinkSync(join(dir,file));fs.rmdirSync(dir);});
+ t.after(()=>fs.rmSync(dir,{recursive:true}));
  fs.writeFileSync(join(dir,'index.html'),'<html></html>');
  for(const file of ['about.html','about.css','about-entry.js'])fs.copyFileSync(join('public',file),join(dir,file));
  const build=()=>{
@@ -41,5 +41,22 @@ test('an installed older worker cannot shadow the landing script and styles on u
  const before=build();
  assert.equal(build(),before);
  fs.appendFileSync(join(dir,'about-entry.js'),'\n// updated click handler');
- assert.notEqual(build(),before);
+ const revised=build();
+ assert.notEqual(revised,before);
+
+ const folder='assets/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts';
+ fs.mkdirSync(join(dir,folder),{recursive:true});
+ for(const name of ['Ionicons.12345678.ttf','MaterialCommunityIcons.abcdef12.ttf','Octicons.12345678.ttf','unknown.ttf']){
+  fs.writeFileSync(join(dir,folder,name),'font');
+ }
+ const fonts=build();
+ assert.notEqual(fonts,revised);
+ assert.equal(build(),fonts);
+ const worker=fs.readFileSync(join(dir,'sw.js'),'utf8');
+ for(const name of ['Ionicons.12345678.ttf','MaterialCommunityIcons.abcdef12.ttf']){
+  assert.ok(worker.includes('/'+folder+'/'+name));
+ }
+ assert.doesNotMatch(worker,/Octicons|unknown\.ttf/);
+ fs.renameSync(join(dir,folder,'Ionicons.12345678.ttf'),join(dir,folder,'Ionicons.87654321.ttf'));
+ assert.notEqual(build(),fonts);
 });

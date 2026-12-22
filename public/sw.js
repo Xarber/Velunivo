@@ -6,7 +6,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  if(!response.ok)throw new Error('App shell unavailable');await cache.put('/index.html',response.clone());
  const html=await response.text(),urls=[...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(m=>new URL(m[1],self.location.origin)).filter(shell);
  await Promise.all(urls.map(async url=>{const r=await fetch(url,{cache:'reload'});if(r.ok)await cache.put(url,r);}));
- await cache.addAll(['/manifest.webmanifest','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/apple-touch-icon.png','/about.html','/about.css?v=__BUILD__','/about-entry.js?v=__BUILD__','/pwa/logo-apple.svg','/pwa/logo-android.svg','/pwa/logo-github.svg','/pwa/alt-source.png','/pwa/obtainium.png']);
+ await cache.addAll([/* EXPO_ICON_FONTS */'/manifest.webmanifest','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/apple-touch-icon.png','/about.html','/about.css?v=__BUILD__','/about-entry.js?v=__BUILD__','/pwa/logo-apple.svg','/pwa/logo-android.svg','/pwa/logo-github.svg','/pwa/alt-source.png','/pwa/obtainium.png']);
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('velunivo-shell-') && key!==CACHE)await caches.delete(key);await self.clients.claim();})()));
 self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE_UPDATE')self.skipWaiting();});
