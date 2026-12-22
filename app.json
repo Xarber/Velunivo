@@ -44,7 +44,19 @@
     },
     "plugins": [
       "expo-router",
-      "expo-sharing",
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "appGroupId": "group.app.velunivo.mobile",
+            "extensionBundleIdentifier": "app.velunivo.mobile.MapShare",
+            "activationRule": "SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO 'public.url' OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO 'public.text' OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO 'com.apple.mapkit.map-item').@count > 0).@count > 0"
+          },
+          "android": { "enabled": true, "singleShareMimeTypes": ["text/plain"] }
+        }
+      ],
+      "./plugins/withMapShare",
       "@maplibre/maplibre-react-native",
       [
         "expo-location",

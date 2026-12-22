@@ -1,3 +1,4 @@
+import {mapLinkResolver} from './mapRedirect';
 import {latestDownloads} from './releaseDownloads';
 import {accountSync} from './accountSync';
 import {createTransitService,transitBounds} from './transit';
@@ -20,6 +21,11 @@ export function createWebServer(directory:string){
    if(!release){res.setHeader('Cache-Control','no-store');res.status(503).json({available:false});return;}
    res.setHeader('Cache-Control','public, max-age=60');
    res.json(release);
+ });
+ const resolveMapLink=mapLinkResolver();
+ app.post('/api/maps/resolve',express.json({limit:'12kb'}),async(req,res)=>{
+   const result=await resolveMapLink(req.body?.url);
+   res.set('Cache-Control','private, no-store').status(result.status).json({url:result.expanded});
  });
  const transit=createTransitService();
  app.get('/api/transit',async(req,res)=>{res.setHeader('Access-Control-Allow-Origin','*');const key=transitBounds(req.query.bbox);if(!key)return res.status(400).json({error:'Choose a smaller map area.'});try{const text=await transit.get(key);res.setHeader('Cache-Control','public, max-age=300');res.type('application/json').send(text);}catch{res.status(503).json({error:'Transit service unavailable'});}});
