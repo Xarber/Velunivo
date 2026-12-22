@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 const phrases:Record<string,[it:string,es:string,fr:string,de:string,pt:string]>={
+  'Use satellite map':['Vista satellitare','Vista de satélite','Vue satellite','Satellitenansicht','Vista de satélite'],
+  'Use street map':['Vista stradale','Vista de calles','Vue plan','Straßenkarte','Mapa de ruas'],
+  'Satellite imagery needs a connection. Showing the street map.':['La vista satellitare richiede una connessione. È visibile la mappa stradale.','La vista de satélite requiere conexión. Se muestra el mapa de calles.','La vue satellite nécessite une connexion. Le plan est affiché.','Satellitenbilder erfordern eine Verbindung. Die Straßenkarte wird angezeigt.','A imagem de satélite requer conexão. O mapa de ruas está visível.'],
   'Shared directions':['Indicazioni condivise','Indicaciones compartidas','Itinéraire partagé','Geteilte Route','Trajeto compartilhado'],
   'Maps link':['Link della mappa','Enlace del mapa','Lien vers la carte','Kartenlink','Link do mapa'],
   'Confirm the place':['Conferma il luogo','Confirma el lugar','Confirmer le lieu','Ort bestätigen','Confirme o local'],

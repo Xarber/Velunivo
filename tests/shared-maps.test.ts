@@ -105,3 +105,28 @@ test('short link broker reads only manual redirects on the original provider',as
   const burst=await Promise.all(Array.from({length:9},()=>resolve(short)));
   assert.equal(burst.at(-1)?.status,429);
 });
+
+test('the client sends only a short URL and refuses mismatched responses',async t=>{
+  const {resolveMapRoute}=await import('../src/services/mapImport');
+  const controller=new AbortController();
+  const full=google+'/place/Colosseum/@1,2/data=!3d41.8902!4d12.4922';
+  const original=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original;});
+  let calls=0;
+  let reply=full;
+  globalThis.fetch=async (url,init)=>{
+    assert.match(String(url),/\/api\/maps\/resolve$/);
+    assert.equal(init?.credentials,'omit');assert.equal(init?.method,'POST');
+    assert.deepEqual(JSON.parse(String(init?.body)),{url:short});
+    calls++;
+    return Response.json({url:reply});
+  };
+  assert.deepEqual((await resolveMapRoute(link,controller.signal)).destination.coordinate,[12.48,41.87]);
+  await assert.rejects(resolveMapRoute('data:text/plain,bad',controller.signal));
+  assert.equal(calls,0);
+  assert.deepEqual((await resolveMapRoute(short,controller.signal)).destination.coordinate,[12.4922,41.8902]);
+  assert.equal(calls,1);
+  for(const candidate of [link,short,'https://example.net']){reply=candidate;await assert.rejects(resolveMapRoute(short,controller.signal));}
+  globalThis.fetch=async()=>{throw Error('offline');};
+  await assert.rejects(resolveMapRoute(short,controller.signal),/Could not expand/);
+});
