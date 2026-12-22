@@ -7,7 +7,8 @@ import {notifyRideNotice} from '../services/rideNotice';
 import {requestParkingLocation} from '../services/parkingLocation';
 import {parkingUncertain,lockNotConfirmed} from '../services/parkingNotice';
 import {watchWalking} from '../services/proximitySteps';
-import {recentVehiclePosition,recentWalking} from '../services/vehiclePosition';
+import {beginParkingWindow} from '../services/parkingWindow';
+import {onVehiclePosition,recentVehiclePosition,recentWalking} from '../services/vehiclePosition';
 import {getProximityStore,savedProximity} from './plugins/proximity';
 import {installProximityMonitor} from './plugins/proximityMonitor';
 import {createProximityWake} from './plugins/proximityWake';
@@ -56,6 +57,18 @@ if(Platform.OS!=='web'){
       if(reported||timestamp<=lastStateChange||AppState.currentState!=='background')return;
       reported=true;report('background-signal-received');
     },
+    background:()=>AppState.currentState==='background',
+    beginWindow:()=>beginParkingWindow(report),
+    onWake(listener){
+      const onState=AppState.addEventListener('change',state=>{
+        if(state==='active'||state==='background')listener(state);
+      });
+      const offPosition=onVehiclePosition(()=>{
+        if(AppState.currentState==='background')listener('location');
+      });
+      const offRestore=transport.observeRestoration?.(()=>listener('restore'));
+      return ()=>{onState.remove();offPosition();offRestore?.();};
+    },
     store:getProximityStore,
     riding:isRideLocked,
     onRideChange:subscribeRideLock,
@@ -69,6 +82,7 @@ if(Platform.OS!=='web'){
     failed:()=>notifyRideNotice({title:'Vehicle control failed',message:'The scooter did not confirm the lock change. Check it before leaving.'}),
     report,
   });
+  transport.observeRestoration?.(()=>{void proximityWake.resume();});
   // Independent of the automatic recording toggle. Uses an existing OS wake,
   // never registers an additional location watcher or requests permissions.
   void proximityWake.resume();

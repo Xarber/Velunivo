@@ -24,10 +24,13 @@ type Options={
   failed():void;
   report(event:string):void;
   signal?(timestamp:number):void;
+  onWake?(listener:(reason:'background'|'location'|'restore'|'active')=>void):()=>void;
+  background?():boolean;
+  beginWindow?():(()=>void)|undefined;
 };
 
 /** One observer per bridge. It runs on telemetry delivery, even in a headless
- * location task. No UI, interval, scan, GPS subscription or wake lock needed. */
+ * location task. No UI, polling interval, scan or new GPS subscription. */
 export function installProximityMonitor(
   bridge:Pick<BluetoothVehicleBridge,'subscribe'|'getSnapshot'|'verifiedM365'|'setLocked'>&
     Partial<Pick<BluetoothVehicleBridge,'onUnexpectedLoss'>>,
@@ -42,7 +45,15 @@ export function installProximityMonitor(
     let hasSignal=false,epoch=0,lastProbe=0,probing=false;
     let steps:ReturnType<NonNullable<Options['steps']>>|undefined;
     let walkingAt=0,departureAt=0,observed=0,lastSignal=0;
-    let samplingEligible=false,lastBurst=0;
+    let samplingEligible=false,lastBurst=0,lastCallback=-Infinity;
+    let finishWindow:(()=>void)|undefined,windowAt=-Infinity;
+    function endWindow(){finishWindow?.();finishWindow=undefined;}
+    function protectCheck(now:number){
+      if(now-windowAt<30000||!options.beginWindow)return;
+      endWindow();
+      finishWindow=options.beginWindow();
+      if(finishWindow)windowAt=now;
+    }
     const offLoss=bridge.onUnexpectedLoss?.(()=>{
       const now=Date.now(),snapshot=bridge.getSnapshot(),entry=store.get();
       const lastKnown=lockReading(snapshot,now);
@@ -69,11 +80,11 @@ export function installProximityMonitor(
       const next=store.get();
       const enabled=next.ready&&!next.saving&&!options.riding()&&(next.value.lockFar||next.value.unlockNear);
       if(next!==state||enabled!==started){
-        epoch++;parked=undefined;hasSignal=false;detector.reset();state=next;
+        endWindow();epoch++;parked=undefined;hasSignal=false;detector.reset();state=next;
         steps?.stop();steps=undefined;
         walkingAt=departureAt=observed=lastSignal=0;
         if(samplingEligible)session.setDepartureSampling?.(false);
-        samplingEligible=false;lastBurst=0;
+        samplingEligible=false;lastBurst=0;lastCallback=-Infinity;
         if(enabled&&next.value.steps){
           const generation=epoch;
           steps=options.steps?.(timestamp=>{
@@ -95,6 +106,15 @@ export function installProximityMonitor(
       if(lockReading(snapshot,now)===true)departureAt=0;
       if(busy)return;
       const signal=signalReading(snapshot,id,now,SIGNAL_WINDOW);
+      // A characteristic notification can be the first event after iOS
+      // suspended the app. A restored session can also arrive before its
+      // settings loaded. Both need an RSSI sample without waiting for a timer.
+      const resumed=now-lastCallback>=SIGNAL_WINDOW;
+      lastCallback=now;
+      if(!signal&&resumed&&options.background?.()){
+        void session.requestProximitySample?.().catch(()=>options.report('signal-unavailable'));
+        if(bridge.getSnapshot()!==snapshot)return;
+      }
       if(signal)options.signal?.(signal.timestamp);
       if(!signal&&hasSignal){hasSignal=false;options.report('signal-unavailable');}
       if(signal&&!hasSignal){hasSignal=true;options.report('fresh-signal');}
@@ -104,17 +124,24 @@ export function installProximityMonitor(
         ((speedExpiry(snapshot)??0)<now||lockReading(snapshot,now)===undefined)){
         probing=true;lastProbe=now;
         void session.refreshTelemetry().catch(()=>options.report('speed-unavailable')).finally(()=>{probing=false;});
+        // A transport can publish refreshed readings in the same callback.
+        // Never overwrite that newer decision with this stale snapshot.
+        if(bridge.getSnapshot()!==snapshot)return;
       }
       const since=snapshot.connectedAt??Infinity;
       const walking=(walkingAt>=since&&walkingAt<=now&&now-walkingAt<4500)||!!options.walking?.(since,now);
       const lowSpeed=lockSpeedAllowed(snapshot,now,true,true);
-      const eligible=next.value.lockFar&&lowSpeed&&lockReading(snapshot,now)===false;
+      const eligible=next.value.lockFar&&snapshot.controlLimits!==null&&lowSpeed&&lockReading(snapshot,now)===false;
       const dropping=signal&&signal.timestamp>observed&&lastSignal<0&&lastSignal>=-74&&
         signal.value<=lastSignal-4;
       if(eligible&&(!samplingEligible||(dropping&&now-lastBurst>=16000))){
         session.setDepartureSampling?.(true);
         lastBurst=now;
-      }else if(!eligible&&samplingEligible)session.setDepartureSampling?.(false);
+        protectCheck(now);
+      }else if(!eligible&&samplingEligible){
+        session.setDepartureSampling?.(false);
+        endWindow();
+      }
       samplingEligible=eligible;
       if(signal&&signal.timestamp>observed){
         // Ask iOS only when the radio is changing or a newly connected
@@ -138,6 +165,7 @@ export function installProximityMonitor(
         bridge.verifiedM365(id)===session&&bridge.getSnapshot().connectedAt===connection&&
         canAct(bridge.getSnapshot(),id,action,Date.now(),early);
       if(!valid())return;
+      if(action==='lock')protectCheck(now);
       busy=true;
       void (async()=>{
         const checkPlaces=action==='lock'&&next.value.trusted.some(t=>t.proximity);
@@ -163,12 +191,24 @@ export function installProximityMonitor(
         options.report(action+'-confirmed');
       })().catch(()=>{
         if(live&&epoch===requestedAtEpoch){options.report('command-failed');options.failed();}
-      }).finally(()=>{busy=false;});
+      }).finally(()=>{busy=false;if(epoch===requestedAtEpoch)endWindow();});
     }
+    const offWake=options.onWake?.(reason=>{
+      if(reason==='active'){endWindow();return;}
+      if(!live||!started||busy||options.riding()||store.get()!==state||
+         bridge.verifiedM365(id)!==session)return;
+      // Do not wait for a suspended JS timer. Reuse this session's RSSI
+      // request, including its cadence guard and in-flight de-duplication.
+      if(reason==='background'&&samplingEligible){
+        session.setDepartureSampling?.(true);
+        protectCheck(Date.now());
+      }
+      void session.requestProximitySample?.().catch(()=>options.report('signal-unavailable'));
+    });
     const unsubscribe=store.subscribe(inspect);
     void store.load().catch(()=>options.report('preferences-unavailable'));
     return {id,session,inspect,stop(){
-      live=false;unsubscribe();offLoss?.();steps?.stop();
+      live=false;unsubscribe();offLoss?.();offWake?.();endWindow();steps?.stop();
       if(samplingEligible)session.setDepartureSampling?.(false);
       if(started)session.setProximityMonitoring?.(false);
     }};

@@ -9,8 +9,19 @@ let signalSequence=0;
 const decode=(value:string|null|undefined)=>value?Uint8Array.from(atob(value),c=>c.charCodeAt(0)):undefined;
 const info=(d:Device):BLEDeviceInfo=>({id:d.id,name:d.localName || d.name,rssi:d.rssi,services:d.serviceUUIDs || [],manufacturerData:decode(d.manufacturerData),serviceData:d.serviceData?Object.fromEntries(Object.entries(d.serviceData).map(([k,v])=>[k,decode(v)!])):undefined,connectable:d.isConnectable ?? undefined});
 export class NativeBLETransport implements BLETransport {
+ private readonly restorationListeners=new Set<()=>void>();
+ observeRestoration(listener:()=>void){
+   this.restorationListeners.add(listener);
+   return ()=>{this.restorationListeners.delete(listener);};
+ }
  private manager?:BleManager;getDiagnosticManager(){return this.get();}
- private get(){return this.manager ||= new BleManager(Platform.OS==='ios'?{restoreStateIdentifier:'app.velunivo.vehicle-central',restoreStateFunction:state=>diagnostic('bluetooth','ios-state-restored',{count:state?.connectedPeripherals.length??0})}:{});}
+ private get(){return this.manager ||= new BleManager(Platform.OS==='ios'?{restoreStateIdentifier:'app.velunivo.vehicle-central',restoreStateFunction:state=>{
+   const count=state?.connectedPeripherals.length??0;
+   diagnostic('bluetooth','ios-state-restored',{count});
+   // The library reports restoration. The existing saved association and
+   // bridge remain the sole authority for reconnecting and authentication.
+   if(count)queueMicrotask(()=>this.restorationListeners.forEach(notify=>notify()));
+ }}:{});}
  async ready(request:boolean){if(Platform.OS==='android'){const permissions=Number(Platform.Version)>=31?[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]:[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];for(const permission of permissions){if(!await PermissionsAndroid.check(permission)){if(!request || await PermissionsAndroid.request(permission)!==PermissionsAndroid.RESULTS.GRANTED)throw new Error('Bluetooth permission is denied. Allow it in device Settings to connect.');}}}
  const manager=this.get();let state=await manager.state();if(state==='Unknown' || state==='Resetting'){state=await new Promise<AdapterState>((resolve)=>{const timer=setTimeout(()=>{sub.remove();resolve('Unknown');},5000);const sub=manager.onStateChange(s=>{if(s!=='Unknown' && s!=='Resetting'){clearTimeout(timer);sub.remove();resolve(s);}},false);});}if(state!=='PoweredOn')throw new Error(state==='Unauthorized'?'Bluetooth permission is denied.':state==='Unsupported'?'Bluetooth needs a native device build; it is unavailable here.':'Bluetooth is turned off or unavailable.');}
  observeState(listener:(s:AdapterState)=>void){const sub=this.get().onStateChange(listener,false);return()=>sub.remove();}
