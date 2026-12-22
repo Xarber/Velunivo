@@ -1,3 +1,4 @@
+import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import { Linking, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
@@ -108,6 +109,7 @@ async function completeAccountSignIn(): Promise<PickupResult> {
     const { session } = await response.json();
     if (typeof session !== 'string' || !/^[a-f0-9]{64}$/.test(session)) throw new Error('Invalid session');
     if (await SecureStore.getItemAsync(verifierKey) !== pending) return 'idle';
+    clearPendingKeys();
     await SecureStore.setItemAsync(sessionKey, session);
     await SecureStore.deleteItemAsync(verifierKey);
     if (Platform.OS === 'ios' && iosBrowserAttempt === code) {
@@ -122,6 +124,7 @@ async function completeAccountSignIn(): Promise<PickupResult> {
 }
 
 export async function signOutAccount() {
+  clearPendingKeys();
   try { await accountRequest('logout', { method: 'POST' }); }
   finally { if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(sessionKey); }
 }

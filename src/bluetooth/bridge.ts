@@ -1,3 +1,5 @@
+import {applyMatchedKey} from '../core/accountPairings';
+import type {ScooterKey} from '../../server/shared/pairingData';
 import {lockSpeedAllowed,LOCK_SPEED_HINT} from './plugins/m365ControlPolicy';
 import {diagnostic,verboseDiagnostic} from '../core/diagnosticEvents';
 import {openWithApprovalRetry} from './approvalRetry';
@@ -12,7 +14,28 @@ export class BluetoothVehicleBridge {
  private snapshot:BridgeSnapshot={state:'idle',message:'Not connected',fields:{},extensions:{}};private listeners=new Set<()=>void>();private links=new Map<string,Association>();private discoveryCredentials=new Map<string,Record<string,string>>();private session?:ProtocolSession;private link?:BLELink;private inflight?:Promise<void>;private reconnecting?:{vehicleId:string;promise:Promise<void>};private abort?:AbortController;private generation=0;private consumers=new Set<symbol>();private retry?:ReturnType<typeof setTimeout>;private attempt=0;private stopScan?:()=>void;private scanTimer?:ReturnType<typeof setTimeout>;private disconnectListener?:()=>void;private adapterStop?:()=>void;private manual=false;private target?:Association;private automatic=true;private refreshing=false;private grantNeeded=new Set<string>();private rePairNeeded=new Set<string>();
  get autoReconnect(){return this.automatic;}
  set autoReconnect(value:boolean){this.automatic=value;if(!value && this.retry){clearTimeout(this.retry);this.retry=undefined;}else if(value)this.foreground();}
- constructor(readonly registry:PluginRegistry,private transport:BLETransport,private storage:AssociationStorage,private random:(length:number)=>Uint8Array,private shfwStorage?:import('./plugins/pro2Controls').ShfwStorage){}
+ constructor(readonly registry:PluginRegistry,private transport:BLETransport,private storage:AssociationStorage,private random:(length:number)=>Uint8Array,private shfwStorage?:import('./plugins/pro2Controls').ShfwStorage,
+   private claimAccountKey?:(id:string)=>Promise<ScooterKey|undefined>){}
+ /** Update matching associations without interrupting an active link. A new
+  * controller or an unmatched serial still requires an explicit local scan. */
+ acceptSyncedKeys(keys:ScooterKey[]){
+  let changed=false;
+  for(const key of keys){
+    const a=this.links.get(key.vehicleId);
+    if(!a)continue;
+    const next=applyMatchedKey(a,key);
+    if(next===a)continue;
+    a.credentials=next.credentials;a.associatedAt=next.associatedAt;
+    this.discoveryCredentials.delete(a.device.id);
+    if(this.rePairNeeded.delete(a.vehicleId)&&this.target===a&&this.autoReconnect)this.manual=false;
+    changed=true;
+  }
+  if(changed){
+    const id=this.snapshot.vehicleId;
+    this.publish({rePairRequired:id?this.rePairNeeded.has(id):false});
+    this.foreground();
+  }
+ }
  getSnapshot=()=>this.snapshot;
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn);};};
  private publish(value:Partial<BridgeSnapshot>){if(value.fields)verboseDiagnostic('bluetooth','telemetry',{fields:value.fields,simulated:value.simulated??this.snapshot.simulated});if(value.state||value.message)diagnostic('bluetooth','state',{state:value.state??this.snapshot.state,message:value.message});const vehicleId=value.vehicleId??this.snapshot.vehicleId,simulated=value.simulated??this.snapshot.simulated;
@@ -74,7 +97,14 @@ export class BluetoothVehicleBridge {
   finally{if(!adopted){await session?.close().catch(()=>{});await link?.disconnect().catch(()=>{});}if(this.abort===abort){this.abort=undefined;this.stopScan=undefined;}}
  }
  endScan(){this.stopScan?.();this.stopScan=undefined;if(this.scanTimer)clearTimeout(this.scanTimer);this.scanTimer=undefined;}
- async pair(vehicleId:string,type:VehicleType,device:BLEDeviceInfo,pluginId:string){if(!canPairVehicle(vehicleId))throw new Error('Public sharing vehicles cannot have Bluetooth associations.');const p=this.registry.get(pluginId),hit=this.registry.identify(device,type);if(!p || p.simulator || hit?.plugin.id!==pluginId || !p.vehicleTypes.includes(type))throw new Error('This device is not supported for the selected vehicle type.');const previous=this.links.get(vehicleId);const a:Association={schema:1,vehicleId,vehicleType:type,device,pluginId,credentials:this.discoveryCredentials.get(device.id) ?? {},identity:{model:hit.detection.model || p.manufacturer},associatedAt:Date.now()};await this.disconnect();this.manual=false;this.target=a;try{await this.connect(a,true);a.identity=this.session!.identity;this.links.set(vehicleId,a);await this.storage.save([...this.links.values()]);this.publish({message:'Vehicle associated with Velunivo. No OS bonding was requested.'});}catch(e){if(previous)this.links.set(vehicleId,previous);else this.links.delete(vehicleId);await this.drop(false);this.publish({state:'error',message:e instanceof Error?e.message:'Could not connect'});throw e;}}
+ async pair(vehicleId:string,type:VehicleType,device:BLEDeviceInfo,pluginId:string){if(!canPairVehicle(vehicleId))throw new Error('Public sharing vehicles cannot have Bluetooth associations.');const p=this.registry.get(pluginId),hit=this.registry.identify(device,type);if(!p || p.simulator || hit?.plugin.id!==pluginId || !p.vehicleTypes.includes(type))throw new Error('This device is not supported for the selected vehicle type.');const previous=this.links.get(vehicleId);
+ const generation=this.generation;
+ const staged=!previous&&pluginId==='xiaomi-m365-v1'&&this.claimAccountKey?await this.claimAccountKey(vehicleId):undefined;
+ if(generation!==this.generation||previous!==this.links.get(vehicleId))throw new Error('Connection cancelled');
+ const a:Association={schema:1,vehicleId,vehicleType:type,device,pluginId,
+   credentials:staged?{miToken:staged.miToken}:this.discoveryCredentials.get(device.id) ?? {},
+   identity:{model:hit.detection.model || p.manufacturer,serial:staged?.serial},
+   associatedAt:staged?.associatedAt??Date.now()};await this.disconnect();this.manual=false;this.target=a;try{await this.connect(a,true);a.identity=this.session!.identity;this.links.set(vehicleId,a);await this.storage.save([...this.links.values()]);this.publish({message:'Vehicle associated with Velunivo. No OS bonding was requested.'});}catch(e){if(previous)this.links.set(vehicleId,previous);else this.links.delete(vehicleId);await this.drop(false);this.publish({state:'error',message:e instanceof Error?e.message:'Could not connect'});throw e;}}
  private async connect(a:Association,permission=false){if(this.inflight)return this.inflight;const run=this.connectOnce(a,permission);this.inflight=run;try{await run;}finally{if(this.inflight===run)this.inflight=undefined;}}
  private async connectOnce(a:Association,permission:boolean){if(!canPairVehicle(a.vehicleId))throw new Error('Public sharing vehicles cannot connect to Bluetooth.');this.endScan();if(!a.simulated)this.observe();const generation=++this.generation;const abort=new AbortController();this.abort=abort;this.publish({state:this.attempt?'reconnecting':'connecting',message:'Connecting to vehicle…',rePairRequired:this.rePairNeeded.has(a.vehicleId),vehicleId:a.vehicleId,device:a.device,pluginId:a.pluginId,simulated:a.simulated,fields:this.snapshot.vehicleId===a.vehicleId && !!this.snapshot.simulated===!!a.simulated?this.snapshot.fields:{},extensions:{}});let link:BLELink|undefined;const credentials={...a.credentials};try{if(!a.simulated)await this.transport.ready(permission);link=a.simulated?{device:a.device,hasCharacteristic:async()=>true,write:async()=>{},monitor:()=>()=>{},onDisconnect:()=>()=>{},disconnect:async()=>{},readRSSI:async()=>-50}:await this.transport.connect(a.device,abort.signal);if(generation!==this.generation){await link.disconnect();throw new Error('Connection cancelled');}this.link=link;const plugin=this.registry.get(a.pluginId);if(!plugin || !plugin.vehicleTypes.includes(a.vehicleType))throw new Error('Unsupported vehicle protocol');this.publish({state:'authenticating',capabilities:plugin.capabilities});const opened=await openWithApprovalRetry(plugin,link,this.transport,{signal:abort.signal,shfwStorage:this.shfwStorage,random:this.random,credentials,phase:message=>{if(generation===this.generation)this.publish({message});},emit:update=>{if(generation===this.generation){const fields=normalize(update,plugin.capabilities.fields,this.snapshot.fields);this.publish({fields,extensions:{...this.snapshot.extensions,...update.extensions}});}}},next=>{link=next;this.link=next;});link=opened.link;const session=opened.session;if(generation!==this.generation){await session.close();throw new Error('Connection cancelled');}this.disconnectListener=link.onDisconnect(()=>{void this.lostConnection(generation);});this.session=session;if(a.identity.serial && session.identity.serial!==a.identity.serial)throw new Error('That is a different vehicle. Choose the originally paired vehicle.');if(!a.simulated && this.links.get(a.vehicleId)===a && JSON.stringify(credentials)!==JSON.stringify(a.credentials)){const updated={...a,credentials,identity:session.identity};await this.storage.save([...this.links.values()].map(v=>v===a?updated:v));a.credentials=credentials;a.identity=session.identity;}else a.credentials=credentials;if(generation!==this.generation){await session.close();throw new Error('Connection cancelled');}this.rePairNeeded.delete(a.vehicleId);this.grantNeeded.delete(a.vehicleId);this.attempt=0;this.publish({state:'connected',message:a.simulated?'SIMULATED telemetry — no Bluetooth vehicle':'Connected',connectedAt:Date.now(),rePairRequired:false,capabilities:session.capabilities});}catch(e){if(generation===this.generation){if(e instanceof MissingBLEGrantError){this.grantNeeded.add(a.vehicleId);this.manual=true;}if(e instanceof SavedPairingRejectedError){this.manual=true;this.rePairNeeded.add(a.vehicleId);}await this.drop(false);this.publish({state:'error',rePairRequired:this.rePairNeeded.has(a.vehicleId),message:e instanceof Error?e.message:'Bluetooth connection failed'});}throw e;}}
  private async lostConnection(generation:number){if(generation!==this.generation)return;const dropped=this.drop(false),after=this.generation;await dropped;if(after!==this.generation||this.manual)return;this.publish({state:'disconnected',message:'Vehicle disconnected. GPS guidance continues.'});this.schedule();}

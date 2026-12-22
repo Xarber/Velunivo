@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type {ScooterKey} from '../../server/shared/pairingData';
+import {applyMatchedKey} from '../core/accountPairings';
+import {clearPendingKeys} from './accountKeyCache';
 import {migrateCredentialProtection} from '../core/credentialProtection';
 import * as SecureStore from 'expo-secure-store';
 import { AssociationStorage } from './bridge';
@@ -14,7 +17,19 @@ async function accessibility(){return {keychainAccessible:await lockedCredential
 let pending:Promise<unknown>=Promise.resolve();
 function serialized<T>(work:()=>Promise<T>):Promise<T>{const next=pending.then(work,work);pending=next.catch(()=>{});return next;}
 export const associationStorage:AssociationStorage={load:()=>serialized(()=>secureStorage.load()),save:records=>serialized(()=>secureStorage.save(records))};
-export function setLockedCredentialAccess(enabled:boolean){return serialized(async()=>{
+export function storeSyncedKeys(keys:ScooterKey[],valid:()=>boolean){
+ return serialized(async()=>{
+  if(!valid()||!await lockedCredentialAccessEnabled())throw new Error('403');
+  const current=await secureStorage.load(),byId=new Map(keys.map(k=>[k.vehicleId,k]));
+  const next=current.map(a=>applyMatchedKey(a,byId.get(a.vehicleId)));
+  if(!valid())throw new Error('403');
+  if(next.some((a,i)=>a!==current[i])){
+   try{await secureStorage.save(next);}
+   catch(error){await secureStorage.save(current);throw error;}
+  }
+ });
+}
+export function setLockedCredentialAccess(enabled:boolean){if(!enabled)clearPendingKeys();return serialized(async()=>{
  const previous=await lockedCredentialAccessEnabled(),records=await secureStorage.load();
  if(previous===enabled)return;
  const rewrite=async(value:boolean)=>{const options={keychainAccessible:value?SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY:SecureStore.WHEN_UNLOCKED};for(const a of records)await SecureStore.setItemAsync(key(a.vehicleId),JSON.stringify({...a,device:{...a.device,serviceData:undefined}}),options);await SecureStore.setItemAsync(index,JSON.stringify(records.map(a=>a.vehicleId)),options);};

@@ -30,6 +30,7 @@ export type Reconciliation<T>={
   equal:(a:T,b:T)=>Promise<boolean>;
   merge:(remote:T)=>Promise<T>;
   write:(revision:number,data:T)=>Promise<{revision:number}>;
+  skipEmptyCreate?:(data:T)=>boolean;
 };
 
 /** Never silently replace an account snapshot. The local merge uses the newest
@@ -48,6 +49,7 @@ export function reconcileAccountData<T>(io:Reconciliation<T>,wait?:(ms:number)=>
       if(await io.equal(data,remote.data))return {data,revision:remote.revision};
     }
     if(!await io.allowed())return;
+    if(!remote&&io.skipEmptyCreate?.(data))return;
     const {revision}=await io.write(remote?.revision??0,data);
     if(!validRevision(revision)||revision<=(remote?.revision??0))throw new Error('502');
     return {data,revision};

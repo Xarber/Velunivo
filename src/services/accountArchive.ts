@@ -3,6 +3,7 @@ import { accountArchiveBytes, archiveEnabled, archiveKinds, projectAccountArchiv
 import { hashCanonical } from '../core/canonicalHash';
 import { reconcileAccountData, type Revisioned } from '../core/accountReconcile';
 import { localAccountArchive, importAccountArchive } from './automaticSync';
+import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import { accountRequest } from './accountSession';
 import { isRideLocked } from './rideLock';
 import type { AccountStatus } from './accountSync';
@@ -19,6 +20,7 @@ export async function categoryEnabled(status: AccountStatus, category: ArchiveKi
 }
 
 export async function setArchiveEnabled(status: AccountStatus, category: ArchiveKind, enabled: boolean) {
+  if (category==='vehicles'&&!enabled)clearPendingKeys();
   if (status.account) await AsyncStorage.setItem(keyFor(status.account, category), enabled ? 'on' : 'off');
 }
 

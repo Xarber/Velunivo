@@ -1,0 +1,21 @@
+{
+  "name": "@xcenter-id/client",
+  "version": "0.8.0",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "oauth.js",
+    "config.js",
+    "LICENSE",
+    "session.js",
+    "session.d.ts"
+  ]
+}

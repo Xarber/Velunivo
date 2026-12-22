@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {AppState,Platform} from 'react-native';
 import {request,syncSummaries,type AccountStatus} from './accountSync';
 import {requireAccount,syncAccountArchive} from './accountArchive';
+import {clearPendingKeys} from '../bluetooth/accountKeyCache';
+import {syncScooterPairings} from './accountPairings';
 import {isRideLocked} from './rideLock';
 
 const key=(account:string)=>'account-sync-success-v1:'+account;
@@ -43,6 +45,7 @@ async function run(expectedAccount?:string){
     const status:AccountStatus=await (await request('status?renew=1')).json();
     if(!status.signedIn||!status.canSync||!status.account||!status.binding||
        (expectedAccount&&status.account!==expectedAccount)){
+      clearPendingKeys();
       if(expectedAccount)throw new Error('401');
       set({running:false});return;
     }
@@ -50,6 +53,8 @@ async function run(expectedAccount?:string){
     set({running:true,account,progress:0});
     const synced=await syncAccountArchive(status,portion=>set({running:true,account,progress:portion*.8}));
     if(!canRunAccountSync())throw new Error('423');
+    if(synced.has('vehicles'))await syncScooterPairings(status);
+    else clearPendingKeys();
     set({running:true,account,progress:.85});
     const summaries=await syncSummaries(status,synced.get('recorded-rides'));
     if(!synced.size&&!summaries)throw new Error('disabled');
@@ -62,6 +67,7 @@ async function run(expectedAccount?:string){
     for(const listener of finished)listener();
   }catch(error){
     const reason=error instanceof Error?error.message:'error';
+    if(reason==='401'||reason==='403')clearPendingKeys();
     set({running:false,account,error:reason});
     if(!['disabled','423'].includes(reason))for(const listener of finished)listener(error);
   }

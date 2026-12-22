@@ -10,6 +10,7 @@ import { subscribeRides } from '../services/rideHistory';
 import type { AccountStatus } from '../services/accountSync';
 import { observeAccountSync, refreshAccountSync } from './AccountSyncWorker';
 import Text from './LocalizedText';
+import AccountPairingSettings from './AccountPairingSettings';
 import AccountSyncStatus from './AccountSyncStatus';
 import { styles, usePalette } from './ui';
 
@@ -98,6 +99,7 @@ export default function AccountArchiveSettings({status, children}: {status: Acco
         }}/>
       </View>;
     })}
+    <AccountPairingSettings status={status} vehicles={!!preferences&&sizes.vehicles!==undefined&&archiveEnabled('vehicles',sizes.vehicles,preferences.vehicles,status.portableSync===true)}/>
     {children}
     <Text style={{ color: palette.muted }}>Linked apps can request saved places (including addresses and coordinates), general areas you’ve explored, recent neighborhood names, and ride totals. You choose what each app can read in X-Center ID.</Text>
     {(!!message || failedSizes) && <Text style={{ color: palette.muted }} accessibilityLiveRegion="polite">{message || 'Could not calculate account sync sizes.'}</Text>}

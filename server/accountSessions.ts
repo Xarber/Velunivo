@@ -13,6 +13,7 @@ export type AccountSession = {
   profile: Record<string, string | boolean>;
   portableSync: boolean;
   canSync: boolean;
+  native?: boolean;
 };
 
 export function createAccountSessions(client: string, secret: string, directory?: string, now = Date.now) {

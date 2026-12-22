@@ -1,3 +1,4 @@
+import { accountPairings } from './accountPairings';
 import { sharesArchive, updateSharedArchive } from './accountSharing';
 import { createAccountSessions, idleSessionMilliseconds } from './accountSessions';
 import { accountArchive, archiveCategories, ArchiveError, ARCHIVE_LIMIT } from './accountArchive';
@@ -161,7 +162,7 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
       const duration = refreshToken ? idleSessionMilliseconds : accessDuration;
       const session = id();
       if (transaction.nativeChallenge && !handoffs.get(key)) throw new Error('Canceled native sign-in');
-      sessions.save(session, { subject, token: tokens.access_token, refreshToken, binding: id(), profile,
+      sessions.save(session, { subject, native: !!transaction.nativeChallenge, token: tokens.access_token, refreshToken, binding: id(), profile,
         portableSync: transaction.portableSync, canSync: granted.has('app_data'), accessExpiresAt: Date.now() + accessDuration, expiresAt: Date.now() + duration });
       if (transaction.nativeChallenge) {
         handoffs.delete(key);
@@ -240,6 +241,12 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
       return;
     }
     res.type('jpeg').send(image);
+  });
+
+  router.all('/pairings',json({limit:'48kb'}),async(req,res)=>{
+    const session=await currentSession(req,res);
+    if(!session||req.get('x-sync-binding')!==session.binding){res.sendStatus(401);return;}
+    await accountPairings(req,res,session,clientId!,secret!);
   });
 
   router.use('/archive/:category', (req, res, next) => {
