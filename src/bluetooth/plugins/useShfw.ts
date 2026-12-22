@@ -45,6 +45,7 @@ export function useShfwRide(active:boolean, vehicleId:string, fix:Fix|null) {
     let sampler=new WheelSampler(),previous:Pro2Controls|undefined;
     let store:ReturnType<typeof createStore>|undefined;
     let lastTimestamp=0,diameter:number|undefined;
+    let stopWaiting:(()=>void)|undefined;
     rides.set(vehicleId,sunset);
     const check=()=>{
       const hardware=bluetoothBridge.shfw(vehicleId);
@@ -52,7 +53,15 @@ export function useShfwRide(active:boolean, vehicleId:string, fix:Fix|null) {
       if (!hardware || !serial || !live) return;
       if (previous!==hardware) {
         void store?.flush();
+        stopWaiting?.();
         previous=hardware;
+        // The controller can finish its initial profile read after the last
+        // BLE publication. Start as soon as it is ready, even without GPS.
+        if(initial.pending(Date.now())){
+          stopWaiting=hardware.subscribe(()=>{
+            if(live&&previous===hardware&&initial.pending(Date.now()))check();
+          });
+        }
         store=storeFor(serial);
         void store.open()?.then(()=>{if(live&&previous===hardware)check();});
         sampler=new WheelSampler();
@@ -61,6 +70,7 @@ export function useShfwRide(active:boolean, vehicleId:string, fix:Fix|null) {
       const state=hardware.getSnapshot(), local=store?.getSnapshot(), current=lastFix.current, now=Date.now();
       if(store&&local?.ready&&!local.saving){
         const desired=initial.take(local.preferences,state,bluetoothBridge.getSnapshot().fields.charging?.value===true,now);
+        if(!initial.pending(now)){stopWaiting?.();stopWaiting=undefined;}
         if(desired){
           const bound=store;
           const allowed=()=>{
@@ -104,6 +114,7 @@ export function useShfwRide(active:boolean, vehicleId:string, fix:Fix|null) {
       live=false;
       tick.current=null;
       clearInterval(timer);
+      stopWaiting?.();
       unsubscribe();
       if (rides.get(vehicleId)===sunset) rides.delete(vehicleId);
       void store?.flush();

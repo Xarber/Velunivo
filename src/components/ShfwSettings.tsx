@@ -210,7 +210,7 @@ export default function ShfwSettings({id}:{id:string}) {
           <Text style={{color:p.text,fontWeight:'600'}}>Alternate profile</Text>
           <ShfwProfilePicker label={t('Alternate profile')} value={local.preferences.alternateProfile} labels={labels}
             disabled={local.saving} onSelect={profile=>void store.save(changePair(local.preferences,false,profile))}/>
-          <Note>The Live Activity offers the alternate profile while the starting profile is active. Switching may change the riding mode.</Note>
+          <Note>The Live Activity offers the alternate from your starting profile. From either other profile it offers the starting profile. Switching may change the riding mode.</Note>
         </>}
       </View>
       <View style={[styles.card,{backgroundColor:p.card}]}>

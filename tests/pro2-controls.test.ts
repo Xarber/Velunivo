@@ -1,3 +1,5 @@
+import {RideProfileStart,profileAction} from '../src/bluetooth/plugins/rideProfiles';
+import {readPreferences} from '../src/bluetooth/plugins/shfwPreferences';
 import {extendedRange} from '../src/bluetooth/plugins/stationaryLimits';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
@@ -180,4 +182,34 @@ test('ending a ride during profile verification cancels the write on the control
   assert.equal(f.log.length,0);
   await f.controller.selectProfile(3,()=>true);
   assert.equal(f.log.length,1);
+});
+
+test('all profile pairs and active slots select only the default at start, then offer the correct shortcut',async()=>{
+ for(const primaryProfile of PROFILES)for(const alternateProfile of PROFILES){
+  if(primaryProfile===alternateProfile)continue;
+  const settings=readPreferences(JSON.stringify({autoProfile:true,primaryProfile,alternateProfile}));
+  for(const slot of PROFILES){
+   const f=fixture(),connectedAt=Date.now();
+   f.env.speed=4;
+   f.bank[SHFW.active]=slot;
+   const start=new RideProfileStart(connectedAt);
+   const target=()=>profileAction('v',connectedAt,settings,f.controller.getSnapshot(),Date.now())?.profile;
+   await f.controller.refresh();
+   assert.equal(target(),slot===primaryProfile?alternateProfile:primaryProfile);
+   const intended=start.take(settings,f.controller.getSnapshot(),false,Date.now());
+   if(intended)await f.controller.selectProfile(intended);
+   assert.equal(start.pending(Date.now()),false);
+   assert.equal(f.bank[SHFW.active],primaryProfile);
+   assert.equal(f.log.length,slot===primaryProfile?0:1);
+   assert.equal(target(),alternateProfile);
+   await f.controller.selectProfile(alternateProfile);
+   assert.equal(target(),primaryProfile);
+   assert.equal(start.take(settings,f.controller.getSnapshot(),false,Date.now()),undefined);
+   const third=PROFILES.find(p=>p!==primaryProfile&&p!==alternateProfile)!;
+   await f.controller.selectProfile(third);
+   assert.equal(target(),primaryProfile);
+   assert.equal(start.take(settings,f.controller.getSnapshot(),false,Date.now()),undefined);
+   assert.equal(f.bank[SHFW.active],third);
+  }
+ }
 });

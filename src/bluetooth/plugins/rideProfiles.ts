@@ -10,10 +10,16 @@ export function changePair(p:ProfileSettings,primary:boolean,choice:ProfileNumbe
   return {primaryProfile:first,alternateProfile:second};
 }
 
-export function profileChoice(p:ProfileSettings,state:ShfwState,now:number) {
+function profileAvailable(p:ProfileSettings,state:ShfwState,now:number) {
   if(!p.autoProfile||!profileNumber(p.primaryProfile)||!profileNumber(p.alternateProfile)||
      p.primaryProfile===p.alternateProfile||state.status!=='ready'||state.recovery||
      !profileNumber(state.active)||!state.checkedAt||now<state.checkedAt||now-state.checkedAt>30000)return;
+  return true;
+}
+
+/** A third active slot always returns to the configured default. */
+export function profileChoice(p:ProfileSettings,state:ShfwState,now:number) {
+  if(!profileAvailable(p,state,now))return;
   return state.active===p.primaryProfile?p.alternateProfile:p.primaryProfile;
 }
 
@@ -23,13 +29,14 @@ export class RideProfileStart {
   private handled=false;
   constructor(private readonly began:number){}
   withinWindow(now:number){return now>=this.began&&now-this.began<=20000;}
+  pending(now:number){return !this.handled&&this.withinWindow(now);}
   take(p:ProfileSettings,state:ShfwState,charging:boolean,now:number){
     if(this.handled)return;
     if(!this.withinWindow(now)||!p.autoProfile||charging||state.busy==='profile'||state.recovery){
       this.handled=true;
       return;
     }
-    if(state.busy||!profileChoice(p,state,now))return;
+    if(state.busy||!profileAvailable(p,state,now))return;
     this.handled=true;
     if(state.active!==p.primaryProfile)return p.primaryProfile;
   }
