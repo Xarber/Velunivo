@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {useProximity} from '../bluetooth/plugins/proximity';
 import {useEffect,useRef} from 'react';
 import {AppState,Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -23,11 +22,10 @@ export function handleVehicleAction(target:string){
 
 /** Operates on an existing real connection only. Never starts scanning or grants permissions. */
 export function useVehicleStatus(inRide:boolean,foreground:boolean,recordingConsent:boolean){
- const {profile,vehicles,places,ready,navigationOptions:n}=useStore();
+ const {profile,vehicles,ready,navigationOptions:n}=useStore();
  const {preferences,associationsReady}=useBluetoothPreferences();
  const snapshot=useBluetoothVehicle(profile.id);
  const id=snapshot.vehicleId;
- useProximity(ready&&associationsReady?id:undefined,inRide,places);
  const vehicle=profile.id===id?profile:vehicles.find(v=>v.id===id);
  const saved=id?bluetoothBridge.association(id):undefined;
  const rejected=needsPairing(snapshot,saved);

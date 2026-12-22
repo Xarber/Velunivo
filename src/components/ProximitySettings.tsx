@@ -56,7 +56,7 @@ export default function ProximitySettings({id}:{id:string}){
             onValueChange={on=>toggle(key,on)} trackColor={{true:p.accent}}/>
         </View>)}
       {!switchable&&<Text style={[s.note,{color:p.muted}]}>Connect a paired scooter with authenticated Bluetooth to enable proximity controls.</Text>}
-      <Text style={[s.note,{color:p.muted}]}>Only outside a ride, after a sustained change in signal. The scooter must stay connected at 2 km/h or less.</Text>
+      <Text style={[s.note,{color:p.muted}]}>Works outside rides, including in the background when fresh signal readings are available. Stay connected at 2 km/h or less.</Text>
       <Text style={[s.note,{color:p.dark?'#FFB56D':'#994200'}]}>{caution}</Text>
     </View>}
     <View style={[styles.card,{backgroundColor:p.card}]}>

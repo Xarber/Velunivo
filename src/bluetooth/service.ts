@@ -1,3 +1,14 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {AppState,Platform} from 'react-native';
+import {restorePlaces} from '../core/places';
+import {diagnostic} from '../core/diagnosticEvents';
+import {isRideLocked,subscribeRideLock} from '../services/rideLock';
+import {notifyRideNotice} from '../services/rideNotice';
+import {recentVehiclePosition} from '../services/vehiclePosition';
+import {getProximityStore,savedProximity} from './plugins/proximity';
+import {installProximityMonitor} from './plugins/proximityMonitor';
+import {createProximityWake} from './plugins/proximityWake';
+import {restoreBluetoothPreferences} from './preferences';
 import {shfwJournal} from './plugins/shfwStorage';
 import * as Crypto from 'expo-crypto';
 import { BluetoothVehicleBridge } from './bridge';
@@ -13,3 +24,41 @@ bluetoothBridge.subscribe(()=>{
  const id=bluetoothBridge.getSnapshot().vehicleId;
  if(id)bluetoothBridge.shfw(id)?.start();
 });
+
+const report=(event:string)=>diagnostic('airlock',event,{application:AppState.currentState});
+export const proximityWake=createProximityWake(bluetoothBridge,{
+  background:()=>Platform.OS==='ios'&&AppState.currentState==='background',
+  async vehicle(){
+    const [[,raw],[,garage]]=await AsyncStorage.multiGet(['bluetooth-preferences-v1','vehicles-v1']);
+    const prefs=restoreBluetoothPreferences(raw);
+    if(!prefs.autoReconnect||prefs.simulateTelemetry||!garage)return;
+    const {vehicles,activeId}=JSON.parse(garage);
+    if(typeof activeId==='string'&&Array.isArray(vehicles)&&vehicles.some(v=>v?.id===activeId))return activeId;
+  },
+  preferences:savedProximity,
+  report,
+});
+if(Platform.OS!=='web'){
+  let lastStateChange=Date.now(),reported=false;
+  AppState.addEventListener('change',state=>{
+    lastStateChange=Date.now();reported=false;
+    if(state==='background')void proximityWake.resume();
+  });
+  installProximityMonitor(bluetoothBridge,{
+    signal(timestamp){
+      // A cached foreground reading is not evidence of background delivery.
+      if(reported||timestamp<=lastStateChange||AppState.currentState!=='background')return;
+      reported=true;report('background-signal-received');
+    },
+    store:getProximityStore,
+    riding:isRideLocked,
+    onRideChange:subscribeRideLock,
+    position:recentVehiclePosition,
+    places:async()=>restorePlaces(await AsyncStorage.getItem('places-v1')),
+    failed:()=>notifyRideNotice({title:'Vehicle control failed',message:'The scooter did not confirm the lock change. Check it before leaving.'}),
+    report,
+  });
+  // Independent of the automatic recording toggle. Uses an existing OS wake,
+  // never registers an additional location watcher or requests permissions.
+  void proximityWake.resume();
+}

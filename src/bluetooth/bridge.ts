@@ -19,6 +19,13 @@ export class BluetoothVehicleBridge {
  if(vehicleId&&value.fields){const key=vehicleId+':'+(value.device?.id??this.snapshot.device?.id??'')+':'+!!simulated,previous=this.telemetryCache.get(key)??{},supported=value.capabilities?.fields??this.snapshot.capabilities?.fields??Object.keys({...previous,...value.fields}) as import('./types').Metric[];value={...value,fields:normalize({fields:value.fields},supported,previous)};this.telemetryCache.set(key,value.fields!);}
  if(vehicleId){let counters=this.connectionCounters.get(vehicleId);if(!counters){counters={attempts:0,failures:0,disconnects:0};this.connectionCounters.set(vehicleId,counters);}if(value.state&&value.state!==this.snapshot.state){if(value.state==='connecting'||value.state==='reconnecting'&&value.message==='Connecting to vehicle…')counters.attempts++;if(value.state==='error'&&(this.snapshot.state==='connecting'||this.snapshot.state==='reconnecting'||this.snapshot.state==='authenticating'))counters.failures++;if(value.state==='disconnected'&&this.snapshot.state==='connected')counters.disconnects++;}value={...value,connectionDiagnostics:{...counters}};}
  this.snapshot={...this.snapshot,...value};for(const fn of this.listeners)fn();}
+ // A background task and the app can be created by the same launch. Never
+ // replace a live session's saved association with a second startup object.
+ private boot?:Promise<void>;
+ ensureInitialized(){
+  if(!this.boot)this.boot=this.initialize().catch(error=>{this.boot=undefined;throw error;});
+  return this.boot;
+ }
  async initialize(){const records=await this.storage.load();for(const a of records){const p=this.registry.get(a.pluginId);if(canPairVehicle(a.vehicleId) && a.schema===1 && !a.simulated && p && p.vehicleTypes.includes(a.vehicleType))this.links.set(a.vehicleId,a);}if(records.some(a=>!canPairVehicle(a.vehicleId)))await this.storage.save(records.filter(a=>canPairVehicle(a.vehicleId)));this.publish({});}
  async retainVehicles(ids:readonly string[]){const valid=new Set(ids.filter(canPairVehicle));for(const id of [...this.links.keys()])if(!valid.has(id))await this.forget(id);if(this.target && !valid.has(this.target.vehicleId)){await this.disconnect();this.target=undefined;}}
  association(vehicleId:string){return this.links.get(vehicleId);}

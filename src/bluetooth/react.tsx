@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useStore} from '../services/store';
 import {canPairVehicle} from './policy';
 import {vehicleType} from './types';
-import {bluetoothBridge} from './service';
+import {bluetoothBridge,proximityWake} from './service';
 import {BluetoothPreferences,defaultBluetoothPreferences,restoreBluetoothPreferences,setBluetoothPreferencesSnapshot} from './preferences';
 const Context=createContext<{preferences:BluetoothPreferences;update:(p:Partial<BluetoothPreferences>)=>void;ready:boolean;associationsReady:boolean}>({preferences:defaultBluetoothPreferences,update:()=>{},ready:false,associationsReady:false});
 export function BluetoothProvider({children}:{children:React.ReactNode}){
@@ -21,8 +21,11 @@ export function BluetoothProvider({children}:{children:React.ReactNode}){
  const associatedDevice=useSyncExternalStore(bluetoothBridge.subscribe,()=>bluetoothBridge.association(profile.id)?.device.id ?? '',()=> '');
  useEffect(()=>{if(ready && preferencesLoaded.current && garageReady && preferences.autoReconnect && associatedDevice && canPairVehicle(profile.id) && !(n.developerMode && preferences.simulateTelemetry))return bluetoothBridge.acquire(profile.id);},[ready,garageReady,preferences.autoReconnect,preferences.simulateTelemetry,n.developerMode,profile.id,associatedDevice]);
 
+ useEffect(()=>{
+  if(ready&&garageReady&&associationsReady)proximityWake.adopt();
+ },[ready,garageReady,associationsReady]);
  useEffect(()=>{startBatteryMemory();startLiveElectrical();let cancelled=false;
-  void readBluetoothStartup(()=>AsyncStorage.getItem('bluetooth-preferences-v1'),()=>bluetoothBridge.initialize()).then(result=>{
+  void readBluetoothStartup(()=>AsyncStorage.getItem('bluetooth-preferences-v1'),()=>bluetoothBridge.ensureInitialized()).then(result=>{
    if(cancelled)return;
    if(result.preferencesAvailable){preferencesLoaded.current=true;setPreferences(restoreBluetoothPreferences(result.rawPreferences));}
    initializationFailed.current=!result.associationsReady;setAssociationsReady(!initializationFailed.current);
@@ -31,7 +34,7 @@ export function BluetoothProvider({children}:{children:React.ReactNode}){
   });
   const sub=AppState.addEventListener('change',state=>{
    if(state!=='active')return;
-   if(initializationFailed.current)void bluetoothBridge.initialize().then(()=>{initializationFailed.current=false;if(!cancelled)setAssociationsReady(true);bluetoothBridge.foreground();}).catch(()=>diagnostic('bluetooth','foreground-storage-unavailable'));
+   if(initializationFailed.current)void bluetoothBridge.ensureInitialized().then(()=>{initializationFailed.current=false;if(!cancelled)setAssociationsReady(true);bluetoothBridge.foreground();}).catch(()=>diagnostic('bluetooth','foreground-storage-unavailable'));
    else bluetoothBridge.foreground();
   });return()=>{cancelled=true;sub.remove();};},[]);
  useEffect(()=>{if(ready && garageReady)void bluetoothBridge.retainVehicles(ids.split('|')).catch(console.warn);},[ids,ready,garageReady]);

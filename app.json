@@ -98,7 +98,7 @@
           "modes": [
             "central"
           ],
-          "bluetoothAlwaysPermission": "Velunivo connects to supported vehicles for read-only speed and battery telemetry.",
+          "bluetoothAlwaysPermission": "Velunivo reads vehicle speed, battery and signal strength over Bluetooth and sends the vehicle controls you enable.",
           "androidEnableForegroundService": true,
           "isBackgroundEnabled": true,
           "neverForLocation": false,

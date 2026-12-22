@@ -6,7 +6,7 @@ import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {t} from '../i18n/core';
 import {Platform} from 'react-native';
-import {bluetoothBridge} from '../bluetooth/service';
+import {bluetoothBridge,proximityWake} from '../bluetooth/service';
 import {AutomaticRideDetector} from '../core/automaticRide';
 import {needsPairing} from '../core/vehicleActivity';
 import {notifyRejectedPairing,notifyRideEvent} from './localNotifications';
@@ -27,12 +27,13 @@ if(!TaskManager.isTaskDefined(TASK))TaskManager.defineTask<{eventType:Location.G
  if(error||data?.eventType!==Location.GeofencingEventType.Exit||checking||isRideLocked())return;
  checking=true;let release:(()=>void)|undefined;
  try{
+  await proximityWake.resume();
   const [consent,raw,vehicleId]=await AsyncStorage.multiGet(['automatic-ride-consent-v1','navigation-v1','automatic-ride-vehicle-v1']);
   const settings=raw[1]?JSON.parse(raw[1]):{};
   if(consent[1]!=='true'||!settings.autoBluetoothRecording||!vehicleId[1])return;
   const previous=Number(await AsyncStorage.getItem('automatic-ride-alert-at-v1'))||0;
   if(Date.now()-previous<5*60*1000)return;
-  await bluetoothBridge.initialize();
+  await bluetoothBridge.ensureInitialized();
   // No picker or new devices. A confirmed credential rejection can retry the same verified scooter.
   if(!bluetoothBridge.association(vehicleId[1]))return;
   release=bluetoothBridge.acquire(vehicleId[1]);

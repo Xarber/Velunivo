@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {boundedSignal,installProximityMonitor} from '../src/bluetooth/plugins/proximityMonitor';
+import {createProximityWake} from '../src/bluetooth/plugins/proximityWake';
+import type {Association,ProtocolSession} from '../src/bluetooth/types';
 import {canAct,isTrustedStop,ProximityDetector,readProximity,signalReading} from '../src/bluetooth/plugins/proximityPolicy';
 import {lockSpeedAllowed,safeStationary,withinLockSpeed} from '../src/bluetooth/plugins/m365ControlPolicy';
 import {readPreferences,belowWheelLimit} from '../src/bluetooth/plugins/shfwPreferences';
@@ -111,4 +114,96 @@ test('position cache accepts only recent genuine fixes and expires without start
   assert.deepEqual(recentVehiclePosition(t,t),{coordinate:[12,42],accuracy:5,timestamp:t});
   assert(!recentVehiclePosition(t+1,t+2));assert(!recentVehiclePosition(t,t+30001));
   clearVehiclePosition();assert(!recentVehiclePosition(t,t));
+});
+
+test('a late or missing iOS RSSI result cannot wedge the controller queue',async()=>{
+  let cancelled=0;
+  let finish!:(n:number)=>void;
+  const reading=boundedSignal(()=>new Promise(resolve=>{finish=resolve;}),()=>cancelled++,5);
+  assert.equal(await reading,null);
+  finish(-40);
+  assert.equal(cancelled,1);
+  assert.equal(await boundedSignal(async()=>{throw new Error('dropped');},()=>cancelled++),null);
+  assert.equal(await boundedSignal(async()=>-56,()=>cancelled++),-56);
+  assert.equal(cancelled,1);
+});
+
+test('location relaunch and UI adoption share a single opted-in reconnect lease',async()=>{
+  const saved={pluginId:'xiaomi-m365-v1',identity:{serial:'only-this-vehicle'}} as Association;
+  let acquired=0,released=0,background=false,settings=readProximity(null),id:string|undefined;
+  const wake=createProximityWake({
+    async ensureInitialized(){},association:()=>saved,autoReconnect:true,getSnapshot:()=>({...snapshot(t),vehicleId:id}),
+    acquire(vehicleId){assert.equal(vehicleId,'one');acquired++;return ()=>{released++;};},
+  },{
+    background:()=>background,vehicle:async()=>'one',
+    preferences:async serial=>{assert.equal(serial,saved.identity.serial);return settings;},report:()=>{},
+  });
+  await wake.resume();
+  background=true;
+  await wake.resume();
+  settings={...settings,lockFar:true};id='two';await wake.resume();
+  assert.equal(acquired,0);
+  id='one';
+  await Promise.all([wake.resume(),wake.resume()]);await wake.resume();
+  assert.equal(acquired,1);
+  wake.adopt();wake.adopt();await wake.resume();
+  assert.deepEqual([acquired,released],[1,1]);
+});
+
+test('locked keychain, disabled auto reconnect, and UI taking over during cold load never connect twice',async()=>{
+  let fail=true,owned=false,acquired=0;
+  const events:string[]=[];
+  const bridge={async ensureInitialized(){if(fail)throw new Error('locked');},
+    association:()=>({pluginId:'xiaomi-m365-v1',identity:{serial:'one'}} as Association),
+    getSnapshot:()=>snapshot(t),autoReconnect:false,
+    acquire(){acquired++;return ()=>{};},
+  };
+  const wake=createProximityWake(bridge,{
+    background:()=>!owned,vehicle:async()=>'one',
+    preferences:async()=>{owned=true;return {...readProximity(null),unlockNear:true};},
+    report:event=>events.push(event),
+  });
+  await wake.resume();assert.deepEqual(events,[]);
+  bridge.autoReconnect=true;await wake.resume();
+  assert.deepEqual(events,['background-storage-unavailable']);
+  fail=false;await wake.resume();assert.equal(acquired,0);
+});
+
+test('background signal changes can lock and unlock without a mounted UI, and reset on ride start or opt-out',async()=>{
+  const real=Date.now;
+  let time=t;
+  Date.now=()=>time;
+  try{
+    let s=snapshot(time,-62),riding=false;
+    const commands:boolean[]=[],modes:boolean[]=[],events:string[]=[];
+    const session={identity:{serial:'one',model:'test'},close:async()=>{},capabilities:s.capabilities!,
+      setProximityMonitoring:(on:boolean)=>modes.push(on)} satisfies ProtocolSession;
+    let update=()=>{},ride=()=>{},change=()=>{};
+    let state={ready:true,saving:false,value:{...readProximity(null),unlockNear:true,lockFar:true}};
+    const stop=installProximityMonitor({
+      getSnapshot:()=>s,subscribe:fn=>{update=fn;return ()=>{};},
+      verifiedM365:()=>s.state==='connected'?session:undefined,
+      setLocked:async(_,locked,valid)=>{if(valid?.())commands.push(locked);},
+    },{
+      store:()=>({get:()=>state,load:async()=>{},subscribe:fn=>{change=fn;return ()=>{};}}),
+      riding:()=>riding,onRideChange:fn=>{ride=fn;return ()=>{};},position:()=>undefined,
+      failed:()=>assert.fail('write failed'),places:async()=>[],report:event=>events.push(event),
+    });
+    function emit(signal:number,locked=false){time+=1250;s=snapshot(time,signal,locked);update();}
+    emit(-93);emit(-94);emit(-94);
+    await new Promise<void>(resolve=>setImmediate(resolve));
+    assert.deepEqual(commands,[true]);
+    emit(-79,true);emit(-38,true);emit(-35,true);emit(-36,true);
+    await new Promise<void>(resolve=>setImmediate(resolve));
+    assert.deepEqual(commands,[true,false]);
+    riding=true;ride();emit(-94);emit(-94);emit(-95);
+    riding=false;ride();emit(-95);emit(-96);emit(-94);
+    state={...state,saving:true};change();emit(-64);emit(-95);emit(-95);emit(-95);
+    state={...state,saving:false};change();emit(-65);emit(-95);emit(-95);
+    s={...s,state:'disconnected'};update();emit(-95);emit(-95);emit(-95);
+    stop();
+    assert.deepEqual(commands,[true,false]);
+    assert.deepEqual(modes,[true,false,true,false,true,false,true,false]);
+    assert(events.includes('fresh-signal')&&events.includes('lock-confirmed')&&events.includes('unlock-confirmed'));
+  }finally{Date.now=real;}
 });
