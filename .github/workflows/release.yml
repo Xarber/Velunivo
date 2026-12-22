@@ -73,7 +73,7 @@ jobs:
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
       - id: metadata
-        run: node scripts/resolve-release-metadata.mjs --digest
+        run: node scripts/resolve-release-metadata.mjs --digest >> "$GITHUB_OUTPUT"
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
       - run: node scripts/release-notes.mjs

@@ -44,7 +44,14 @@ test('missing notes rebuild identically from Git and mismatched or untrusted met
  env.GITHUB_SHA=git('rev-parse','HEAD');
  run(root,process.execPath,'scripts/generate-developer-changelog.mjs');
  const resolve=(cwd,...args)=>run(cwd,process.execPath,'scripts/resolve-release-metadata.mjs',...args);
- env.EXPECTED_NOTES_DIGEST=resolve(root,'--digest').split('=')[1];
+ const prepare=YAML.parse(readFileSync('.github/workflows/release.yml','utf8')).jobs.prepare;
+ const output=prepare.steps.find(step=>step.id==='metadata');
+ assert.equal(prepare.outputs.metadata_digest,'${{ steps.metadata.outputs.digest }}');
+ env.GITHUB_OUTPUT=join(base,'output');
+ run(root,'bash','-euc',output.run);
+ const pair=readFileSync(env.GITHUB_OUTPUT,'utf8').trim().match(/^digest=([a-f0-9]{64})$/);
+ assert.ok(pair,'the workflow must send the digest to downstream jobs');
+ env.EXPECTED_NOTES_DIGEST=pair[1];
  assert.match(env.EXPECTED_NOTES_DIGEST,/^[a-f0-9]{64}$/);
  const clone=join(base,'shallow');
  git('clone','-q','--depth=1','file://'+root,clone);
