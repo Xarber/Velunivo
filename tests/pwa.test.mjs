@@ -16,3 +16,30 @@ test('account API navigations bypass the offline app shell',()=>{
  });
  assert.equal(intercepted,false);
 });
+
+test('an installed older worker cannot shadow the landing script and styles on upgrade',async t=>{
+ const {execFileSync}=await import('node:child_process');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const dir=fs.mkdtempSync(join(tmpdir(),'velunivo-landing-'));
+ t.after(()=>{for(const file of fs.readdirSync(dir))fs.unlinkSync(join(dir,file));fs.rmdirSync(dir);});
+ fs.writeFileSync(join(dir,'index.html'),'<html></html>');
+ for(const file of ['about.html','about.css','about-entry.js'])fs.copyFileSync(join('public',file),join(dir,file));
+ const build=()=>{
+  execFileSync(process.execPath,['scripts/build-pwa.mjs',dir],{env:{...process.env,WEB_PUBLIC_ORIGIN:''}});
+  const landing=fs.readFileSync(join(dir,'about.html'),'utf8'),sw=fs.readFileSync(join(dir,'sw.js'),'utf8');
+  const revision=sw.match(/velunivo-shell-([a-f0-9]{16})/)?.[1];
+  assert.ok(revision);
+  for(const name of ['about-entry.js','about.css']){
+   const key='/'+name+'?v='+revision;
+   assert.ok(landing.includes('"'+key+'"'));
+   assert.ok(sw.includes("'"+key+"'"));
+  }
+  assert.ok(!landing.includes('__BUILD__')&&!sw.includes('__BUILD__'));
+  return revision;
+ };
+ const before=build();
+ assert.equal(build(),before);
+ fs.appendFileSync(join(dir,'about-entry.js'),'\n// updated click handler');
+ assert.notEqual(build(),before);
+});
