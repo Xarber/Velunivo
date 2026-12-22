@@ -29,7 +29,12 @@
         "BLE",
         "PWA",
         "PeerServer",
-        "X-Center ID"
+        "X-Center ID",
+        "Guarded Pro 2 controls",
+        "Proximity locking (opt-in)",
+        "Vehicle Live Activities",
+        "Optional X-Center ID vehicle sharing",
+        "Stable download links"
       ]
     },
     "distribution": {

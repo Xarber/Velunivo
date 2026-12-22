@@ -20,7 +20,12 @@
     "BLE",
     "PWA",
     "PeerServer",
-    "X-Center ID"
+    "X-Center ID",
+    "Guarded Pro 2 controls",
+    "Proximity locking (opt-in)",
+    "Vehicle Live Activities",
+    "Optional X-Center ID vehicle sharing",
+    "Stable download links"
   ],
   "distribution": [
     "GitHub Releases",
@@ -89,6 +94,24 @@
     },
     {
       "id": "UADS-DIST-001",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/RELEASES.md"
+    },
+    {
+      "id": "UADS-SEC-002",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features/ACCOUNT_SYNC.md"
+    },
+    {
+      "id": "UADS-DATA-002",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features-m365-controls.md"
+    },
+    {
+      "id": "UADS-DIST-002",
       "applicability": "required",
       "status": "pending",
       "evidence": "docs/RELEASES.md"

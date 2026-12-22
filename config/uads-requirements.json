@@ -118,5 +118,47 @@
     "gate": "release review",
     "dependencies": [],
     "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-SEC-002",
+    "section": 43,
+    "title": "Optional account data and consent",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Test private categories, native key access, account changes, revocation and concurrent revisions.",
+    "evidence": "docs/features/ACCOUNT_SYNC.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-SEC-001"
+    ],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-DATA-002",
+    "section": 19,
+    "title": "Fresh readings for connected vehicle actions",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Reject stale or simulated speed and radio samples, verify the connected device and confirm every configuration write.",
+    "evidence": "docs/features-m365-controls.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-SEC-001"
+    ],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-DIST-002",
+    "section": 39,
+    "title": "Public landing links",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Check separate-tab GitHub links, stable download URL, file identity, cache and unavailable states in a real browser.",
+    "evidence": "docs/RELEASES.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-DIST-001"
+    ],
+    "exception": "owner approval required"
   }
 ]
