@@ -199,3 +199,64 @@ test('recent nonzero scooter speed can authorize lock and unlock without a redun
   await run('ride-prompt:unlock:one');assert.equal(lockReading(s),false);
 });
 
+
+test('an older inside parking fix protects home when an indoor refresh fails, outside requires fresh evidence',async()=>{
+  const past={...fix(),timestamp:Date.now()-19000};
+  const poor={...fix(),accuracy:75};
+  const denied=async()=>undefined;
+  const resolve=(saved:Position,fresh?:Position)=>resolveTrustedStop(settings,places,saved,false,async()=>fresh);
+  assert.equal((await resolve(past)).status,'inside');
+  assert.equal((await resolve(past,poor)).status,'inside');
+  assert.equal((await resolve(past,fix(42.001))).status,'outside');
+  assert.equal((await resolve({...fix(42.001),timestamp:past.timestamp})).status,'uncertain');
+  assert.equal((await resolveTrustedStop(settings,places,{...fix(),timestamp:Date.now()-31000},false,denied)).status,'uncertain');
+  assert.equal((await resolve({...fix(42.001),timestamp:past.timestamp},fix())).status,'inside');
+});
+
+test('parking shares late watcher fixes, retries a borderline result and stops waiting after settling',async()=>{
+  clearVehiclePosition();
+  let requests=0;
+  const raw=(latitude:number)=>({timestamp:Date.now(),coords:{latitude,longitude:12,accuracy:4}} as LocationObject);
+  const read=createParkingCheck(async()=>raw(++requests===1?42.00044:42.001),2000,2);
+  const checked=await resolveTrustedStop(settings,places,undefined,false,accept=>read(0,accept));
+  assert.equal(checked.status,'outside');
+  assert.equal(requests,2);
+  assert.equal(recentVehiclePosition(0),undefined);
+  let deliver!:(point:LocationObject)=>void;
+  const waiting=createParkingCheck(()=>new Promise(resolve=>{deliver=resolve;}),1000,2)(0);
+  await Promise.resolve();
+  observeVehiclePosition(raw(42));
+  assert.deepEqual((await waiting)?.coordinate,[12,42]);
+  deliver(raw(42.002));
+  await Promise.resolve();
+  assert.deepEqual(recentVehiclePosition(0)?.coordinate,[12,42]);
+  clearVehiclePosition();
+});
+
+test('walking away reacts to the third distinct signal or its late step confirmation, once only',()=>{
+  const t=Date.now();
+  function trial(walking:boolean,signals:number[],delay=500){
+    const detector=new ProximityDetector();
+    const samples=signals.map((db,index)=>({...snapshot(t+index*delay,db),connectedAt:t-5000}));
+    const actions=samples.map((sample,i)=>detector.observe(sample,'one',t+i*delay,walking));
+    const last=samples[samples.length-1],at=t+(samples.length-1)*delay;
+    return {detector,actions,at,last};
+  }
+  assert.deepEqual(trial(true,[-54,-61,-67]).actions,[undefined,undefined,'lock']);
+  assert.deepEqual(trial(false,[-59,-68,-79]).actions,[undefined,undefined,'lock']);
+  for(const a of [trial(false,[-54,-61,-67]),trial(true,[-54,-55,-80]),trial(true,[-56,-70,-69]),
+    trial(true,[-54,-61,-67],250),trial(false,[-60,-64,-73])])
+    assert(a.actions.every(value=>value===undefined));
+  const {detector,actions,last,at}=trial(false,[-54,-61,-67]);
+  assert(actions.every(value=>value===undefined));
+  assert.equal(detector.observe(last,'one',at+100,true),'lock');
+  assert.equal(detector.observe(last,'one',at+150,true),undefined);
+  for(const danger of ['moving','locked','late','disconnected','new session'] as const){
+    const {detector,last,at}=trial(false,[-54,-61,-67]);
+    if(danger==='moving')last.fields.speed!.value=2;
+    if(danger==='locked')last.extensions.locked!.value=true;
+    if(danger==='disconnected')last.state='disconnected';
+    if(danger==='new session')last.connectedAt=at;
+    assert.equal(detector.observe(last,'one',at+(danger==='late'?2100:100),true),undefined,danger);
+  }
+});

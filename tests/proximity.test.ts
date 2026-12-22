@@ -3,11 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundedSignal,installProximityMonitor} from '../src/bluetooth/plugins/proximityMonitor';
 import {createProximityWake} from '../src/bluetooth/plugins/proximityWake';
-import type {Association,ProtocolSession} from '../src/bluetooth/types';
+import type {Association,BridgeSnapshot,ProtocolSession} from '../src/bluetooth/types';
 import {canAct,isTrustedStop,ProximityDetector,readProximity,signalReading} from '../src/bluetooth/plugins/proximityPolicy';
 import {lockSpeedAllowed,safeStationary,withinLockSpeed} from '../src/bluetooth/plugins/m365ControlPolicy';
 import {readPreferences,belowWheelLimit} from '../src/bluetooth/plugins/shfwPreferences';
-import type {BridgeSnapshot} from '../src/bluetooth/types';
 import {clearVehiclePosition,observeVehiclePosition,recentVehiclePosition} from '../src/services/vehiclePosition';
 import type {LocationObject} from 'expo-location';
 import {ridingPromptProps} from '../src/core/ridingPrompt';
@@ -285,3 +284,36 @@ test('a lost link warns only after an unconfirmed departure outside trusted plac
   assert.deepEqual(await run(false,false,[-55,-57]),{warned:0,commands:[]});
 });
 
+
+test('departure burst follows the parked window, reacts to steps without another poll, and stops on lock',async ctx=>{
+  let time=t;
+  ctx.mock.method(Date,'now',()=>time);
+  const bursts:boolean[]=[],writes:boolean[]=[];
+  let update=()=>{},steps=(now:number)=>{};
+  const entry={ready:true,saving:false,value:{...readProximity(null),lockFar:true,steps:true}};
+  let state=snapshot(t,-54,false,3);
+  const session:ProtocolSession={identity:{serial:'one',model:'test'},close:async()=>{},capabilities:state.capabilities!,
+    setProximityMonitoring:()=>{},setDepartureSampling:active=>bursts.push(active)};
+  const stop=installProximityMonitor({
+    getSnapshot:()=>state,subscribe:fn=>{update=fn;return ()=>{};},verifiedM365:()=>session,
+    setLocked:async(_,locked,valid)=>{if(valid?.())writes.push(locked);},
+  },{
+    store:()=>({get:()=>entry,load:async()=>{},subscribe:()=>()=>{}}),
+    riding:()=>false,onRideChange:()=>()=>{},position:()=>undefined,
+    steps:fn=>{steps=fn;return {sample:()=>{},stop:()=>{}};},
+    failed:()=>assert.fail('write failed'),places:async()=>[],report:()=>{},
+  });
+  assert.deepEqual(bursts,[]);
+  for(const signal of [-54,-60,-67]){
+    time+=500;state=snapshot(time,signal,false,1/3.6);update();
+  }
+  assert.deepEqual(bursts,[true]);
+  assert.deepEqual(writes,[]);
+  time+=120;steps(time);
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  assert.deepEqual(writes,[true]);
+  state=snapshot(time,-67,true);update();
+  assert.deepEqual(bursts,[true,false]);
+  stop();steps(time);await Promise.resolve();
+  assert.deepEqual(writes,[true]);
+});

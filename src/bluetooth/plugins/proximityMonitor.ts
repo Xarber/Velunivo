@@ -2,7 +2,7 @@
 import type {SavedPlace} from '../../core/places';
 import type {BluetoothVehicleBridge} from '../bridge';
 import {lockReading,lockSpeedAllowed,speedExpiry} from './m365ControlPolicy';
-import {canAct,resolveTrustedStop,trustedStopStatus,Position,ProximityDetector,ProximitySettings,signalReading,SIGNAL_WINDOW} from './proximityPolicy';
+import {canAct,nearTrustedStop,resolveTrustedStop,trustedStopStatus,Position,ProximityDetector,ProximitySettings,signalReading,SIGNAL_WINDOW} from './proximityPolicy';
 
 type Entry={value:ProximitySettings;ready:boolean;saving:boolean};
 type Store={
@@ -16,7 +16,7 @@ type Options={
   onRideChange(listener:()=>void):()=>void;
   position(since:number):Position|undefined;
   places():Promise<readonly SavedPlace[]>;
-  refreshPosition?(since:number):Promise<Position|undefined>;
+  refreshPosition?(since:number,accept?:(position:Position)=>boolean):Promise<Position|undefined>;
   uncertain?():void;
   walking?(since:number,now:number):boolean;
   steps?(observe:(time:number)=>void):{sample():void;stop():void};
@@ -42,6 +42,7 @@ export function installProximityMonitor(
     let hasSignal=false,epoch=0,lastProbe=0,probing=false;
     let steps:ReturnType<NonNullable<Options['steps']>>|undefined;
     let walkingAt=0,departureAt=0,observed=0,lastSignal=0;
+    let samplingEligible=false,lastBurst=0;
     const offLoss=bridge.onUnexpectedLoss?.(()=>{
       const now=Date.now(),snapshot=bridge.getSnapshot(),entry=store.get();
       const lastKnown=lockReading(snapshot,now);
@@ -71,7 +72,17 @@ export function installProximityMonitor(
         epoch++;parked=undefined;hasSignal=false;detector.reset();state=next;
         steps?.stop();steps=undefined;
         walkingAt=departureAt=observed=lastSignal=0;
-        if(enabled&&next.value.steps)steps=options.steps?.(timestamp=>{walkingAt=timestamp;});
+        if(samplingEligible)session.setDepartureSampling?.(false);
+        samplingEligible=false;lastBurst=0;
+        if(enabled&&next.value.steps){
+          const generation=epoch;
+          steps=options.steps?.(timestamp=>{
+            if(!live||epoch!==generation||!started)return;
+            walkingAt=timestamp;
+            if(next.value.lockFar&&lockReading(bridge.getSnapshot())===false)
+              queueMicrotask(()=>{if(live&&generation===epoch)inspect();});
+          });
+        }
         if(enabled!==started){
           started=enabled;
           session.setProximityMonitoring?.(enabled);
@@ -96,13 +107,22 @@ export function installProximityMonitor(
       }
       const since=snapshot.connectedAt??Infinity;
       const walking=(walkingAt>=since&&walkingAt<=now&&now-walkingAt<4500)||!!options.walking?.(since,now);
+      const lowSpeed=lockSpeedAllowed(snapshot,now,true,true);
+      const eligible=next.value.lockFar&&lowSpeed&&lockReading(snapshot,now)===false;
+      const dropping=signal&&signal.timestamp>observed&&lastSignal<0&&lastSignal>=-74&&
+        signal.value<=lastSignal-4;
+      if(eligible&&(!samplingEligible||(dropping&&now-lastBurst>=16000))){
+        session.setDepartureSampling?.(true);
+        lastBurst=now;
+      }else if(!eligible&&samplingEligible)session.setDepartureSampling?.(false);
+      samplingEligible=eligible;
       if(signal&&signal.timestamp>observed){
         // Ask iOS only when the radio is changing or a newly connected
         // scooter is very close. Never block BLE waiting for a motion result.
         if(Math.abs(signal.value-lastSignal)>=3||now-since<12000)steps?.sample();
         lastSignal=signal.value;observed=signal.timestamp;
       }
-      if(!lockSpeedAllowed(snapshot,now,true,true)){
+      if(!lowSpeed){
         if(snapshot.fields.speed&&(speedExpiry(snapshot)??0)>=now){parked=undefined;departureAt=0;}
       }else if(signal&&signal.value>=-65&&!walking){
         parked=options.position(since)??parked;departureAt=0;
@@ -128,10 +148,10 @@ export function installProximityMonitor(
           const since=connection??Infinity;
           // Prefer the point measured while the phone was still by the scooter.
           const check=await resolveTrustedStop(next.value,places,parked??options.position(since),true,
-            async()=>options.refreshPosition?.(since));
+            async accept=>options.refreshPosition?.(since,accept));
           if(!valid()){options.report('skipped');return;}
           if(check.status!=='outside'){
-            if(check.status==='uncertain')options.uncertain?.();
+            if(check.status==='uncertain'&&!nearTrustedStop(next.value,places,check.position,true))options.uncertain?.();
             options.report('skipped');return;
           }
           stillOutside=()=>trustedStopStatus(next.value,places,check.position,true)==='outside';
@@ -149,6 +169,7 @@ export function installProximityMonitor(
     void store.load().catch(()=>options.report('preferences-unavailable'));
     return {id,session,inspect,stop(){
       live=false;unsubscribe();offLoss?.();steps?.stop();
+      if(samplingEligible)session.setDepartureSampling?.(false);
       if(started)session.setProximityMonitoring?.(false);
     }};
   }

@@ -3,12 +3,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {bluetoothBridge} from '../service';
 import {defaultM365RideControls,restoreM365RideControls,m365ControlsAvailable,lockReading,M365RideControls,M365_CONTROL_PLUGIN} from './m365ControlPolicy';
 import {getProximityStore,savedProximity} from './proximity';
-import {resolveTrustedStop,trustedStopStatus} from './proximityPolicy';
-import {requestParkingLocation} from '../../services/parkingLocation';
+import {nearTrustedStop,resolveTrustedStop,trustedStopStatus} from './proximityPolicy';
+import {requestParkingLocation,savedParkingPosition} from '../../services/parkingLocation';
 import {parkingUncertain} from '../../services/parkingNotice';
 import {restorePlaces} from '../../core/places';
 import {recentVehiclePosition} from '../../services/vehiclePosition';
 import {isRideLocked,subscribeRideLock} from '../../services/rideLock';
+import {diagnostic} from '../../core/diagnosticEvents';
 import {notifyRideNotice} from '../../services/rideNotice';
 const key=(id:string)=>'m365-ride-controls-v1:'+id;
 export const loadM365RideControls=async(id:string)=>restoreM365RideControls(await AsyncStorage.getItem(key(id)));
@@ -42,12 +43,24 @@ export async function m365RideAction(vehicleId:string,rideId:string,phase:'start
    if(settings.trusted.length&&eligible()){
     const places=restorePlaces(await AsyncStorage.getItem('places-v1'));
     const since=snapshot.connectedAt??Infinity;
-    const cached=recentVehiclePosition(since);
-    // A point from a block away a few seconds ago is a poor parking fix.
-    const result=await resolveTrustedStop(settings,places,
-     cached&&Date.now()-cached.timestamp<=5000?cached:undefined,false,()=>requestParkingLocation(since));
-    if(!eligible()||result.status==='inside')return;
-    if(result.status==='uncertain'){parkingUncertain();return;}
+    const latest=recentVehiclePosition(0)??await savedParkingPosition();
+    if(!eligible())return;
+    // A reconnect can have occurred after the final GPS fix. A point from
+    // before that reconnect may protect a trusted place, never enable a lock.
+    const cached=latest&&(latest.timestamp>=since||nearTrustedStop(settings,places,latest,false))?latest:undefined;
+    const result=await resolveTrustedStop(settings,places,cached,false,
+     accept=>requestParkingLocation(since,accept));
+    if(!eligible())return;
+    if(result.status==='inside'){diagnostic('airlock','ride-end-trusted');return;}
+    if(result.status==='uncertain'){
+     if(nearTrustedStop(settings,places,result.position,false)){
+      diagnostic('airlock','ride-end-trusted-boundary');
+     }else{
+      diagnostic('airlock','ride-end-location-unavailable');
+      parkingUncertain();
+     }
+     return;
+    }
     stillOutside=()=>{
      const latest=recentVehiclePosition(since);
      const fix=latest&&latest.timestamp>(result.position?.timestamp??0)?latest:result.position;

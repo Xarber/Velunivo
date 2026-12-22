@@ -41,27 +41,50 @@ export function clearVehiclePosition(){latest=undefined;walkingAt=walkingSince=0
 
 /** A parking check has a bounded lifetime and never feeds the location-sharing
  * cache. Late OS replies cannot queue a lock or start a new ride. */
-export function createParkingCheck(read:()=>Promise<LocationObject|undefined>,timeoutMs=6500){
-  let inFlight:Promise<Position|undefined>|undefined;
-  async function bounded(){
-    const started=Date.now();
-    let timer:ReturnType<typeof setTimeout>|undefined;
+export function createParkingCheck(read:()=>Promise<LocationObject|undefined>,timeoutMs=6500,attempts=1){
+  let inFlight:Promise<LocationObject|undefined>|undefined;
+  const sample=()=>{
+    if(!inFlight){
+      const pending=Promise.resolve().then(read).catch(()=>undefined).finally(()=>{if(pending===inFlight)inFlight=undefined;});
+      inFlight=pending;
+    }
+    return inFlight;
+  };
+  return async(since:number,accept:(position:Position)=>boolean=()=>true)=>{
+    const started=Date.now(),until=started+timeoutMs,minTime=Math.max(since,started-1500);
+    let timer:ReturnType<typeof setTimeout>|undefined,retry:ReturnType<typeof setTimeout>|undefined;
+    let best:Position|undefined,done=false,finish!:(p?:Position)=>void;
+    let request:Promise<LocationObject|undefined>|undefined;
+    const result=new Promise<Position|undefined>(resolve=>{finish=resolve;});
+    const consider=(p?:Position)=>{
+      if(done||!p||p.timestamp<minTime||Date.now()>until)return;
+      if(!best||p.accuracy<best.accuracy)best=p;
+      if(accept(p)){done=true;finish(p);}
+    };
+    // A real navigation/location update can arrive while Core Location is
+    // trying to satisfy a one-shot request. It need not wait for that timeout.
+    const off=onVehiclePosition(()=>consider(recentVehiclePosition(minTime)));
+    const attempt=async(remaining:number)=>{
+      request=sample();
+      const raw=await request;
+      if(done)return;
+      if(raw)consider(validatedPosition(raw));
+      consider(recentVehiclePosition(minTime));
+      if(done)return;
+      // Give a cached or borderline first result one opportunity to improve,
+      // within the same overall timeout. No continuous parking watcher.
+      if(remaining>1&&Date.now()+350<until)retry=setTimeout(()=>void attempt(remaining-1),350);
+      else finish(best);
+    };
     try{
-      const data=await Promise.race([read(),new Promise<undefined>(resolve=>{
-        timer=setTimeout(()=>resolve(undefined),timeoutMs);
-      })]);
-      const now=Date.now();
-      if(!data||now-started>timeoutMs||data.timestamp<started-1500)return;
-      return validatedPosition(data,now);
-    }catch{return;}
-    finally{clearTimeout(timer);}
-  }
-  return async(since:number)=>{
-    const requestTime=Date.now();
-    const fix=await (inFlight??=bounded().finally(()=>{inFlight=undefined;}));
-    if(fix&&fix.timestamp>=since)return fix;
-    // A watcher that delivered a new location during the request is valid.
-    // Never fall back to the same stale position that triggered this check.
-    return recentVehiclePosition(Math.max(since,requestTime-1500));
+      timer=setTimeout(()=>finish(best),timeoutMs);
+      void attempt(attempts);
+      return await result;
+    }finally{
+      done=true;off();clearTimeout(timer);clearTimeout(retry);
+      // A watcher can win before the one-shot OS promise settles. Don't
+      // let a stuck, superseded request starve the next parking attempt.
+      if(request===inFlight)inFlight=undefined;
+    }
   };
 }

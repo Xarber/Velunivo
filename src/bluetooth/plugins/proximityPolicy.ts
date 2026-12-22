@@ -50,14 +50,40 @@ export function isTrustedStop(settings:ProximitySettings,places:readonly SavedPl
   return trustedStopStatus(settings,places,fix,forProximity,now)==='inside';
 }
 
+type RefreshParking=(accept:(position:Position)=>boolean)=>Promise<Position|undefined>;
 export async function resolveTrustedStop(settings:ProximitySettings,places:readonly SavedPlace[],
                                          cached:Position|undefined,forProximity:boolean,
-                                         refresh:()=>Promise<Position|undefined>){
-  let position=cached;
-  if(trustedStopStatus(settings,places,position,forProximity)==='uncertain'){
-    position=await refresh().catch(()=>undefined);
-  }
-  return {position,status:trustedStopStatus(settings,places,position,forProximity)};
+                                         refresh:RefreshParking){
+  const classify=(fix?:Position)=>trustedStopStatus(settings,places,fix,forProximity);
+  const old=classify(cached);
+  // A phone can already be leaving when the ride ends. An accurate fix inside
+  // a trusted place protects the stop for its full 30s lifetime. Never let a
+  // similarly old point OUTSIDE authorize a new ride-end lock.
+  const relevant=settings.trusted.some(t=>(!forProximity||t.proximity)&&places.some(p=>p.id===t.placeId));
+  if(!relevant||(old!=='uncertain'&&cached&&(forProximity||Date.now()-cached.timestamp<=5000)))
+    return {position:cached,status:old};
+  const fresh=await refresh(fix=>classify(fix)!=='uncertain').catch(()=>undefined);
+  // A poor indoor result must not throw away the last reliable parking fix.
+  // Never authorize an outside lock using an older or less certain reading.
+  if(old==='inside'&&classify(cached)==='inside'&&(!fresh||classify(fresh)==='uncertain'))
+    return {position:cached,status:'inside' as const};
+  const position=fresh&&(!cached||cached.timestamp<=fresh.timestamp||cached.timestamp>Date.now())?fresh:cached;
+  const status=classify(position);
+  if(status==='outside'&&(!fresh||position!==fresh||Date.now()-fresh.timestamp>5000))
+    return {position,status:'uncertain' as const};
+  return {position,status};
+}
+
+/** The measured centre may be in the trusted area while its uncertainty
+ * crosses the boundary. This can only suppress a lock, never permit one. */
+export function nearTrustedStop(settings:ProximitySettings,places:readonly SavedPlace[],
+                                fix:Position|undefined,forProximity:boolean,now=Date.now()){
+  if(!fix||!(fix.timestamp<=now&&now-fix.timestamp<=30000&&fix.accuracy>0&&fix.accuracy<=50))return false;
+  return settings.trusted.some(rule=>{
+    if(forProximity&&!rule.proximity)return false;
+    const place=places.find(p=>p.id===rule.placeId);
+    return !!place&&distance(place.coordinate,fix.coordinate)<=rule.radius;
+  });
 }
 
 // dBm describes a radio measurement, never a distance or an identity.
@@ -76,7 +102,7 @@ const NEAR=NEAR_DBM, FAR=-88;
 export const SIGNAL_WINDOW=5000;
 export type ProximityAction='lock'|'unlock';
 function inZone(value:number,action:ProximityAction){return action==='lock'?value<=FAR:value>=NEAR;}
-const EARLY_FAR=-69;
+const EARLY_FAR=-66;
 export function canAct(s:BridgeSnapshot,id:string,action:ProximityAction,now=Date.now(),walkingDeparture=false) {
   const r=signalReading(s,id,now,SIGNAL_WINDOW);
   return !!r&&(inZone(r.value,action)||(walkingDeparture&&action==='lock'&&r.value<=EARLY_FAR))&&m365ControlsAvailable(s,id)&&s.controlLimits!==null&&lockSpeedAllowed(s,now,action==='lock',true)&&
@@ -99,6 +125,7 @@ export class ProximityDetector {
   private initialApproach=false;
   private departureAt=0;
   private early=false;
+  private waitingForSteps=0;
   get walkingDeparture(){return this.early;}
   leftUnlocked(now=Date.now()){
     return this.departureAt>0&&now>=this.departureAt&&now-this.departureAt<=12500;
@@ -108,7 +135,7 @@ export class ProximityDetector {
     this.approached=this.departed=false;
     this.pending=this.connectedAt=undefined;
     this.trend=[];this.wasLocked=undefined;this.departureAt=0;
-    this.initialApproach=this.early=false;
+    this.initialApproach=this.early=false;this.waitingForSteps=0;
   }
   observe(snapshot:BridgeSnapshot,id:string,now=Date.now(),walking=false):ProximityAction|undefined {
     const reading=signalReading(snapshot,id,now,SIGNAL_WINDOW);
@@ -119,15 +146,24 @@ export class ProximityDetector {
     if(locked!==undefined&&locked!==this.wasLocked){
       this.initialApproach=this.wasLocked===undefined&&locked&&now-(snapshot.connectedAt??0)<=10000;
       this.wasLocked=locked;this.trend=[];this.count=0;this.pending=undefined;
-      this.departureAt=0;
+      this.departureAt=this.waitingForSteps=0;
     }
     if(snapshot.controlLimits===null||locked===undefined||!lockSpeedAllowed(snapshot,now,!locked,true)){
       this.count=0;this.trend=[];this.pending=undefined;
+      this.waitingForSteps=this.departureAt=0;
       return;
     }
     // A parked scooter may send several independent RSSI readings between
     // speed updates. Never count an old RSSI twice, even on a new speed event.
-    if(reading.timestamp<=this.last)return;
+    if(reading.timestamp<=this.last){
+      // A pedometer response can arrive just after the third radio reading.
+      // Re-evaluate only a qualifying departure, without counting it twice.
+      if(walking&&!locked&&this.approached&&this.waitingForSteps===reading.timestamp&&
+         now-reading.timestamp<=1800&&canAct(snapshot,id,'lock',now,true))
+        return this.claimDeparture();
+      return;
+    }
+    this.waitingForSteps=0;
     this.last=reading.timestamp;
     this.early=false;
     // Three independent samples, all with the same verified lock state.
@@ -135,14 +171,19 @@ export class ProximityDetector {
     this.trend=[...this.trend.slice(-2),reading];
     const [a,b,c]=this.trend;
     const steady=c&&c.timestamp-a.timestamp>=1200&&c.timestamp-a.timestamp<=6000;
-    const falling=steady&&a.value-b.value>=3&&b.value-c.value>=3&&a.value-c.value>=12;
+    const falling=c&&c.timestamp-a.timestamp>=700&&c.timestamp-a.timestamp<=6000&&
+      a.value-b.value>=2&&b.value-c.value>=2&&a.value-c.value>=10;
+    // Without motion evidence, require a much steeper, sustained drop
+    // starting near the vehicle and ending with a distinctly weak signal.
+    const steep=falling&&c.timestamp-a.timestamp>=900&&a.value>=-68&&c.value<=-77&&
+      a.value-b.value>=4&&b.value-c.value>=4&&a.value-c.value>=18;
     const rising=steady&&b.value-a.value>=3&&c.value-b.value>=3&&c.value-a.value>=12;
     if(!locked&&this.approached&&reading.value<=EARLY_FAR&&
        (falling||reading.value<=FAR||walking&&a.value-reading.value>=8))this.departureAt=now;
     if(reading.value>EARLY_FAR+4)this.departureAt=0;
-    if(walking&&falling&&this.approached&&canAct(snapshot,id,'lock',now,true)){
-      this.approached=false;this.early=true;this.count=0;this.pending=undefined;
-      return 'lock';
+    if(!locked&&falling&&this.approached&&canAct(snapshot,id,'lock',now,true)){
+      if(walking||steep)return this.claimDeparture();
+      this.waitingForSteps=reading.timestamp;
     }
     const arrived=this.initialApproach&&steady&&now-(snapshot.connectedAt??0)<=15000&&
       c.timestamp-a.timestamp>=2200&&this.trend.every(sample=>sample.value>=NEAR-1);
@@ -169,5 +210,9 @@ export class ProximityDetector {
     else this.departed=false;
     this.count=0;this.pending=undefined;
     return action;
+  }
+  private claimDeparture(){
+    this.approached=false;this.early=true;this.count=this.waitingForSteps=0;this.pending=undefined;
+    return 'lock' as const;
   }
 }

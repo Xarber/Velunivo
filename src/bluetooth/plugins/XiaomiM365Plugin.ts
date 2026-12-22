@@ -72,15 +72,24 @@ export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufac
   profileUpdated:value=>ctx.emit({fields:{},extensions:{shfwProfile:{value,timestamp:Date.now(),source:'vehicle',unit:'count'}}}),
   wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
  }) : undefined;
- const unavailable=new Map<number,number>();let tick=0,lastSignal=0,proximity=false;
- async function cycle(){if(closed)return;try{const request=scheduledRead(tick++);if(Date.now()-(unavailable.get(request.reg) ?? 0)>=60000){try{const data=await read(request.target,request.reg,request.size);verboseDiagnostic('bluetooth','read-response',{target:request.target,register:request.reg,bytes:Array.from(data)});ctx.emit(decodeRead(request.target===0x20?0x23:0x25,request.reg,data));if(request.reg===0xb4){failures=0;lastControllerResponse=Date.now();}}catch(error){diagnostic('bluetooth','read-failed',{target:request.target,register:request.reg,error:error instanceof Error?error.message:'Read failed'});if(request.reg!==0xb4){if(request.reg!==0xb2)unavailable.set(request.reg,Date.now());}else if(++failures>=5&&Date.now()-lastControllerResponse>=20000){await link.disconnect();return;}}}if(!closed && (proximity?Date.now()-lastSignal>=1200:tick%10===0)){
+ const unavailable=new Map<number,number>();let tick=0,lastSignal=0,proximity=false,departureUntil=0;
+ async function cycle(){if(closed)return;try{const request=scheduledRead(tick++);if(Date.now()-(unavailable.get(request.reg) ?? 0)>=60000){try{const data=await read(request.target,request.reg,request.size);verboseDiagnostic('bluetooth','read-response',{target:request.target,register:request.reg,bytes:Array.from(data)});ctx.emit(decodeRead(request.target===0x20?0x23:0x25,request.reg,data));if(request.reg===0xb4){failures=0;lastControllerResponse=Date.now();}}catch(error){diagnostic('bluetooth','read-failed',{target:request.target,register:request.reg,error:error instanceof Error?error.message:'Read failed'});if(request.reg!==0xb4){if(request.reg!==0xb2)unavailable.set(request.reg,Date.now());}else if(++failures>=5&&Date.now()-lastControllerResponse>=20000){await link.disconnect();return;}}}if(!closed && (proximity?Date.now()-lastSignal>=(Date.now()<departureUntil?450:1200):tick%10===0)){
    lastSignal=Date.now();
    const signal=await link.readRSSI();
    if(!closed&&signal!==null&&signal>=-126&&signal<0&&Date.now()-lastSignal<3000)
      ctx.emit({fields:{signal:{value:signal,timestamp:Date.now(),source:'vehicle',unit:'dBm'}}});
   }}catch{/* disconnection is owned by bridge */}if(!closed && shfw)void shfw.poll();if(!closed)poll=setTimeout(()=>void cycle(),350);}
  poll=setTimeout(()=>void cycle(),350);
- return {shfw,setProximityMonitoring:mi||encrypted?(enabled:boolean)=>{proximity=enabled;}:undefined,identity:{serial:serialText,firmware,model:'Xiaomi M365 family'},capabilities,close,setLocked,refreshTelemetry:async()=>{
+ return {shfw,setProximityMonitoring:mi||encrypted?(enabled:boolean)=>{proximity=enabled;if(!enabled)departureUntil=0;}:undefined,
+  // Reuse the serialized telemetry cycle. The boost has an absolute expiry
+  // even when a background observer is suspended and cannot disarm it.
+  setDepartureSampling:(enabled:boolean)=>{
+    if(!enabled){departureUntil=0;return;}
+    if(proximity&&Date.now()>=departureUntil){
+      departureUntil=Date.now()+8000;
+      lastSignal=0;
+    }
+  },identity:{serial:serialText,firmware,model:'Xiaomi M365 family'},capabilities,close,setLocked,refreshTelemetry:async()=>{
    ctx.emit(decodeRead(0x23,0xb4,await read(0x20,0xb4,16)));
    // Status is a separate register. Missing status must not discard a valid speed.
    if(!closed)try{ctx.emit(decodeRead(0x23,0xb2,await read(0x20,0xb2,2)));}catch{diagnostic('bluetooth','lock-status-unavailable');}
