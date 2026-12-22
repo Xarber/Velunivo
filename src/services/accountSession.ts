@@ -1,3 +1,4 @@
+import {resetTracking} from './trackedPreferences';
 import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import { Linking, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -45,12 +46,12 @@ async function openAccountBrowser(url: string) {
   await Linking.openURL(url);
 }
 
-export async function startAccountSignIn(onBrowserReady: () => void, returnToSettings: boolean) {
+export async function startAccountSignIn(onBrowserReady: () => void, returnToSettings: boolean, trackedVehicles = false) {
   const web = Platform.OS === 'web';
   const verifier = web ? '' : Array.from(await Crypto.getRandomBytesAsync(32), value => value.toString(16).padStart(2, '0')).join('');
   const challenge = web ? '' : await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier);
   const response = await accountRequest(web ? 'start' : 'native/start', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challenge, portableSync: true, returnToSettings }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challenge, portableSync: true, returnToSettings, trackedVehicles }),
   });
   const { url, transaction } = await response.json();
   const destination = new URL(url);
@@ -109,7 +110,7 @@ async function completeAccountSignIn(): Promise<PickupResult> {
     const { session } = await response.json();
     if (typeof session !== 'string' || !/^[a-f0-9]{64}$/.test(session)) throw new Error('Invalid session');
     if (await SecureStore.getItemAsync(verifierKey) !== pending) return 'idle';
-    clearPendingKeys();
+    clearPendingKeys();resetTracking();
     await SecureStore.setItemAsync(sessionKey, session);
     await SecureStore.deleteItemAsync(verifierKey);
     if (Platform.OS === 'ios' && iosBrowserAttempt === code) {
@@ -124,7 +125,7 @@ async function completeAccountSignIn(): Promise<PickupResult> {
 }
 
 export async function signOutAccount() {
-  clearPendingKeys();
+  clearPendingKeys();resetTracking();
   try { await accountRequest('logout', { method: 'POST' }); }
   finally { if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(sessionKey); }
 }

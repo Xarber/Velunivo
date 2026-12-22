@@ -1,3 +1,5 @@
+import TrackedVehicleSettings from './TrackedVehicleSettings';
+import {activateTracking} from '../services/trackedPreferences';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountOverview } from '../vendor/xcenter-id/AccountOverview';
 import { router, useFocusEffect } from 'expo-router';
@@ -108,6 +110,7 @@ export default function AccountSync({ mode = 'details' }: { mode?: 'entry' | 'de
     })().catch(() => {});
     return () => controller.abort();
   }, [status, store.ready]);
+  useEffect(()=>{if(status)void activateTracking(status);},[status]);
   if (!status?.enabled) return <Text style={{ color: palette.muted }}>{status ? 'X-Center ID is unavailable on this server.' : 'Checking X-Center ID availability…'}</Text>;
 
   async function run(task: () => Promise<void>) {
@@ -123,6 +126,23 @@ export default function AccountSync({ mode = 'details' }: { mode?: 'entry' | 'de
       setMessage('Account sync could not finish. Please try again.');
     } finally { setBusy(false); }
   }
+
+  const signIn = (track = false) => run(async () => {
+    let authPoll: ReturnType<typeof setInterval> | undefined;
+    try {
+      await startAccountSignIn(() => {
+        if (Platform.OS === 'ios') authPoll = setInterval(() => void checkSignIn.current?.(true), 1250);
+        setPendingSignIn(true);
+        setMessage('Finish signing in in your browser, then return here.');
+      }, mode === 'entry', track);
+    } catch (error) {
+      setPendingSignIn(false);
+      throw error;
+    } finally {
+      clearInterval(authPoll);
+    }
+    if (Platform.OS === 'ios') await checkSignIn.current?.();
+  });
 
   const photo = accountPhoto?.binding === status.binding ? accountPhoto?.uri : undefined;
   const profile = status.profile;
@@ -140,22 +160,7 @@ export default function AccountSync({ mode = 'details' }: { mode?: 'entry' | 'de
       } : null}
       signInDescription={t('Signing in syncs settings, vehicles, saved places and routes, and ride summaries by default. You can change each category. Ride recordings include GPS tracks and stay off until you enable them.')}
       onManageAccount={() => router.push('/settings/xcenter-id')}
-      onSignIn={() => run(async () => {
-        let authPoll: ReturnType<typeof setInterval> | undefined;
-        try {
-          await startAccountSignIn(() => {
-            if (Platform.OS === 'ios') authPoll = setInterval(() => void checkSignIn.current?.(true), 1250);
-            setPendingSignIn(true);
-            setMessage('Finish signing in in your browser, then return here.');
-          }, mode === 'entry');
-        } catch (error) {
-          setPendingSignIn(false);
-          throw error;
-        } finally {
-          clearInterval(authPoll);
-        }
-        if (Platform.OS === 'ios') await checkSignIn.current?.();
-      })}
+      onSignIn={() => signIn()}
       onCancelSignIn={() => run(async () => {
         await cancelAccountSignIn();
         setPendingSignIn(false);
@@ -204,6 +209,7 @@ export default function AccountSync({ mode = 'details' }: { mode?: 'entry' | 'de
           {readOnly && <Text style={{ color: palette.muted }}>This device reads the account copy. It preserves summaries saved by another device.</Text>}
         </View>;
       })}
+      <TrackedVehicleSettings status={status} busy={busy||pendingSignIn} requestAccess={()=>void signIn(true)}/>
       </AccountArchiveSettings>)}
     {!!message && <Text accessibilityLiveRegion="polite" style={{ color: palette.text }}>{message}</Text>}
   </View>;

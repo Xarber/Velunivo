@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { accountArchiveBytes, archiveEnabled, archiveKinds, projectAccountArchive, type AccountArchive, type ArchiveKind } from '../core/accountArchive';
+import { accountArchiveBytes, archiveEnabled, archiveKinds, type AccountArchive, type ArchiveKind } from '../core/accountArchive';
 import { hashCanonical } from '../core/canonicalHash';
 import { reconcileAccountData, type Revisioned } from '../core/accountReconcile';
 import { localAccountArchive, importAccountArchive } from './automaticSync';

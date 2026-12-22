@@ -9,7 +9,7 @@ const id = 'a'.repeat(64);
 const initial = (now: number): AccountSession => ({
   subject: 'paired-subject', token: 'access-token-secret', refreshToken: 'refresh-token-secret',
   accessExpiresAt: now + 30_000, expiresAt: now + idleSessionMilliseconds,
-  binding: 'binding', profile: {}, portableSync: true, canSync: true,
+  binding: 'binding', profile: {}, portableSync: true, canSync: true, canTrack: true,
 });
 
 test('persistent credentials are encrypted and concurrent renewal rotates only once', async () => {
@@ -26,11 +26,11 @@ test('persistent credentials are encrypted and concurrent renewal rotates only o
       assert.equal(token, 'refresh-token-secret');
       exchanges++;
       assert.equal(readdirSync(directory).length, 0);
-      return { token: 'next-access', refreshToken: 'next-refresh', expiresIn: 600, canSync: false };
+      return { token: 'next-access', refreshToken: 'next-refresh', expiresIn: 600, canSync: false, canTrack: false };
     };
     const results = await Promise.all([restarted.fresh(id, exchange), restarted.fresh(id, exchange)]);
     assert.equal(exchanges, 1);
-    assert(results.every(result => result?.token === 'next-access' && !result.canSync));
+    assert(results.every(result => result?.token === 'next-access' && !result.canSync && !result.canTrack));
     assert.equal(createAccountSessions('client', 'test-secret', directory, () => now).get(id)?.refreshToken, 'next-refresh');
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

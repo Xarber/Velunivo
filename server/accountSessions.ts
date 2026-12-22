@@ -13,6 +13,7 @@ export type AccountSession = {
   profile: Record<string, string | boolean>;
   portableSync: boolean;
   canSync: boolean;
+  canTrack?: boolean;
   native?: boolean;
 };
 
@@ -76,7 +77,7 @@ export function createAccountSessions(client: string, secret: string, directory?
     }
     memory.set(id, value);
   }
-  async function fresh(id: string, exchange: (refresh: string) => Promise<{ token: string; refreshToken?: string; expiresIn: number; canSync?: boolean }>) {
+  async function fresh(id: string, exchange: (refresh: string) => Promise<{ token: string; refreshToken?: string; expiresIn: number; canSync?: boolean; canTrack?: boolean }>) {
     const inFlight = refreshes.get(id);
     if (inFlight) return inFlight;
     const current = get(id);
@@ -93,7 +94,8 @@ export function createAccountSessions(client: string, secret: string, directory?
           return undefined;
         }
         const updated = {
-          ...current, token: next.token, canSync: next.canSync ?? current.canSync, refreshToken: next.refreshToken,
+          ...current, token: next.token, canSync: next.canSync ?? current.canSync,
+          canTrack: next.canTrack ?? current.canTrack, refreshToken: next.refreshToken,
           accessExpiresAt: now() + next.expiresIn * 1000, expiresAt: now() + idleSessionMilliseconds,
         };
         save(id, updated);

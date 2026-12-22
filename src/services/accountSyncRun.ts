@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {AppState,Platform} from 'react-native';
 import {request,syncSummaries,type AccountStatus} from './accountSync';
 import {requireAccount,syncAccountArchive} from './accountArchive';
+import {activateTracking} from './trackedPreferences';
 import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import {syncScooterPairings} from './accountPairings';
 import {isRideLocked} from './rideLock';
@@ -43,6 +44,7 @@ async function run(expectedAccount?:string){
   try{
     if(!canRunAccountSync())throw new Error(isRideLocked()?'423':'offline');
     const status:AccountStatus=await (await request('status?renew=1')).json();
+    await activateTracking(status);
     if(!status.signedIn||!status.canSync||!status.account||!status.binding||
        (expectedAccount&&status.account!==expectedAccount)){
       clearPendingKeys();

@@ -40,6 +40,7 @@ export type AccountStatus = {
   enabled: boolean;
   persistentSignIn?: boolean;
   canSync?: boolean;
+  canTrack?: boolean;
   portableSync?: boolean;
   signedIn: boolean;
   binding?: string;

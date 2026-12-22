@@ -1,3 +1,4 @@
+import { accountTrackedVehicles } from './accountTrackedVehicles';
 import { accountPairings } from './accountPairings';
 import { sharesArchive, updateSharedArchive } from './accountSharing';
 import { createAccountSessions, idleSessionMilliseconds } from './accountSessions';
@@ -60,7 +61,7 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
     const before = sessions.get(key);
     const session = await sessions.fresh(key, async refresh => {
       const tokens = await oidc.refreshTokenGrant(await config(), refresh);
-      return { token: tokens.access_token, refreshToken: tokens.refresh_token, expiresIn: tokens.expires_in ?? 600, canSync: tokens.scope?.split(' ').includes('app_data') };
+      return { token: tokens.access_token, refreshToken: tokens.refresh_token, expiresIn: tokens.expires_in ?? 600, canTrack: tokens.scope?.split(' ').includes('tracked_own'), canSync: tokens.scope?.split(' ').includes('app_data') };
     });
     if (session && session !== before && !req.get('authorization')) {
       res.cookie('velunivo_session', key, { ...cookieOptions, maxAge: session.expiresAt - Date.now() });
@@ -71,7 +72,7 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   router.get('/status', async (req, res) => {
     const session = req.query.renew === '1' ? await currentSession(req, res) : sessions.get(sessionKey(req));
-    res.json({ enabled, ...(sessions.persistent ? { persistentSignIn: true } : {}), signedIn: !!session, binding: session?.binding, profile: session?.profile, canSync: session?.canSync, portableSync: session?.portableSync, account: session && createHash('sha256').update(session.subject).digest('hex') });
+    res.json({ enabled, ...(sessions.persistent ? { persistentSignIn: true } : {}), signedIn: !!session, binding: session?.binding, profile: session?.profile, canSync: session?.canSync, canTrack: session?.canTrack, portableSync: session?.portableSync, account: session && createHash('sha256').update(session.subject).digest('hex') });
   });
   router.use((req, res, next) => {
     if (!enabled) { res.sendStatus(503); return; }
@@ -88,10 +89,12 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
     const metadata = configuration.serverMetadata();
     const staySignedIn = sessions.persistent &&
       !!metadata.grant_types_supported?.includes('refresh_token') && !!metadata.scopes_supported?.includes('offline_access');
+    const requestTracking=req.body?.trackedVehicles===true;
+    if(requestTracking&&!metadata.scopes_supported?.includes('tracked_own')){res.sendStatus(503);return;}
     const transaction = { staySignedIn, state: id(), nonce: id(), verifier: oidc.randomPKCECodeVerifier(), nativeChallenge, portableSync: req.body?.portableSync === true, returnToSettings: !native && req.body?.returnToSettings === true };
     const key = id();
     const url = oidc.buildAuthorizationUrl(configuration, {
-      redirect_uri: redirect, response_type: 'code', scope: 'openid profile email age_range app_data' + (staySignedIn ? ' offline_access' : ''),
+      redirect_uri: redirect, response_type: 'code', scope: 'openid profile email age_range app_data' + (requestTracking ? ' tracked_own' : '') + (staySignedIn ? ' offline_access' : ''),
       prompt: 'consent',
       state: native ? key : transaction.state, nonce: transaction.nonce,
       code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier), code_challenge_method: 'S256',
@@ -163,7 +166,7 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
       const session = id();
       if (transaction.nativeChallenge && !handoffs.get(key)) throw new Error('Canceled native sign-in');
       sessions.save(session, { subject, native: !!transaction.nativeChallenge, token: tokens.access_token, refreshToken, binding: id(), profile,
-        portableSync: transaction.portableSync, canSync: granted.has('app_data'), accessExpiresAt: Date.now() + accessDuration, expiresAt: Date.now() + duration });
+        portableSync: transaction.portableSync, canSync: granted.has('app_data'), canTrack: granted.has('tracked_own'), accessExpiresAt: Date.now() + accessDuration, expiresAt: Date.now() + duration });
       if (transaction.nativeChallenge) {
         handoffs.delete(key);
         handoffs.set(key, { session, challenge: transaction.nativeChallenge }, 180_000);
@@ -241,6 +244,12 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
       return;
     }
     res.type('jpeg').send(image);
+  });
+
+  router.post('/tracked-vehicles',json({limit:'2kb'}),async(req,res)=>{
+    const session=await currentSession(req,res);
+    if(!session||req.get('x-sync-binding')!==session.binding){res.sendStatus(401);return;}
+    await accountTrackedVehicles(req,res,session,clientId!);
   });
 
   router.all('/pairings',json({limit:'48kb'}),async(req,res)=>{

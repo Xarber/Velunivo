@@ -1,3 +1,4 @@
+import {clearTracking} from './trackedPreferences';
 import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import {clearProximitySettings} from '../bluetooth/plugins/proximity';
 import {clearVehiclePosition} from './vehiclePosition';
@@ -21,7 +22,7 @@ import {refreshAppData} from './dataChange';
 import {setLanguageChoice} from '../i18n/core';
 /** Only Velunivo-owned storage and downloads. Call only after explicit in-app confirmation, outside a ride. */
 export async function clearAppData(){
- await stopAutomaticRideWake();await pluginStore.reset();await stopMemory();for(const memory of await savedMemories())await removeMemory(memory);
+ await clearTracking();await stopAutomaticRideWake();await pluginStore.reset();await stopMemory();for(const memory of await savedMemories())await removeMemory(memory);
  await saveDevicePair(null);
  const garage=restoreGarage(await AsyncStorage.getItem('vehicles-v1'),null);
  await bluetoothBridge.disconnect();for(const a of await associationStorage.load())await bluetoothBridge.forget(a.vehicleId);await associationStorage.save([]);await setMapKey('');

@@ -28,6 +28,7 @@ test('account sync rejects untrusted origins, unauthenticated access and unbound
     assert.equal((await fetch(base + '/start', { method: 'POST', headers: { origin: 'https://other.example' } })).status, 403);
     assert.equal((await fetch(base + '/profile-photo')).status, 401);
     assert.equal((await fetch(base + '/pairings')).status, 401);
+    assert.equal((await fetch(base + '/tracked-vehicles', {method:'POST',headers:{Origin:'https://velunivo.xcenter.it'}})).status,401);
     assert.equal((await fetch(base + '/pairings?metadata=1')).status, 401);
     assert.equal((await fetch(base + '/archive/saved-places/sharing', {
       method: 'POST', headers: { Origin: 'https://velunivo.xcenter.it', 'X-Sync-Binding': 'not-a-session' },
