@@ -17,3 +17,21 @@ if (!source.includes(patched)) {
 if (require(file).parse('destination=Via%20Roma').destination !== 'Via Roma') {
   throw new Error('Expo Router query decoder failed its startup check.');
 }
+
+// plist 5 has named exports only. The TypeScript loader adds __esModule,
+// so simple-plist's old import helper can incorrectly yield undefined.
+const plist = createRequire(require.resolve('xcode')).resolve('simple-plist');
+const local = createRequire(plist);
+const legacy = 'var plist_1 = __importDefault(require("plist"));';
+const normalized = 'var plist_1 = { default: require("plist") };';
+for (const part of ['parse', 'stringify', 'writeFile', 'writeFileSync']) {
+  const name = local.resolve('./' + part + '.js');
+  const content = readFileSync(name, 'utf8');
+  if (content.includes(normalized)) continue;
+  if (content.split(legacy).length !== 2) throw new Error('Review simple-plist compatibility before building.');
+  writeFileSync(name, content.replace(legacy, normalized));
+}
+const helper = require(plist);
+if (helper.parse(helper.stringify({ test: 'Velunivo' })).test !== 'Velunivo') {
+  throw new Error('Apple property list import failed its startup check.');
+}
