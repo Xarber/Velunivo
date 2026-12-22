@@ -53,12 +53,16 @@ async function run(expectedAccount?:string){
     }
     account=status.account;
     set({running:true,account,progress:0});
-    const synced=await syncAccountArchive(status,portion=>set({running:true,account,progress:portion*.8}));
+    let failure:unknown,ridesFailed=false;
+    const synced=await syncAccountArchive(status,portion=>set({running:true,account,progress:portion*.8}),
+      (category,error)=>{failure??=error;if(category==='recorded-rides')ridesFailed=true;});
     if(!canRunAccountSync())throw new Error('423');
     if(synced.has('vehicles'))await syncScooterPairings(status);
     else clearPendingKeys();
     set({running:true,account,progress:.85});
-    const summaries=await syncSummaries(status,synced.get('recorded-rides'));
+    // Never overwrite shared aggregates with a partial ride import.
+    const summaries=ridesFailed?0:await syncSummaries(status,synced.get('recorded-rides'));
+    if(failure)throw failure;
     if(!synced.size&&!summaries)throw new Error('disabled');
     set({running:true,account,progress:.95});
     await requireAccount(status);

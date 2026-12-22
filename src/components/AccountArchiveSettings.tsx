@@ -69,9 +69,11 @@ export default function AccountArchiveSettings({status, children}: {status: Acco
     };
   }, []);
   useEffect(() => observeAccountSync(error => {
-    setMessage(!error ? '' : (error as Error).message === '413'
-      ? 'A category exceeds the account sync size limit.'
-      : 'Some account data could not sync. Velunivo will retry.');
+    const code=(error as Error|undefined)?.message;
+    setMessage(!error?'':code==='413'||code==='507'?'Check available X-Center ID storage or reduce the selected data.':
+      code==='429'?'Sync is temporarily limited. Velunivo will retry.':
+      code==='426'?'Update Velunivo to sync this ride history.':
+      'Some account data could not sync. Velunivo will retry.');
   }), []);
 
   return <View style={{ gap: 12 }}>

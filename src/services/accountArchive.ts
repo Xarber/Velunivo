@@ -5,6 +5,7 @@ import { reconcileAccountData, type Revisioned } from '../core/accountReconcile'
 import { localAccountArchive, importAccountArchive } from './automaticSync';
 import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import { accountRequest } from './accountSession';
+import {syncRideHistory} from './accountRideHistory';
 import { isRideLocked } from './rideLock';
 import type { AccountStatus } from './accountSync';
 
@@ -44,7 +45,7 @@ export async function requireAccount(status: AccountStatus) {
   if(isRideLocked())throw new Error('423');
 }
 
-export async function syncAccountArchive(status: AccountStatus, progress = (_fraction:number)=>{}) {
+export async function syncAccountArchive(status: AccountStatus, progress = (_fraction:number)=>{}, failed?:(category:ArchiveKind,reason:unknown)=>void) {
   if (sharingBinding !== status.binding) { published.clear(); sharingBinding = status.binding; }
   const done = new Map<ArchiveKind, number>();
   if (!status.signedIn || !status.canSync || !status.account || !status.binding) return done;
@@ -56,6 +57,17 @@ export async function syncAccountArchive(status: AccountStatus, progress = (_fra
     if(isRideLocked())throw new Error('423');
     try {
       const path = 'archive/' + category;
+      if(category==='recorded-rides'&&status.portableSync){
+        const enabled=()=>categoryEnabled(status,category,0);
+        const revision=await syncRideHistory(status.binding,enabled,async()=>{
+          await requireAccount(status);
+          if(!await enabled())throw new Error('403');
+        },f=>progress((index+f)/selected.length));
+        if(revision){
+          done.set(category,revision);
+          continue;
+        }
+      }
       let local = await localAccountArchive(category);
       let bytes = accountArchiveBytes(local);
       const allowed = async () => {
@@ -103,7 +115,8 @@ export async function syncAccountArchive(status: AccountStatus, progress = (_fra
       }
     } catch (error) {
       if(['401','423'].includes((error as Error).message))throw error;
-      failure ??= error;
+      if(failed)failed(category,error);
+      else failure ??= error;
     } finally { progress((index+1)/selected.length); }
   }
   if (failure) throw failure;

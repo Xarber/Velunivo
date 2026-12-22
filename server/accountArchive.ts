@@ -7,7 +7,7 @@ const MAX_PARTS = 48;
 export const archiveCategories = new Set(['settings', 'vehicles', 'saved-places', 'saved-routes', 'recorded-rides', 'exploration']);
 
 type StoredRecord = { revision: number; data: unknown; shared: boolean; public: boolean };
-type Manifest = { generation: string; parts: number };
+type Manifest = { generation: string; parts: number; indexed?:true };
 
 export class ArchiveError extends Error {
   constructor(readonly status: number) { super('Account archive request failed'); }
@@ -55,6 +55,7 @@ export function accountArchive(issuer: string, clientId: string, token: string, 
       const detail = await response.json().catch(() => ({}));
       if (detail.error === 'App storage quota exceeded.') throw new ArchiveError(413);
     }
+    if (response.status===412) throw new ArchiveError(409);
     if (!response.ok) throw new ArchiveError([401, 403, 409, 413, 422].includes(response.status) ? response.status : 503);
     if (method === 'DELETE') return null;
     const record: StoredRecord = await response.json();
@@ -72,10 +73,11 @@ export function accountArchive(issuer: string, clientId: string, token: string, 
     async revision() {
       return (await fetchRecord('GET', 'current'))?.revision ?? 0;
     },
-    async read() {
+    async read(indexed=false) {
       const record = await fetchRecord('GET', 'current');
       if (!record) return null;
       const current = manifest(record.data);
+      if(current.indexed&&!indexed)throw new ArchiveError(426);
       const parts: unknown[] = [];
       for (let i = 0; i < current.parts; i += 4) {
         const group = await Promise.all(Array.from({ length: Math.min(current.parts - i, 4) }, (_, index) =>
@@ -85,16 +87,17 @@ export function accountArchive(issuer: string, clientId: string, token: string, 
       }
       return { revision: record.revision, data: restoreArchiveParts(parts) };
     },
-    async write(revision: number, data: unknown) {
+    async write(revision: number, data: unknown, indexed=false) {
       const prior = await fetchRecord('GET', 'current');
       if ((prior?.revision ?? 0) !== revision) throw new ArchiveError(409);
       const previous = prior && manifest(prior.data);
+      if(previous?.indexed&&!indexed)throw new ArchiveError(426);
       const parts = archiveParts(data);
       const generation = randomBytes(16).toString('hex');
       let result: StoredRecord | null;
       try {
         for (let i = 0; i < parts.length; i++) await fetchRecord('PUT', partId(generation, i), 0, parts[i]);
-        result = await fetchRecord('PUT', 'current', revision, { generation, parts: parts.length });
+        result = await fetchRecord('PUT', 'current', revision, { generation, parts: parts.length,...(indexed?{indexed:true}:{}) });
       } catch (error) {
         // A timeout may occur after the provider commits the pointer.
         const committed = await fetchRecord('GET', 'current').catch(() => undefined);
@@ -106,10 +109,11 @@ export function accountArchive(issuer: string, clientId: string, token: string, 
       if (previous) await cleanup(previous.generation, previous.parts);
       return { revision: result?.revision };
     },
-    async remove(revision: number) {
+    async remove(revision: number,indexed=false) {
       const prior = await fetchRecord('GET', 'current');
       if (!prior || prior.revision !== revision) throw new ArchiveError(409);
       const previous = manifest(prior.data);
+      if(previous.indexed&&!indexed)throw new ArchiveError(426);
       await fetchRecord('DELETE', 'current', revision);
       await cleanup(previous.generation, previous.parts);
     },

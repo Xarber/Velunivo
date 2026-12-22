@@ -1,3 +1,4 @@
+import {rideFileRouter} from './accountRideFiles';
 import { accountTrackedVehicles } from './accountTrackedVehicles';
 import { accountPairings,sameBrowser } from './accountPairings';
 import { sharesArchive, updateSharedArchive } from './accountSharing';
@@ -285,6 +286,7 @@ export function accountSync(clientId?: string, secret?: string, sessionDirectory
     if (!session || req.get('x-sync-binding') !== session.binding) { res.sendStatus(401); return; }
     next();
   });
+  router.use('/archive/recorded-rides',rideFileRouter(issuer,clientId!,currentSession));
   router.post('/archive/:category/sharing', async (req, res) => {
     const session = await currentSession(req, res);
     if (!session || req.get('x-sync-binding') !== session.binding) { res.sendStatus(401); return; }

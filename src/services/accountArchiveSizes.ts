@@ -5,17 +5,18 @@ import { restoreGarage } from '../core/vehicles';
 import { portablePhotoExtraBytes } from './vehiclePhotos';
 
 const bytes = (value: string | null) => value ? utf8ToBytes(value).length : 0;
-async function storedBytes(keys: string[]) {
+async function storedBytes(keys: string[],stopAt=Infinity) {
   let total = 0;
   for (let index = 0; index < keys.length; index += 24) {
     const entries = await AsyncStorage.multiGet(keys.slice(index, index + 24));
     for (const [, value] of entries) total += bytes(value);
+    if(total>=stopAt)return total;
     if (index + 24 < keys.length) await new Promise(resolve => setTimeout(resolve, 0));
   }
   return total;
 }
 
-export async function estimateArchiveBytes(category: ArchiveKind): Promise<number> {
+export async function estimateArchiveBytes(category: ArchiveKind,stopAt=Infinity): Promise<number> {
   switch (category) {
     case 'settings':
       return storedBytes(['navigation-v1', 'ui-language-v1', 'bluetooth-preferences-v1', 'sync-setting-edits-v1']);
@@ -43,7 +44,8 @@ export async function estimateArchiveBytes(category: ArchiveKind): Promise<numbe
           if (!raw) continue;
           const {id, status, chunks} = JSON.parse(raw);
           if (status === 'recording' || !Number.isInteger(chunks) || chunks < 0 || chunks > 10_000) continue;
-          total += bytes(raw) + await storedBytes(Array.from({length: chunks}, (_, i) => `ride-samples-v1:${id}:${i}`));
+          total += bytes(raw) + await storedBytes(Array.from({length: chunks}, (_, i) => `ride-samples-v1:${id}:${i}`),stopAt-total);
+          if(total>=stopAt)return total;
         }
         await new Promise(resolve => setTimeout(resolve, 0));
       }

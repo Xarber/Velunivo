@@ -85,5 +85,5 @@ function deleteRecordedRide(ride: RecordedRide) { return queue(async () => {
   notify();
 }); }
 
-return { liveRecording, recordedRides, persistRide, rideSamples, deleteRecordedRide, saveBatteryUsage, subscribeRides, updateRideLabels };
+return { exclusiveRideEdit:queue, liveRecording, recordedRides, persistRide, rideSamples, deleteRecordedRide, saveBatteryUsage, subscribeRides, updateRideLabels };
 }

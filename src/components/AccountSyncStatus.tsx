@@ -28,7 +28,7 @@ export default function AccountSyncStatus({account}:{account:string}){
       <Ionicons name="cloud-done-outline" size={22} color={p.accent}/>
       <Text accessibilityLiveRegion="polite" translate={false} style={{color:p.text,flex:1}}>{label}</Text>
     </View>
-    <Button title={state.running?'Syncing…':'Sync now'} icon="sync-outline" loading={state.running}
+    <Button title={state.running?own&&state.progress!==undefined?t('Syncing…')+' '+Math.round(state.progress*100)+'%':'Syncing…':'Sync now'} icon="sync-outline" loading={state.running}
       progress={own?state.progress:undefined} disabled={active} onPress={()=>void runAccountSync(account)}/>
   </View>;
 }
