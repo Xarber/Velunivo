@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createPro2Controls,Pro2Transport} from '../src/bluetooth/plugins/pro2Controls';
+import {isPro2,MODES,PROFILES,SHFW,validDiameter} from '../src/bluetooth/plugins/pro2ShfwLayout';
+
+function fixture(){
+ const bank=new Uint16Array(256);
+ bank[0]=0xfaaf;bank.set([3,12,4],238);bank[178]=2;bank[249]=85;
+ for(const offset of [17,76,135])bank.set([0x531e,0x3314,0xe90a],offset);
+ for(const offset of [22,81,140])bank[offset]=0x1031;
+ const env={serial:'TEST0000000000',charging:false,speed:0,connected:true,ackTimeout:false,ignoreWrites:false,malformed:false};
+ const log:{address:number;word:number}[]=[],published:number[]=[],waits:number[]=[];
+ const journal={value:null as string|null};
+ const io:Pro2Transport={
+  serial:env.serial,storage:{
+   async get(){return journal.value;},
+   async set(_id,v){journal.value=v;},
+   async remove(){journal.value=null;},
+  },
+  connected:()=>env.connected,
+  serialize:run=>run(),
+  async readOrdinary(target,reg,count){
+   if(reg===16){assert.equal(target,32);return new TextEncoder().encode(env.serial);}
+   if(reg===48){assert.equal(target,34);return Uint8Array.of(env.charging?64:0,0);}
+   assert.equal(reg,180);assert.equal(count,16);const data=new Uint8Array(count);
+   data[0]=93;new DataView(data.buffer).setInt16(2,env.speed*3600,true);return data;
+  },
+  async request(body,matches){
+   const address=body[2],len=body[3];
+   assert.deepEqual([...body],[32,49,address,len,0]);
+   const reply=new Uint8Array(3+len);reply.set([35,49,address]);
+   for(let i=0;i<len/2;i++)new DataView(reply.buffer).setUint16(3+i*2,bank[address+i],true);
+   assert.equal(matches(reply),true);assert.equal(matches(reply.subarray(0,-1)),false);
+   if(env.malformed)reply[1]=50;
+   return reply;
+  },
+  async send(body){
+   assert.deepEqual([...body.slice(0,2)],[32,50]);assert.equal(body.length,5);
+   const address=body[2],word=body[3]+body[4]*256;
+   log.push({address,word});if(!env.ignoreWrites)bank[address]=word;
+   if(env.ackTimeout)throw new Error('Uncertain transport result');
+  },
+  profileUpdated:profile=>published.push(profile),
+  async wait(ms){waits.push(ms);},
+ };
+ return {bank,env,log,waits,io,journal,published,controller:createPro2Controls(io)};
+}
+
+test('SHFW detects model identifiers conservatively and reads all nine caps',async()=>{
+ const device={id:'mock',name:'Pro 2',services:[],rssi:null};
+ assert.equal(isPro2(device,'unknown'),false);
+ assert.equal(isPro2(device,'26354/SYNTHETIC'),true);
+ assert.equal(isPro2({...device,manufacturerData:Uint8Array.of(78,66,40)},'other'),true);
+ assert.equal(isPro2({...device,manufacturerData:Uint8Array.of(78,67,0,40)},'other'),true);
+ assert.equal(isPro2({...device,manufacturerData:Uint8Array.of(78,66,41)},'26354/SYNTHETIC'),false);
+ const f=fixture();await f.controller.refresh();
+ assert.equal(f.controller.getSnapshot().active,2);
+ assert.equal(f.controller.getSnapshot().diameter,8.5);
+ assert.deepEqual(f.controller.getSnapshot().limits,Array(3).fill({Sport:30,Drive:20,Eco:10}));
+ assert.equal(f.log.length,0);
+ for(const profile of PROFILES)for(const mode of MODES){
+  const n=MODES.indexOf(mode);
+  const old=[30,20,10][n],next=old-1;
+  const address=[17,76,135][profile-1]+n;
+  const before=f.bank[address];
+  await f.controller.setLimit(profile,mode,old,next);
+  assert.deepEqual(f.log.at(-1),{address,word:before-1});
+  await f.controller.setLimit(profile,mode,next,old);
+  assert.equal(f.bank[address],before);
+ }
+ assert.equal(f.bank[178],2);
+});
+test('SHFW never relies on an acknowledgement or retries an ambiguous write',async()=>{
+ const f=fixture();const c=f.controller;await c.refresh();f.env.ackTimeout=true;
+ await c.selectProfile(3);assert.equal(f.bank[178],3);assert.equal(f.published.at(-1),3);
+ await c.selectProfile(3);assert.equal(f.log.length,1);
+ f.env.ignoreWrites=true;
+ await assert.rejects(c.setDiameter(8.5,9),/unconfirmed/);
+ assert.equal(f.log.length,2);assert.equal(c.getSnapshot().status,'unavailable');
+ await assert.rejects(c.setDiameter(8.5,10));assert.equal(f.log.length,2);
+ f.env.ignoreWrites=false;await c.refresh();await c.setDiameter(8.5,9.3);
+ assert.deepEqual(f.log.at(-1),{address:249,word:93});
+ assert.equal(c.getSnapshot().diameter,9.3);
+});
+test('caps refuse motion, all settings reject mismatches, charging and unsupported changes',async()=>{
+ for(const bad of ['serial','speed','charge','signature','version','invalid','wrongProfile','disconnected','changed','corrupt','wrongWheel','outOfRange']){
+  const f=fixture();await f.controller.refresh();const c=f.controller;
+  if(bad==='serial')f.env.serial='DIFFERENT00000';
+  if(bad==='speed')f.env.speed=1;
+  if(bad==='charge')f.env.charging=true;
+  if(bad==='signature')f.bank[0]=0;
+  if(bad==='version')f.bank[240]=5;
+  if(bad==='wrongProfile')f.bank[178]=1;
+  if(bad==='disconnected')f.env.connected=false;
+  if(bad==='changed')f.bank[76]=0x0013;
+  if(bad==='corrupt')f.env.malformed=true;
+  if(bad==='wrongWheel')f.bank[249]=94;
+  const request=bad==='changed'||bad==='invalid'||bad==='speed'?c.setLimit(2,'Sport',30,bad==='invalid'?0:29):
+   bad==='wrongWheel'||bad==='outOfRange'?c.setDiameter(8.5,bad==='wrongWheel'?9:20.1):c.selectProfile(3);
+  await assert.rejects(request,bad);assert.equal(f.log.length,0,bad);
+ }
+ for(const v of [4.9,10.05,20.1,NaN,Infinity])assert(!validDiameter(v));
+ for(const v of [5,8.5,20])assert(validDiameter(v));
+});
+test('lights use the active profile and release the same bit after the dwell even across a hardware switch',async()=>{
+ for(const profile of PROFILES){
+  const f=fixture(),address=[22,81,140][profile-1];f.bank[178]=profile;
+  f.io.wait=async ms=>{f.waits.push(ms);if(ms>900)f.bank[178]=profile===1?2:1;};
+  await f.controller.refresh();
+  await f.controller.lights();
+  assert(f.waits.some(ms=>ms>900&&ms<=1500));
+  assert.deepEqual(f.log,[{address,word:0x1035},{address,word:0x1031}]);
+  assert.equal(f.journal.value,null);assert.equal(f.controller.getSnapshot().lightResult,'released');
+ }
+ const f=fixture();f.bank[81]|=4;
+ await f.controller.refresh();await f.controller.lights();
+ assert.equal(f.controller.getSnapshot().lightResult,'preserved');assert.equal(f.log.length,0);
+ f.bank[81]&=~4;await assert.rejects(f.controller.lights(()=>false));assert.equal(f.log.length,0);assert.equal(f.journal.value,null);
+});
+test('a disconnect after the light write leaves a journal for a confirmed recovery',async()=>{
+ const f=fixture();f.io.wait=async ms=>{if(ms>900)f.env.connected=false;};
+ await f.controller.refresh();await assert.rejects(f.controller.lights());
+ assert(f.journal.value);assert.equal(f.log.length,1);
+ f.env.connected=true;const next=createPro2Controls(f.io);await next.refresh();
+ assert.equal(f.bank[81],0x1031);assert.equal(f.journal.value,null);assert.equal(next.getSnapshot().recovery,false);
+});
+test('old, corrupt and conflicting light recovery records never cause a blind automatic change',async()=>{
+ const f=fixture();
+ for(const entry of ['{}','invalid',JSON.stringify({profile:2,before:4,at:1})]){
+  f.journal.value=entry;await assert.rejects(f.controller.refresh());assert.equal(f.log.length,0);
+ }
+ f.journal.value=JSON.stringify({profile:2,before:0x1031,at:Date.now()-11*60000});
+ f.bank[SHFW.lights(2)]=0x2035;
+ await assert.rejects(f.controller.refresh());await assert.rejects(f.controller.selectProfile(1));assert.equal(f.log.length,0);
+ await f.controller.restore();assert.deepEqual(f.log,[{address:81,word:0x2031}]);assert.equal(f.journal.value,null);
+});
+test('concurrent commands never overlap and a failed journal prevents sending a light pulse',async()=>{
+ const f=fixture();await f.controller.refresh();const first=f.controller.selectProfile(3);
+ await assert.rejects(f.controller.lights(),/current scooter command/);await first;
+ f.io.storage.set=async()=>{throw new Error('full');};
+ await assert.rejects(f.controller.lights());assert.equal(f.log.length,1);
+});
+test('profile switching works while riding, wheel size observes its own adjustable guard',async()=>{
+ const {controller:c,env,log}=fixture();await c.refresh();env.speed=6;
+ await c.selectProfile(1);assert.deepEqual(log,[{address:178,word:1}]);
+ await assert.rejects(c.setDiameter(8.5,9),/Slow down/);
+ env.speed=2/3.6;
+ await assert.rejects(c.setDiameter(8.5,9),/Slow down/);
+ await c.setDiameter(8.5,9,3);
+ for(const limit of [-1,0,2,2.1,11,NaN])await assert.rejects(c.setDiameter(9,8.5,limit));
+ env.speed=10/3.6;await assert.rejects(c.setDiameter(9,8.5,10));
+ env.speed=9/3.6;await c.setDiameter(9,8.5,10);
+ env.speed=0;await c.setDiameter(8.5,9,0);
+ assert.equal(log.length,4);
+});

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {bluetoothBridge} from '../service';
-import {defaultM365RideControls,restoreM365RideControls,m365ControlsAvailable,safeStationary,M365RideControls,M365_CONTROL_PLUGIN} from './m365ControlPolicy';
+import {defaultM365RideControls,restoreM365RideControls,m365ControlsAvailable,lockSpeedAllowed,M365RideControls,M365_CONTROL_PLUGIN} from './m365ControlPolicy';
+import {savedProximity} from './proximity';
+import {isTrustedStop} from './proximityPolicy';
+import {restorePlaces} from '../../core/places';
+import {recentVehiclePosition} from '../../services/vehiclePosition';
 import {isRideLocked} from '../../services/rideLock';
 import {notifyRideNotice} from '../../services/rideNotice';
 const key=(id:string)=>'m365-ride-controls-v1:'+id;
@@ -18,7 +22,18 @@ export async function m365RideAction(vehicleId:string,rideId:string,phase:'start
   if(phase==='start'&&completed.has(rideId+':finish'))return;
   const snapshot=bluetoothBridge.getSnapshot();
   const locked=snapshot.extensions.locked;if(m365ControlsAvailable(snapshot,vehicleId)&&locked?.source==='vehicle'&&Date.now()-locked.timestamp<10000&&locked.value===(phase==='finish'))return;
-  if(!m365ControlsAvailable(snapshot,vehicleId)||!safeStationary(snapshot)){notifyRideNotice({title:'Vehicle control skipped',message:'Automatic lock or unlock was skipped. Connect the scooter and stop safely before using the manual control.'});return;}
-  await bluetoothBridge.setLocked(vehicleId,phase==='finish');
+  if(!m365ControlsAvailable(snapshot,vehicleId)||!lockSpeedAllowed(snapshot)){notifyRideNotice({title:'Vehicle control skipped',message:'Connect your scooter and slow to 2 km/h or less before trying the manual control.'});return;}
+  const association=bluetoothBridge.association(vehicleId);
+  if(phase==='finish'&&association?.identity.serial){
+   const settings=await savedProximity(association.identity.serial);
+   if(settings.trusted.length){
+    const places=restorePlaces(await AsyncStorage.getItem('places-v1'));
+    if(isTrustedStop(settings,places,recentVehiclePosition(snapshot.connectedAt??Infinity),false))return;
+   }
+  }
+  const eligible=()=>bluetoothBridge.association(vehicleId)===association&&
+   bluetoothBridge.getSnapshot().connectedAt===snapshot.connectedAt&&
+   (phase==='finish'?!isRideLocked():!completed.has(rideId+':finish'));
+  if(eligible())await bluetoothBridge.setLocked(vehicleId,phase==='finish',eligible);
  }catch{notifyRideNotice({title:'Vehicle control failed',message:'The scooter did not confirm the lock change. Check it before leaving.'});}
 }

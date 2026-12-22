@@ -1,4 +1,5 @@
 import {useM365RideControls} from '../../bluetooth/plugins/useM365RideControls';
+import ShfwRideControls from '../../components/ShfwRideControls';
 import VehicleLockControls from '../../components/VehicleLockControls';
 import PluginCards from '../../plugins/PluginCards';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
@@ -164,7 +165,7 @@ export default function Explore() {
   const direction = forwardHeading(selected, g?.index, freshFix(mapFix, now) ? mapFix : null);
   const {preferences:bluetoothPreferences}=useBluetoothPreferences();
   useBluetoothLease(profile.id,ride.mode==='gps' || (ride.mode==='simulation' && navigationOptions.developerMode && bluetoothPreferences.simulateTelemetry));
-  useM365RideControls(ride.mode==='gps',profile.id);
+  useM365RideControls(ride.mode==='gps',profile.id,ride.fix);
   const recorder = useRideRecorder(ride.mode === 'gps', navigationOptions.recordRides, g?.arrived === true, selected, profile, motion, compass, navigationOptions.askBatteryUsage,minimumRideDistance(selected)); useEffect(() => { recordingAccept.current = recorder.accept;cancelRecording.current=recorder.cancel; }, [recorder.accept,recorder.cancel]);
   const offlineMap = useDownloadedMaps(navigationOptions.downloadedMaps, mapPosition, selected);
   activeRef.current=ride.mode==='gps';
@@ -323,7 +324,7 @@ export default function Explore() {
         <Text style={{ color: panelP.muted, fontSize: 12 }}>{profile.name} · Cap {displaySpeed(Math.min(profile.maxSpeed, profile.ridingLimit), navigationOptions.unit).toFixed(0)} {navigationOptions.unit === 'mi' ? 'mph' : 'km/h'} · {eta ? routeEnergyLabel(selected!, profile,active&&g&&!g.offRoute?g.along:0) : 'Range unknown'}</Text>
         <Text style={{ color: panelP.muted, fontSize: 11 }}>{headingSource}{active && navigationOptions.compass && !compassFresh ? ` · ${compass.status}` : ''}{!precise ? ' · Waiting for a precise GPS fix' : ''}</Text>
 
-        <PluginCards slot="ride"/><RideBookmarkButton fix={ride.fix} onBookmark={recorder.bookmark}/><VehicleTelemetryPanel vehicleId={profile.id} meters={recorder.record?.meters}/>
+        {ride.mode==='gps'&&<ShfwRideControls vehicleId={profile.id}/>}<PluginCards slot="ride"/><RideBookmarkButton fix={ride.fix} onBookmark={recorder.bookmark}/><VehicleTelemetryPanel vehicleId={profile.id} meters={recorder.record?.meters}/>
         <VehicleCareNotice vehicleId={profile.id}/><GroupRiding active={active} onRoute={useGroupRoute}/>{shareControls}{ride.mode==='gps' && !displayableFix(ride.fix,now) && <Button title={t("Retry GPS")} icon="locate-outline" secondary onPress={ride.retryGPS} />}
         {navigationOptions.developerMode && navigationOptions.motion && motion.status !== 'Off' && <Text style={{ color: panelP.muted, fontSize: 12 }}>Motion: {motion.status} · {motion.acceleration.toFixed(2)} g · {motion.rotation.toFixed(2)} rad/s</Text>}
         {g?.offRoute && <Button title={t("End ride & replan")} secondary onPress={() => { ride.stop(); setGpsStart(true); setStart('Current location'); setStartPoint(undefined); setPlanner(true); }} />}

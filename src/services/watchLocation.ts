@@ -1,2 +1,4 @@
 import * as Location from 'expo-location';
-export const watchLocation=Location.watchPositionAsync;
+import {observeVehiclePosition} from './vehiclePosition';
+export const watchLocation:typeof Location.watchPositionAsync=(options,receive,error)=>
+  Location.watchPositionAsync(options,p=>{observeVehiclePosition(p);receive(p);},error);

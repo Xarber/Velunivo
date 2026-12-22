@@ -19,11 +19,11 @@ export interface BLELink {
 }
 export interface ManufacturerDiscoveryFilter { companyIdentifier:number; dataPrefix:readonly number[]; }
 export interface BLETransport { chooseDevice?(services:string[],manufacturerFilters?:readonly ManufacturerDiscoveryFilter[]):Promise<BLEDeviceInfo>; ready(requestPermission:boolean):Promise<void>; observeState(listener:(state:AdapterState)=>void):()=>void; scan(services:string[],listener:(device:BLEDeviceInfo)=>void,error:(e:Error)=>void):Promise<()=>void>; connect(device:BLEDeviceInfo,signal?:AbortSignal):Promise<BLELink>; }
-export interface ProtocolSession { identity:{serial?:string; firmware?:string; model:string}; capabilities:Capabilities; close():Promise<void>; refreshTelemetry?():Promise<void>; setLocked?(locked:boolean):Promise<void>; }
+export interface ProtocolSession { shfw?:import('./plugins/pro2Controls').Pro2Controls; identity:{serial?:string; firmware?:string; model:string}; capabilities:Capabilities; close():Promise<void>; refreshTelemetry?():Promise<void>; setLocked?(locked:boolean,allowed?:()=>boolean):Promise<void>; setProximityMonitoring?(enabled:boolean):void; }
 export interface VehicleProtocolPlugin {
  id:string; manufacturer:string; vehicleTypes:readonly VehicleType[]; models:readonly string[]; services:readonly string[]; capabilities:Capabilities; simulator?:boolean; manufacturerFilters?:readonly ManufacturerDiscoveryFilter[];
  detect(device:BLEDeviceInfo):Detection;
- open(link:BLELink,context:{signal?:AbortSignal;approvalDeadline?:number;credentials?:Record<string,string>;emit(update:TelemetryUpdate):void; phase(message:string):void; random(length:number):Uint8Array}):Promise<ProtocolSession>;
+ open(link:BLELink,context:{shfwStorage?:import('./plugins/pro2Controls').ShfwStorage;signal?:AbortSignal;approvalDeadline?:number;credentials?:Record<string,string>;emit(update:TelemetryUpdate):void; phase(message:string):void; random(length:number):Uint8Array}):Promise<ProtocolSession>;
 }
 export interface Association { schema:1; vehicleId:string; vehicleType:VehicleType; device:BLEDeviceInfo; pluginId:string; identity:ProtocolSession['identity']; associatedAt:number; credentials?:Record<string,string>; simulated?:boolean; }
 export interface ConnectionDiagnostics {attempts:number;failures:number;disconnects:number;}

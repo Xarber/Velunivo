@@ -13,3 +13,27 @@ test('failed re-pair or persistence never destroys the existing saved credential
 
 test('overlapping reconnects share one transport and authentication attempt',async()=>{const f=fixture();await f.bridge.pair('personal','electric_scooter',f.device,'test');await f.bridge.disconnect();const before=f.connects;await Promise.all(Array.from({length:8},()=>f.bridge.reconnect('personal')));assert.equal(f.connects,before+1);assert.equal(f.bridge.getSnapshot().state,'connected');await f.bridge.disconnect();});
 test('reconnect persists newly issued credentials for an existing association',async()=>{const f=fixture();await f.bridge.pair('personal','electric_scooter',f.device,'test');await f.bridge.disconnect();f.bridge.association('personal')!.credentials={};await f.bridge.reconnect('personal');assert.equal(f.stored[0].credentials!.token,'original');assert.equal(f.bridge.getSnapshot().state,'connected');await f.bridge.disconnect();});
+test('one rejected scooter, one approval attempt for a manual and automatic retry racing together',async()=>{
+ const f=fixture();await f.bridge.pair('personal','electric_scooter',f.device,'test');
+ await f.bridge.disconnect();f.reject();
+ await assert.rejects(f.bridge.reconnect('personal'),SavedPairingRejectedError);
+ const before=f.opens;f.bridge.autoReconnect=false;await f.bridge.pairAgain('personal',true);assert.equal(f.opens,before);
+ f.bridge.autoReconnect=true;
+ await Promise.all([f.bridge.pairAgain('personal',true),f.bridge.pairAgain('personal')]);
+ assert.equal(f.opens,before+1);assert.equal(f.stored[0].credentials?.token,'replacement');
+ await f.bridge.pairAgain('personal',true);assert.equal(f.opens,before+1);
+});
+test('an unsuccessful background repair keeps a visible refusal and never starts another approval loop',async()=>{
+ const f=fixture();await f.bridge.pair('personal','electric_scooter',f.device,'test');
+ await f.bridge.disconnect();f.reject();
+ await assert.rejects(f.bridge.reconnect('personal'),SavedPairingRejectedError);
+ f.freshFailure();
+ await assert.rejects(f.bridge.pairAgain('personal',true));
+ const before=f.opens;
+ await f.bridge.pairAgain('personal',true);
+ assert.equal(f.opens,before);
+ assert.equal(f.bridge.getSnapshot().rePairRequired,true);
+ assert.equal(f.stored[0].credentials!.token,'original');
+ await assert.rejects(f.bridge.pairAgain('personal'));
+ assert.equal(f.opens,before+1);
+});

@@ -4,8 +4,11 @@ import { VehicleApprovalRequiredError } from '../approvalRetry';
 import { BLEDeviceInfo, VehicleProtocolPlugin, ProtocolSession, Capabilities } from '../types';
 import { NUS, TX, RX, PacketStream, validPlain, readPacket,scheduledRead, lockPacket, decodeRead } from './m365Packets';
 import {authenticateMi,MI,CONTROL,DATA,MiUART} from './miAuth';
+import {createPro2Controls} from './pro2Controls';
+import {isPro2} from './pro2ShfwLayout';
 import { LegacyCrypto } from './legacyCrypto';
-const capabilities:Capabilities={electricalSign:'positive-discharge',fields:['charging','speed','batteryPercent','voltage','current','power','batteryTemperature','odometer','tripDistance','signal','ridingMode'],commands:['readTelemetry','lock','unlock'],authentication:'Mi FE95 registration and saved-token login, legacy UART or 5AA5 approval',limitations:['Mi FE95 communication requires physical hardware validation.','Pro 2 BLE129/compatible first-generation crypto requires hardware validation.','Charging uses documented BMS status bit 6 and needs physical charger validation. SHFW profile, cycles and motor/controller temperature are not declared.','Current is positive discharge, negative return current; regeneration is not charging.']};
+import {withinLockSpeed,LOCK_SPEED_HINT} from './m365ControlPolicy';
+const capabilities:Capabilities={electricalSign:'positive-discharge',fields:['charging','speed','batteryPercent','voltage','current','power','batteryTemperature','odometer','tripDistance','signal','ridingMode'],commands:['readTelemetry','lock','unlock'],authentication:'Mi FE95 registration and saved-token login, legacy UART or 5AA5 approval',limitations:['Mi FE95 communication requires physical hardware validation.','Pro 2 BLE129/compatible first-generation crypto requires hardware validation.','Charging uses documented BMS status bit 6 and needs physical charger validation. Cycles and motor/controller temperature are not declared.','Current is positive discharge, negative return current; regeneration is not charging.']};
 export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufacturer:'Xiaomi',vehicleTypes:['electric_scooter'],models:['M365 family','Mi Electric Scooter Pro 2 (compatible BLE firmware)'],services:[NUS,MI],manufacturerFilters:[0x20,0x22,0x25,0x28,0x29,0x2b].flatMap(model=>[{companyIdentifier:0x424e,dataPrefix:[model]},{companyIdentifier:0x434e,dataPrefix:[0,model]}]),capabilities,
  detect(device:BLEDeviceInfo){
   const hasUART=device.services.some(x=>x.toLowerCase()===NUS),m=device.manufacturerData;
@@ -26,8 +29,9 @@ export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufac
  const readDirect=async(target:number,reg:number,size:number)=>{const wire=mi?mi.encrypt(Uint8Array.from([target,1,reg,size])):encrypted?crypto!.encrypt(Uint8Array.from([0x3e,target,1,reg,size])):readPacket(target,reg,size);const body=await exchange(wire,b=>encrypted?b.length===size+4 && b[0]===(target===0x20?0x20:0x22) && b[1]===0x3e && b[2]===1 && b[3]===reg:b.length===size+3 && b[0]===(target===0x20?0x23:0x25) && b[1]===1 && b[2]===reg);return body.slice(encrypted?4:3);};
  let queue:Promise<unknown>=Promise.resolve();const serialized=<T,>(task:()=>Promise<T>):Promise<T>=>{const run=queue.then(task,task);queue=run.catch(()=>{});return run;};
  const read=(target:number,reg:number,size:number)=>serialized(()=>readDirect(target,reg,size));
- const setLocked=(locked:boolean)=>serialized(async()=>{
-  const speed=decodeRead(0x23,0xb4,await readDirect(0x20,0xb4,16)).fields.speed?.value;if(typeof speed!=='number'||speed<0||speed>.15)throw new Error('Stop the vehicle and wait for a fresh speed reading before locking or unlocking.');
+ const setLocked=(locked:boolean,allowed?:()=>boolean)=>serialized(async()=>{
+  const speed=decodeRead(0x23,0xb4,await readDirect(0x20,0xb4,16)).fields.speed?.value;if(!withinLockSpeed(speed))throw new Error(LOCK_SPEED_HINT);
+  if(closed||ctx.signal?.aborted||allowed&&!allowed())throw new Error('Connection cancelled');
   const command=locked?0x70:0x71,wire=mi?mi.encrypt(Uint8Array.from([0x20,3,command,1,0])):encrypted?crypto!.encrypt(Uint8Array.from([0x3e,0x20,3,command,1,0])):lockPacket(locked);
   // Some firmware omits write acknowledgements: always verify the actual ESC status afterwards.
   try{await exchange(wire,b=>encrypted?b[0]===0x20&&b[1]===0x3e&&b[2]===3&&b[3]===command:b[0]===0x23&&b[1]===3&&b[2]===command);}catch{/* Read-back decides success, never assume a write succeeded. */}
@@ -52,9 +56,24 @@ export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufac
  const serialText=String.fromCharCode(...serial).replace(/\0/g,'');if(!/^[\x20-\x7e]{6,14}$/.test(serialText))throw new Error('The vehicle identity could not be verified.');
  ctx.phase('Verifying real vehicle telemetry…');const first=await read(0x20,0xb4,16).catch(()=>{throw new Error('Bluetooth authentication completed, but the controller telemetry did not respond. Try again; this firmware may use unsupported telemetry registers.');});const verified=decodeRead(0x23,0xb4,first);if(Number(verified.fields.batteryPercent?.value)>100 || Number(verified.fields.speed?.value)<0 || Number(verified.fields.speed?.value)>55)throw new Error('Vehicle returned unsupported telemetry registers.');ctx.emit(verified);
  let firmware:string|undefined;try{const v=await read(0x20,0x1a,2);firmware=`0x${(v[0]+v[1]*256).toString(16)}`;}catch{/* optional identity register */}
- const unavailable=new Map<number,number>();let tick=0;
- async function cycle(){if(closed)return;try{const request=scheduledRead(tick++);if(Date.now()-(unavailable.get(request.reg) ?? 0)>=60000){try{const data=await read(request.target,request.reg,request.size);verboseDiagnostic('bluetooth','read-response',{target:request.target,register:request.reg,bytes:Array.from(data)});ctx.emit(decodeRead(request.target===0x20?0x23:0x25,request.reg,data));if(request.reg===0xb4){failures=0;lastControllerResponse=Date.now();}}catch(error){diagnostic('bluetooth','read-failed',{target:request.target,register:request.reg,error:error instanceof Error?error.message:'Read failed'});if(request.reg!==0xb4)unavailable.set(request.reg,Date.now());else if(++failures>=5&&Date.now()-lastControllerResponse>=20000){await link.disconnect();return;}}}if(tick%10===0){const signal=await link.readRSSI();if(signal!==null)ctx.emit({fields:{signal:{value:signal,timestamp:Date.now(),source:'vehicle',unit:'dBm'}}});}}catch{/* disconnection is owned by bridge */}if(!closed)poll=setTimeout(()=>void cycle(),350);}
+ const uart=mi;
+ const shfw=uart && ctx.shfwStorage && isPro2(link.device,serialText) ? createPro2Controls({
+  serial:serialText,storage:ctx.shfwStorage,
+  connected:()=>!closed && !ctx.signal?.aborted,
+  serialize:serialized,readOrdinary:readDirect,
+  request:(body,matches)=>exchange(uart.encrypt(body),matches),
+  send:body=>link.write(NUS,TX,uart.encrypt(body)),
+  profileUpdated:value=>ctx.emit({fields:{},extensions:{shfwProfile:{value,timestamp:Date.now(),source:'vehicle',unit:'count'}}}),
+  wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
+ }) : undefined;
+ const unavailable=new Map<number,number>();let tick=0,lastSignal=0,proximity=false;
+ async function cycle(){if(closed)return;try{const request=scheduledRead(tick++);if(Date.now()-(unavailable.get(request.reg) ?? 0)>=60000){try{const data=await read(request.target,request.reg,request.size);verboseDiagnostic('bluetooth','read-response',{target:request.target,register:request.reg,bytes:Array.from(data)});ctx.emit(decodeRead(request.target===0x20?0x23:0x25,request.reg,data));if(request.reg===0xb4){failures=0;lastControllerResponse=Date.now();}}catch(error){diagnostic('bluetooth','read-failed',{target:request.target,register:request.reg,error:error instanceof Error?error.message:'Read failed'});if(request.reg!==0xb4)unavailable.set(request.reg,Date.now());else if(++failures>=5&&Date.now()-lastControllerResponse>=20000){await link.disconnect();return;}}}if(!closed && (proximity?Date.now()-lastSignal>=1200:tick%10===0)){
+   lastSignal=Date.now();
+   const signal=await link.readRSSI();
+   if(!closed&&signal!==null&&signal>=-126&&signal<0&&Date.now()-lastSignal<3000)
+     ctx.emit({fields:{signal:{value:signal,timestamp:lastSignal,source:'vehicle',unit:'dBm'}}});
+  }}catch{/* disconnection is owned by bridge */}if(!closed && shfw)void shfw.poll();if(!closed)poll=setTimeout(()=>void cycle(),350);}
  poll=setTimeout(()=>void cycle(),350);
- return {identity:{serial:serialText,firmware,model:'Xiaomi M365 family'},capabilities,close,setLocked,refreshTelemetry:async()=>{ctx.emit(decodeRead(0x23,0xb4,await read(0x20,0xb4,16)));}} satisfies ProtocolSession;
+ return {shfw,setProximityMonitoring:mi||encrypted?(enabled:boolean)=>{proximity=enabled;}:undefined,identity:{serial:serialText,firmware,model:'Xiaomi M365 family'},capabilities,close,setLocked,refreshTelemetry:async()=>{ctx.emit(decodeRead(0x23,0xb4,await read(0x20,0xb4,16)));}} satisfies ProtocolSession;
  }catch(e){await close();throw e;}
  }};
