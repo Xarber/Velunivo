@@ -105,6 +105,9 @@
     }
   },
   "overrides": {
+    "react-native-svg": {
+      "css-select": "7.0.0"
+    },
     "peer": {
       "ws": "^8.23.4"
     },
