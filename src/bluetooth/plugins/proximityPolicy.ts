@@ -8,7 +8,7 @@ import { m365ControlsAvailable, lockSpeedAllowed, lockReading } from './m365Cont
 
 export const TRUST_RADII = [30, 50, 100, 200, 500] as const;
 export type TrustedStop = {placeId:string; radius:number; proximity:boolean};
-export type ProximitySettings = AirlockSensitivity & {lockFar:boolean; unlockNear:boolean; steps?:boolean; trusted:TrustedStop[]};
+export type ProximitySettings = AirlockSensitivity & {lockFar:boolean; unlockNear:boolean; foregroundUnlock?:boolean; steps?:boolean; trusted:TrustedStop[]};
 export function readProximity(raw:string|null):ProximitySettings {
   const result:ProximitySettings={lockFar:false,unlockNear:false,trusted:[]};
   try {
@@ -16,6 +16,7 @@ export function readProximity(raw:string|null):ProximitySettings {
     if (!Array.isArray(source?.trusted)) return result;
     result.lockFar=source.lockFar===true;
     result.unlockNear=source.unlockNear===true;
+    if(source.foregroundUnlock===true)result.foregroundUnlock=true;
     if(source.steps===true)result.steps=true;
     for(const key of ['lockSensitivity','unlockSensitivity'] as const){
       if(source[key]!==undefined)result[key]=sensitivityLevel(source[key]);

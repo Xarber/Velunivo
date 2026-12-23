@@ -67,6 +67,7 @@ if(Platform.OS!=='web'){
       if(reported||timestamp<=lastStateChange||AppState.currentState!=='background')return;
       reported=true;report('background-signal-received');
     },
+    foreground:()=>AppState.currentState==='active',
     background:()=>AppState.currentState==='background',
     beginWindow:()=>beginParkingWindow(report),
     onWake(listener){

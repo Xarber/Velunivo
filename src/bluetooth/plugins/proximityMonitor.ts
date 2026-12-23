@@ -25,6 +25,7 @@ type Options={
   report(event:string):void;
   signal?(timestamp:number):void;
   onWake?(listener:(reason:'background'|'location'|'restore'|'active')=>void):()=>void;
+  foreground?():boolean;
   background?():boolean;
   beginWindow?():(()=>void)|undefined;
 };
@@ -162,6 +163,7 @@ export function installProximityMonitor(
       // immediately before the write, after the scooter's own speed check.
       const connection=snapshot.connectedAt,requestedAtEpoch=epoch;
       const valid=()=>live&&epoch===requestedAtEpoch&&started&&store.get()===next&&!options.riding()&&
+        (action==='lock'||!next.value.foregroundUnlock||options.foreground?.()===true)&&
         bridge.verifiedM365(id)===session&&bridge.getSnapshot().connectedAt===connection&&
         canAct(bridge.getSnapshot(),id,action,Date.now(),early,limits);
       if(!valid())return;
@@ -194,7 +196,14 @@ export function installProximityMonitor(
       }).finally(()=>{busy=false;if(epoch===requestedAtEpoch)endWindow();});
     }
     const offWake=options.onWake?.(reason=>{
-      if(reason==='active'){endWindow();return;}
+      if(reason==='active'){
+        endWindow();
+        if(started&&state?.value.foregroundUnlock&&lockReading(bridge.getSnapshot())===true){
+          detector.reset();
+          void session.requestProximitySample?.().catch(()=>options.report('signal-unavailable'));
+        }
+        return;
+      }
       if(!live||!started||busy||options.riding()||store.get()!==state||
          bridge.verifiedM365(id)!==session)return;
       // Do not wait for a suspended JS timer. Reuse this session's RSSI

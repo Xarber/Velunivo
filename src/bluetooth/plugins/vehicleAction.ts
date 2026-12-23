@@ -6,14 +6,14 @@ const failed='Vehicle lock state could not be verified.';
 
 /** Only the authenticated native action handler can enter this path. A tap
  * represents an absolute target, never a toggle against a stale image. */
-export function createVehicleAction(bridge:Bridge,riding:()=>boolean){
+export function createVehicleAction(bridge:Bridge,riding:()=>boolean,unlockAllowed:(id:string)=>boolean=()=>true){
   let pending:Promise<void>|undefined;
   async function apply(target:string,tapped:number){
     const match=/^ride-prompt:(lock|unlock):(.+)$/.exec(target);
     if(!match)throw new Error(failed);
     const id=decodeURIComponent(match[2]),lock=match[1]==='lock';
     const initial=bridge.getSnapshot(),session=bridge.verifiedM365(id);
-    const current=()=>!riding()&&Date.now()>=tapped-1000&&Date.now()-tapped<8500&&
+    const current=()=>(lock||unlockAllowed(id))&&!riding()&&Date.now()>=tapped-1000&&Date.now()-tapped<8500&&
       !!session&&session===bridge.verifiedM365(id)&&initial.connectedAt===bridge.getSnapshot().connectedAt&&
       m365ControlsAvailable(bridge.getSnapshot(),id);
     if(!current())throw new Error(failed);
