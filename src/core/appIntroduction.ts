@@ -7,6 +7,13 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.10.1',items:[
+  {icon:'lock-closed-outline',title:'Airlock protection',text:'Choose whether Velunivo must be open to unlock your scooter. Automatic locking still works in the background.'},
+  {icon:'map-outline',title:'Shared directions',text:'Plan from your current location through the shared stops, with visible progress and no extra address confirmation.'},
+  {icon:'cloud-done-outline',title:'Ride sync',text:'See when a partial sync finished and review incomplete local recordings before removing them.'},
+  {icon:'earth-outline',title:'Satellite and 3D',text:'Routes take up less space on tilted satellite maps.'},
+  {icon:'bluetooth-outline',title:'Scooter reconnection',text:'The reconnecting activity now closes after a short Bluetooth interruption if the scooter stays offline.'},
+ ]},
  {version:'2.10.0',items:[
   {icon:'share-outline',title:'Directions from Maps',text:'Share an Apple Maps or Google Maps link to plan a ride through the stops it contains.'},
   {icon:'earth-outline',title:'Satellite and 3D',text:'Tap the globe for satellite imagery, then tilt the map to explore in 3D.'},

@@ -23,6 +23,7 @@ export const featureTitles:Record<string,readonly string[]>={
  '0.1.0':['Your first ride','Plan your journey'],
 };
 const maintenanceNotes:Record<string,string>={
+ '2.10.1':'Safer Airlock controls, clearer ride sync results and better shared directions.',
  '2.10.0':'Improved Bluetooth recovery, profile controls and ride sync.',
  '2.9.2':'Tune Airlock, see both speeds and resume large ride transfers.',
  '2.9.1':'Choose your speed display, control scooter profiles and resume large ride syncs.',
