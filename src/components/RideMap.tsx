@@ -42,7 +42,7 @@ function DeviceMap({ routes, selected, position, follow, onPick, traffic, startP
  const positionOpacity=useMarkerOpacity(positionAt,undefined,positionLabel?.includes('Last known')?.45:1);
   const p=usePalette(),cosmetic=useDisplayCosmetics(useStore().navigationOptions);
   const ghosts=useGhostRiders(showGhosts?position??startPoint:undefined),allRiders=showGhosts?[...groupRiders,...ghosts]:groupRiders;
-  const group=useGroupRide(),{bounds:scratchBounds,update:setScratchBounds}=useScratchViewport(),scratch=useScratchLayer(scratchContext,scratchBounds,scratchHighlight,scratchIndexOverride);
+  const group=useGroupRide(),{bounds:scratchBounds,update:setScratchBounds}=useScratchViewport(),scratch=useScratchLayer(scratchContext,scratchBounds,scratchHighlight,scratchIndexOverride,tilted);
   const transitLines=useTransitLines(!!transit,scratchBounds);
   const map = useRef<MapView>(null);
   const positionMarker=useRef<React.ElementRef<typeof Marker>|null>(null);

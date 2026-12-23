@@ -31,7 +31,7 @@ export default function RideMap({ routes, selected, position, follow, onPick, tr
  const initial=useInitialMapLocation(position);
  const positionOpacity=useMarkerOpacity(positionAt,undefined,positionLabel?.includes('Last known')?.45:1);
   const p=usePalette(),cosmetic=useDisplayCosmetics(useStore().navigationOptions);
-  const {bounds:scratchBounds,update:setScratchBounds}=useScratchViewport(),scratch=useScratchLayer(scratchContext,scratchBounds,scratchHighlight,scratchIndexOverride);
+  const {bounds:scratchBounds,update:setScratchBounds}=useScratchViewport(),scratch=useScratchLayer(scratchContext,scratchBounds,scratchHighlight,scratchIndexOverride,tilted);
   const transitLines=useTransitLines(!!transit&&!offlineStyle,scratchBounds);
   const ghosts=useGhostRiders(showGhosts?position??startPoint:undefined),allRiders=showGhosts?[...groupRiders,...ghosts]:groupRiders;
   const camera = useRef<CameraRef>(null);

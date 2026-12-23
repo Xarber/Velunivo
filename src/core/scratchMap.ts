@@ -23,14 +23,59 @@ function roundedRing(ring:Coord[]):Coord[]{let points=ring.length>1&&ring[0][0]=
 /** Display aggregation only. Stored GPS cells always remain at resolution 10. */
 export function scratchDisplayResolution(bounds:[number,number,number,number]){const [w,s,e,n]=bounds,span=Math.max((e-w)*111320*Math.cos((s+n)*Math.PI/360),(n-s)*111320);return span>=18000?8:span>=5000?9:10;}
 export function scratchTileVisits(index:ScratchIndex,id:string){const resolution=getResolution(id);if(resolution===10)return index.tiles[id];const children=Object.entries(index.tiles).filter(([key])=>cellToParent(key,resolution)===id).map(([,tile])=>tile);if(!children.length)return undefined;return {firstVisited:Math.min(...children.map(t=>t.firstVisited)),lastVisited:Math.max(...children.map(t=>t.lastVisited)),approximate:children.some(t=>t.approximate)};}
-export function scratchGeometry(index:ScratchIndex,bounds:[number,number,number,number],highlight:readonly string[]=[],style:"soft"|"crisp"="soft"):ScratchGeometry {
+type Bounds=[number,number,number,number];
+type Style='soft'|'crisp';
+
+function footprint([west,south,east,north]:Bounds){
+ const lat=(north+south)/2;
+ const cos=Math.max(.05,Math.cos(lat*Math.PI/180));
+ return {lat,lon:(east+west)/2,cos,span:Math.max(north-south,(east-west)*cos)};
+}
+
+/** Keep panel insets, GPS jitter and small pans inside the already rendered
+ * window. Resolution always comes from the real camera, never the overscan. */
+function withinCoverage(previous:Bounds,next:Bounds){
+ if(next[2]<next[0] || next[3]<next[1] ||
+   scratchDisplayResolution(previous)!==scratchDisplayResolution(next))return false;
+ const a=footprint(previous),b=footprint(next);
+ return a.span>0 && b.span>=a.span*.75 && b.span<=a.span*1.25 &&
+   Math.max(Math.abs(a.lat-b.lat),Math.abs(a.lon-b.lon)*a.cos)<=a.span*.5;
+}
+
+/** One cache per mounted map. The original bounds still feed transit and the
+ * camera. A new discovery or change of display style invalidates immediately. */
+export function createScratchProjector(){
+ let cached:{index:ScratchIndex;bounds:Bounds;marked:string;style:Style;tilted:boolean;geometry:ScratchGeometry}|undefined;
+ return (index:ScratchIndex,bounds:Bounds,marked:string,style:Style='soft',tilted=false)=>{
+   const previous=cached && withinCoverage(cached.bounds,bounds)?cached:undefined;
+   if(previous && previous.index===index && previous.marked===marked &&
+     previous.style===style && previous.tilted===tilted)return previous.geometry;
+   const anchor=previous?.bounds??bounds;
+   const geometry=scratchGeometry(index,anchor,marked?marked.split(','):[],style,tilted);
+   cached={index,bounds:anchor,marked,style,tilted,geometry};
+   return geometry;
+ };
+}
+
+export function scratchGeometry(index:ScratchIndex,bounds:Bounds,highlight:readonly string[]=[],style:Style="soft",tilted=false):ScratchGeometry {
  const [west,south,east,north]=bounds;if(!bounds.every(Number.isFinite)||east<west||north<south)return {type:'FeatureCollection',features:[]};
  const resolution=scratchDisplayResolution(bounds),cellPad=resolution===8?.02:resolution===9?.008:.004;
- const pad=Math.max(cellPad,Math.min(1,(east-west+north-south)*.05));
- const ids=Object.keys(index.tiles).filter(id=>{const [lat,lon]=projection(id).center;return lat>=south-pad&&lat<=north+pad&&lon>=west-pad&&lon<=east+pad;});
+ const {span,cos}=footprint(bounds);
+ // A rotated, pitched view can expose ground well past the flat region.
+ // Give nearby visited cells breathing room in every bearing, then carry
+ // the cheap outer polygon much farther without computing more H3 unions.
+ const pad=Math.max(cellPad,span*(tilted?2:1));
+ const padLon=pad/cos;
+ const ids=Object.keys(index.tiles).filter(id=>{
+   const [lat,lon]=projection(id).center;
+   return lat>=south-pad&&lat<=north+pad&&lon>=west-padLon&&lon<=east+padLon;
+ });
  const displayIds=[...new Set(ids.map(id=>displayCell(id,resolution)))];
  const ring=style==='crisp'?(r:Coord[])=>r:roundedRing;const key=style+':'+resolution+':'+displayIds.join(',');let polygons=unionCache.get(key);if(!polygons){polygons=displayIds.length?(cellsToMultiPolygon(displayIds,true) as Coord[][][]).map(p=>p.map(ring)):[];if(unionCache.size>=8)unionCache.delete(unionCache.keys().next().value!);unionCache.set(key,polygons);}
- const w=Math.max(-180,west-pad*2),e=Math.min(180,east+pad*2),s=Math.max(-90,south-pad*2),n=Math.min(90,north+pad*2),outer:Coord[]=[[w,s],[e,s],[e,n],[w,n],[w,s]];
+ const reach=pad*3;
+ const w=Math.max(-180,west-reach/cos),e=Math.min(180,east+reach/cos);
+ const s=Math.max(-90,south-reach),n=Math.min(90,north+reach);
+ const outer:Coord[]=[[w,s],[e,s],[e,n],[w,n],[w,s]];
  const feature=(id:string,rings:Coord[][],highlighted=false)=>({type:'Feature' as const,id,properties:{cell:id,opacity:1,highlight:highlighted},geometry:{type:'Polygon' as const,coordinates:rings}});
  const features=[feature('unexplored',[outer,...polygons.map(p=>p[0])])];
  // Islands inside explored loops stay covered; never silently mark the middle of a loop explored.

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {cellToLatLng,gridDisk,getResolution} from 'h3-js';
-import {emptyScratch,parseScratch,mergeScratch,visitScratch,scratchCell,scratchGeometry,scratchVisible,ScratchFixGate} from '../src/core/scratchMap';
+import {emptyScratch,parseScratch,mergeScratch,visitScratch,scratchCell,scratchGeometry,createScratchProjector,scratchVisible,ScratchFixGate} from '../src/core/scratchMap';
 import {createScratchArchive} from '../src/core/scratchArchive';
 import {Fix,Coord} from '../src/core/types';
 const origin:Coord=[12.49,41.89],id=scratchCell(origin),[lat,lon]=cellToLatLng(id),center:Coord=[lon,lat];
@@ -30,4 +30,69 @@ test('coarse display uses one explored parent for its scratched children and exp
  for(let i=0;i<6;i++){const [la,lo]=cellToLatLng(children[i]);index=visitScratch(index,[lo,la],1000+i*1000).index;}
  const [la,lo]=cellToLatLng(parent),bounds:[number,number,number,number]=[lo-.04,la-.04,lo+.04,la+.04];
  const coarse=scratchGeometry(index,bounds);assert.equal(coarse.resolution,9);assert.equal(coarse.features[0].geometry.coordinates.length,2);assert.equal(Object.keys(index.tiles).length,6);assert.equal(scratchTileVisits(index,parent)?.firstVisited,1000);assert.equal(scratchTileVisits(index,parent)?.lastVisited,6000);
+});
+
+test('pitched maps cover distant corners and pre-render nearby visits without changing tile resolution',()=>{
+  const viewport:[number,number,number,number]=[lon-.012,lat-.014,lon+.012,lat+.014];
+  const outside:Coord=[lon+.05,lat+.055];
+  const index=visitScratch(emptyScratch(),outside,1).index;
+  const before=JSON.stringify(index);
+  const flat=scratchGeometry(index,viewport);
+  const tilted=scratchGeometry(index,viewport,[],'soft',true);
+  assert.equal(tilted.resolution,10);
+  assert.equal(flat.resolution,10);
+  assert.equal(flat.features[0].geometry.coordinates.length,1);
+  assert.equal(tilted.features[0].geometry.coordinates.length,2);
+  const [[west,south],,[east,north]]=tilted.features[0].geometry.coordinates[0];
+  const span=viewport[3]-viewport[1];
+  // Overscan must cover the far plane even as the rider rotates a pitched
+  // camera above the old viewport. Test every 15 degrees around the rider.
+  for(let degree=0;degree<360;degree+=15){
+    const angle=degree*Math.PI/180;
+    const x=lon+5*span*Math.sin(angle)/Math.cos(lat*Math.PI/180);
+    const y=lat+5*span*Math.cos(angle);
+    assert.ok(x>west && x<east && y>south && y<north);
+  }
+  assert.equal(JSON.stringify(index),before);
+});
+
+test('moving Your ride reuses the mask, but discoveries, pan, pitch and real zoom changes update it',()=>{
+  const frame=(shift:number,r=.014):[number,number,number,number]=>[lon-r,lat+shift-r,lon+r,lat+shift+r];
+  const index=emptyScratch();
+  const project=createScratchProjector();
+  const old=project(index,frame(0),'');
+  assert.equal(old,project(index,frame(.01,.012),''));
+  assert.equal(old,project(index,frame(-.012,.015),''));
+  const visited=visitScratch(index,center,1).index;
+  const changed=project(visited,frame(.009),'');
+  assert.notEqual(changed,old);
+  assert.equal(changed.features[0].geometry.coordinates.length,2);
+  const highlight=project(visited,frame(.009),id);
+  assert.ok(highlight.features.some(f=>f.properties.highlight));
+  const tilted=project(visited,frame(.009),id,'soft',true);
+  assert.notEqual(tilted,highlight);
+  assert.equal(tilted,project(visited,frame(0),id,'soft',true));
+  const crisp=project(visited,frame(0),id,'crisp',true);
+  assert.notEqual(tilted,crisp);
+  const moved=project(visited,frame(.5),id,'crisp',true);
+  assert.notEqual(moved,crisp);
+  assert.equal(moved.features[0].geometry.coordinates.length,1);
+  assert.equal(project(visited,frame(0,.022),'').resolution,10);
+  assert.equal(project(visited,frame(0,.023),'').resolution,9);
+  assert.equal(project(visited,frame(0,.09),'').resolution,8);
+  assert.equal(project(visited,frame(0,.013),'').resolution,10);
+  assert.equal(project(visited,[NaN,0,1,1],'').features.length,0);
+  assert.equal(project(visited,frame(0),'').features.length,1);
+});
+
+test('scratch buffer stays inside geographic bounds and retains a visited hole at high latitudes',()=>{
+  const cold:Coord=[5,78];
+  const index=visitScratch(emptyScratch(),cold,20).index;
+  const polar=scratchGeometry(index,[4.90,77.97,5.1,78.03],[],'soft',true);
+  assert.equal(polar.features[0].geometry.coordinates.length,2);
+  const edge=scratchGeometry(index,[-179.5,-84,179.5,84],[],'soft',true);
+  for(const [x,y] of edge.features[0].geometry.coordinates[0]){
+    assert(Math.abs(x)<=180 && Math.abs(y)<=90);
+  }
+  assert.deepEqual(scratchGeometry(index,[5,4,0,3]).features,[]);
 });

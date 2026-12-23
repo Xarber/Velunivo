@@ -41,7 +41,7 @@ export default function RideMap(props:MapProps){
 function BrowserMap({ routes, selected, position, follow, onPick, traffic, startPoint, endPoint, fitPadding, heading = 0, navigating = false, recordingFollow=false, followPadding, tilted = false, overviewRequest = 0, overview = false, onPan, trace, completedMeters, transit, positionLabel,positionAt, planningStops, areaSelection,groupRiders=[],showGhosts=false,bookmarks=[],scratchContext,scratchHighlight,onScratchTile,mapBounds,scratchIndexOverride }: MapProps) {
  const initial=useInitialMapLocation(position);
  const positionOpacity=useMarkerOpacity(positionAt,undefined,positionLabel?.includes('Last known')?.45:1);
- const {bounds:scratchBounds,update:setScratchBounds}=useScratchViewport(),scratch=useScratchLayer(scratchContext,scratchBounds,scratchHighlight,scratchIndexOverride);
+ const {bounds:scratchBounds,update:setScratchBounds}=useScratchViewport(),scratch=useScratchLayer(scratchContext,scratchBounds,scratchHighlight,scratchIndexOverride,tilted);
  const transitLines=useTransitLines(!!transit,scratchBounds);
  const ghosts=useGhostRiders(position),allRiders=useMemo(()=>showGhosts?[...groupRiders,...ghosts]:groupRiders,[showGhosts,groupRiders,ghosts]);
  const {navigationOptions:savedMapOptions}=useStore();const mapOptions=useDisplayCosmetics(savedMapOptions);const groupVideo=useGroupRide(),peoplePalette=usePalette();
