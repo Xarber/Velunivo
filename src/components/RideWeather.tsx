@@ -14,6 +14,7 @@ import PressMotion from './PressMotion';
 import Text from './LocalizedText';
 import {motionProps,useReducedMotion} from './WebMotion';
 import Brand from './Brand';
+import {useAppVisible} from './WebEntryGate';
 import WeatherOverview,{WeatherGlyph,WeatherHero,weatherDetail,weatherTitle} from './WeatherOverview';
 
 const benefit='See the next 3 hours for your ride and browse the full day.';
@@ -101,8 +102,9 @@ export default function RideWeather({compact,fix,kind,miles,now,top,focused,capt
   const extension=useAnimatedStyle(()=>({width:54*reveal.get(),opacity:reveal.get()}));
   const permission=useWeatherPermission();
   const sample=useSampleData().enabled || capture;
+  const visible=useAppVisible() && focused;
   const hasPermission=permission.enabled || sample;
-  const report=useRideWeather(fix,kind,now,permission.enabled && focused,sample);
+  const report=useRideWeather(fix,kind,now,permission.enabled && visible,sample);
   const {outlook,forecasts,waiting,stale,loading}=report;
   const next=outlook?.next;
   const name=[t('Ride weather'),sample?t('Sample forecast'):'',stale?t('Cached forecast'):'',
@@ -130,7 +132,7 @@ export default function RideWeather({compact,fix,kind,miles,now,top,focused,capt
         {brand}<Animated.View style={[s.reveal,extension]}>{symbol}</Animated.View>
       </GlassSurface>
     </PressMotion>}
-    {open && focused && <WeatherPanel top={top} anchor={anchor} onClose={close}
+    {open && visible && <WeatherPanel top={top} anchor={anchor} onClose={close}
       heading={next && <WeatherHero next={next} kind={kind} stale={stale} sample={sample}/>}>
       {!hasPermission?<View style={s.stack}>
         <Text style={{color:p.text,fontSize:17,fontWeight:'600'}}>{benefit}</Text>

@@ -27,6 +27,11 @@ function announceInstall(frame: HTMLIFrameElement | null, failed = false) {
     type: 'velunivo:install-status', installed, available: !!prompt && !failed, failed,
   }, window.location.origin);
 }
+/** The landing document keeps Explore mounted, but hides it from the rider. */
+export function useAppVisible(){
+ const current=useSyncExternalStore(subscribe,snapshot,()=>null);
+ return !!current?.appMounted && !current.showLanding;
+}
 export default function WebEntryGate({children}:{children:React.ReactNode}){
  const frame=useRef<HTMLIFrameElement>(null),state=useSyncExternalStore(subscribe,snapshot,()=>null);
  useEffect(()=>{
