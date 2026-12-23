@@ -32,6 +32,8 @@ const phrases:Record<string,[string,string,string,string,string]>={
   'Weather is unavailable right now.':['Meteo al momento non disponibile.','Previsión no disponible en este momento.','Météo indisponible pour le moment.','Wetter derzeit nicht verfügbar.','Previsão indisponível no momento.'],
   'Checking the forecast…':['Controllo le previsioni…','Consultando la previsión…','Consultation des prévisions…','Wetter wird abgerufen…','Consultando a previsão…'],
   'Next 3 hours':['Prossime 3 ore','Próximas 3 horas','3 prochaines heures','Nächste 3 Stunden','Próximas 3 horas'],
+  'Previous day':['Giorno precedente','Día anterior','Jour précédent','Vorheriger Tag','Dia anterior'],
+  'Next day':['Giorno successivo','Día siguiente','Jour suivant','Nächster Tag','Próximo dia'],
   'Previous hour':['Ora precedente','Hora anterior','Heure précédente','Vorherige Stunde','Hora anterior'],
   'Next hour':['Ora successiva','Hora siguiente','Heure suivante','Nächste Stunde','Próxima hora'],
   'Today':['Oggi','Hoy','Aujourd’hui','Heute','Hoje'],

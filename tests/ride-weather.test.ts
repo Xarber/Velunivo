@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {HOUR,forecastUrl,nearbyWeatherArea,parseWeather,type ForecastHour} from '../src/core/weatherForecast';
-import {assessHour,rideOutlook,sampleForecasts} from '../src/core/rideWeather';
+import {adjacentHour,assessHour,rideOutlook,sampleForecasts} from '../src/core/rideWeather';
 import {createWeatherClient,type WeatherReport} from '../src/services/weatherClient';
 import {transferableKey} from '../src/core/dataStorage';
 import {t} from '../src/i18n/core';
@@ -44,7 +44,7 @@ test('both endpoints use the same coarse cell, without route, location history o
   assert.equal(met,'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=41.90&lon=12.50');
   const open=forecastUrl('openMeteo',{lat:41.914571,lon:12.488492});
   assert.match(open,/latitude=41\.90&longitude=12\.50/);
-  assert.match(open,/timezone=GMT&past_days=1&forecast_days=2/);
+  assert.match(open,/timezone=GMT&past_days=1&forecast_days=6/);
 });
 test('Open-Meteo totals, probabilities and peak gusts use the FOLLOWING endpoint, with instantaneous temperature',()=>{
   const parsed=parseWeather('openMeteo',openFixture(),start)!;
@@ -141,17 +141,17 @@ test('whole local day covers clock changes and after-midnight forecasts without 
     for(const [month,day,count] of [[2,29,23],[5,18,24],[9,25,25]]){
       const late=new Date(2026,month,day,23,30).getTime();
       const model=rideOutlook(sampleForecasts(late),'ebike',late);
-      assert.equal(model.hours.filter(h=>!h.tomorrow).length,count);
-      assert.equal(model.hours.filter(h=>h.tomorrow).length,3);
-      assert.equal(new Set(model.hours.map(h=>h.at)).size,count+3);
-      assert.equal(new Date(model.hours[0].at).getHours(),0);
+      assert.equal(model.days[0].hours.filter(h=>!h.tomorrow).length,count);
+      assert.equal(model.days[0].hours.filter(h=>h.tomorrow).length,3);
+      assert.equal(new Set(model.days[0].hours.map(h=>h.at)).size,count+3);
+      assert.equal(new Date(model.days[0].hours[0].at).getHours(),0);
       assert.equal(model.next.incomplete,false);
-      assert.ok(model.high!>model.low!);
+      assert.ok(model.days[0].high!>model.days[0].low!);
     }
     process.env.TZ='Asia/Kathmandu';
     const early=new Date(2026,0,1,0,15).getTime();
     const model=rideOutlook(sampleForecasts(early),'ebike',early);
-    assert.equal(model.hours[0].at,model.current);
+    assert.equal(model.days[0].hours[0].at,model.current);
     assert.equal(model.next.compared,true);
   }finally{if(previous)process.env.TZ=previous;else delete process.env.TZ;}
 });
@@ -270,4 +270,74 @@ test('only four rounded areas are kept in process memory',async()=>{
   const client=createWeatherClient(false,async url=>{calls++;return reply(String(url));},()=>start);
   for(const lat of [1,2,3,4,1,5,1,2])await client.read({lat,lon:0},new AbortController().signal,()=>{});
   assert.equal(calls,12);
+});
+
+test('forecast pages follow calendar dates, year rollover and both daylight-saving days',()=>{
+  const previous=process.env.TZ;
+  try{
+    process.env.TZ='Europe/Rome';
+    for(const [month,day,count] of [[2,28,23],[9,24,25],[11,30,24]]){
+      const late=new Date(2026,month,day,22,57).getTime();
+      const model=rideOutlook(sampleForecasts(late),'escooter',late);
+      assert.equal(model.days.length,5);
+      assert.equal(model.days[1].hours.length,count);
+      assert.equal(model.days[4].start,new Date(2026,month,day+4).getTime());
+      assert.equal(model.days[0].hours.at(-1)?.at,model.days[1].hours[1].at);
+      for(const date of model.days){
+        assert.ok(date.hours.every(h=>h.high!==undefined && h.low!==undefined));
+        assert.equal(date.incomplete,false);
+      }
+    }
+  }finally{if(previous)process.env.TZ=previous;else delete process.env.TZ;}
+});
+
+test('coverage extends to the last local day, including the final precipitation interval',()=>{
+  const fixture=openFixture();
+  const base=Date.UTC(2026,11,22);
+  const values=fixture.hourly;
+  values.time=Array.from({length:168},(_,i)=>(base+i*HOUR)/1000);
+  values.temperature_2m=values.time.map(()=>15);
+  values.precipitation=values.time.map((_,i)=>i===156?2:0);
+  values.wind_speed_10m=values.time.map(()=>15);
+  const previous=process.env.TZ;
+  try{
+    for(const zone of ['Etc/GMT+12','Pacific/Kiritimati','Asia/Kathmandu','Europe/Rome']){
+      process.env.TZ=zone;
+      const now=Date.UTC(2026,11,23,12,30);
+      const parsed=parseWeather('openMeteo',fixture,now)!;
+      const outlook=rideOutlook([parsed],'ebike',now);
+      assert.equal(outlook.days.length,5,zone);
+      assert.equal(outlook.days[4].incomplete,false,zone);
+      if(zone==='Etc/GMT+12')assert.equal(outlook.days[4].hours.at(-1)?.rain,2);
+    }
+  }finally{if(previous)process.env.TZ=previous;else delete process.env.TZ;}
+});
+test('hourly strip stops at provider coverage and distinguishes sparse slots from a dry forecast',()=>{
+  const overnight=new Date(2026,11,23,23,5).getTime();
+  const slot=Math.floor(overnight/HOUR)*HOUR;
+  const report={provider:'metNorway' as const,received:overnight,hours:[
+    {...basic,at:slot,air:12},{...basic,at:slot+HOUR,air:19},{...basic,at:slot+HOUR*7,air:23,rain:undefined},
+  ]};
+  const {days,next}=rideOutlook([report],'ebike',overnight);
+  assert.equal(days.length,2);
+  assert.equal(days[0].high,12);
+  assert.equal(days[1].high,23);
+  assert.equal(days[1].incomplete,true);
+  assert.equal(days[1].hours.at(-1)?.grade,'unknown');
+  assert.equal(days[1].hours.at(-1)?.rain,undefined);
+  assert.equal(next.grade,'unknown');
+  assert.equal(next.high,19);
+  for(const lang of ['it','es','fr','de','pt'] as const){
+    for(const key of ['Previous day','Next day','Today','Tomorrow'])assert.notEqual(t(key,lang),key);
+  }
+});
+test('hour arrows use the visible end after a manual swipe past the earlier selection',()=>{
+  assert.equal(adjacentHour(24,5,19,3,1),23);
+  assert.equal(adjacentHour(24,5,19,3,-1),19);
+  assert.equal(adjacentHour(24,5,18.999,23,1),23);
+  assert.equal(adjacentHour(24,5,0,0,-1),0);
+  assert.equal(adjacentHour(24,5,0,21,1),4);
+  assert.equal(adjacentHour(24,5,0,2,-1),1);
+  assert.equal(adjacentHour(24,5,15.4,17,1),18);
+  assert.equal(adjacentHour(24,1,1.3,-1,1),1);
 });

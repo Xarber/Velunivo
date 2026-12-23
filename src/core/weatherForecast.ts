@@ -4,6 +4,10 @@
 import type {Fix} from './types';
 
 export const HOUR = 3600000;
+// Today and four more local calendar days. Include the UTC shoulder on
+// each side for time zones, clock changes and interval-ending quantities.
+export const WEATHER_DAYS = 5;
+const MAX_SLOTS = (WEATHER_DAYS + 2) * 24;
 export type WeatherProvider = 'openMeteo' | 'metNorway';
 export type Sky = 'clear' | 'partly' | 'cloudy' | 'rain' | 'fog' | 'snow' | 'ice' | 'thunder';
 export interface ForecastHour {
@@ -43,7 +47,7 @@ export function forecastUrl(provider: WeatherProvider, area: WeatherArea) {
   }
   // UTC days span every device-local day, including DST and a late departure.
   return 'https://api.open-meteo.com/v1/forecast?latitude='+latitude+'&longitude='+longitude+
-    '&timeformat=unixtime&timezone=GMT&past_days=1&forecast_days=2'+
+    '&timeformat=unixtime&timezone=GMT&past_days=1&forecast_days='+(WEATHER_DAYS+1)+
     '&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day';
 }
 
@@ -76,7 +80,7 @@ function metSymbol(code: string): Sky | undefined {
 function openHours(root: Record<string,unknown>): ForecastHour[] {
   const data = object(root.hourly), units = object(root.hourly_units);
   if (units.time!=='unixtime' || !Array.isArray(data.time)) return [];
-  const times = data.time.slice(0,96);
+  const times = data.time.slice(0,MAX_SLOTS);
   function get(name: string, index: number, unit: string, min: number, max: number){
     const column = data[name];
     if (units[name] === unit && Array.isArray(column)) return numberIn(column[index],min,max);
@@ -102,7 +106,7 @@ function openHours(root: Record<string,unknown>): ForecastHour[] {
 function norwayHours(root: Record<string,unknown>): ForecastHour[] {
   const props = object(root.properties), meta = object(props.meta), units = object(meta.units);
   if (!Array.isArray(props.timeseries)) return [];
-  return props.timeseries.slice(0,96).flatMap((raw:unknown): ForecastHour[] => {
+  return props.timeseries.slice(0,MAX_SLOTS).flatMap((raw:unknown): ForecastHour[] => {
     const row = object(raw), data = object(row.data);
     const instant = object(object(data.instant).details), next = object(data.next_1_hours);
     const symbol = object(next.summary).symbol_code, code = typeof symbol==='string' ? symbol : '';
@@ -126,7 +130,7 @@ export function parseWeather(provider: WeatherProvider, raw: unknown, now: numbe
   const seen = new Set<number>();
   const hours = source.filter(h => {
     if (!Number.isSafeInteger(h.at) || h.at % HOUR || seen.has(h.at) ||
-        h.at < now-26*HOUR || h.at > now+30*HOUR) return false;
+        h.at < now-26*HOUR || h.at > now+(WEATHER_DAYS*24+2)*HOUR) return false;
     if (h.air===undefined && h.wind===undefined && h.rain===undefined && !h.sky && h.chance===undefined && h.gust===undefined) return false;
     seen.add(h.at);
     return true;

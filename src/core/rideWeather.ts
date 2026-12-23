@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type {Vehicle} from './types';
-import {HOUR, type Forecast, type ForecastHour, type Sky} from './weatherForecast';
+import {HOUR, WEATHER_DAYS, type Forecast, type ForecastHour, type Sky} from './weatherForecast';
 
 export type VehicleKind = Vehicle['kind'];
 export type RideGrade = 'unknown' | 'good' | 'mixed' | 'poor';
@@ -21,12 +21,17 @@ export type RideConditions = {
   incomplete: boolean;
 };
 export type RideHour = RideConditions & {at:number; tomorrow:boolean};
-export type RideOutlook = {
-  next: RideConditions;
+export type ForecastDay = {
+  start: number;
   hours: RideHour[];
-  current: number;
   low?: number;
   high?: number;
+  incomplete: boolean;
+};
+export type RideOutlook = {
+  next: RideConditions;
+  current: number;
+  days: ForecastDay[];
 };
 
 const grades = {unknown:0,good:1,mixed:2,poor:3};
@@ -76,19 +81,40 @@ export function rideOutlook(forecasts: Forecast[], kind: VehicleKind, now: numbe
   // Always advance by elapsed hours. Consecutive local midnights can be 23 or
   // 25 hours apart. Include the UTC slot straddling a fractional-zone midnight.
   const day=new Date(now);
-  const midnight=day.setHours(0,0,0,0);
-  const tomorrow=day.setDate(day.getDate()+1);
+  const midnight=(offset:number)=>new Date(day.getFullYear(),day.getMonth(),day.getDate()+offset).getTime();
+  const tomorrow=midnight(1);
   const current=Math.floor(now/HOUR)*HOUR;
   const end=now+3*HOUR;
   const byTime=forecasts.map(f=>new Map(f.hours.map(h=>[h.at,h])));
-  const hours:RideHour[]=[];
-  for(let at=Math.floor(midnight/HOUR)*HOUR;at<Math.max(tomorrow,end);at+=HOUR){
+  const slots=new Map<number,RideHour>();
+  function slot(at:number):RideHour {
+    const known=slots.get(at);
+    if(known)return known;
     const rows=byTime.flatMap(source=>source.get(at)??[]);
-    hours.push({at,tomorrow:at>=tomorrow,...assessHour(rows,kind)});
+    const reading={at,tomorrow:at>=tomorrow,...assessHour(rows,kind)};
+    slots.set(at,reading);
+    return reading;
   }
-  const today=hours.filter(h=>!h.tomorrow);
+  const days:ForecastDay[]=[];
+  for(let offset=0;offset<WEATHER_DAYS;offset++){
+    const start=midnight(offset),stop=midnight(offset+1);
+    // Keep a partial current hour, but do not label yesterday's 23:45
+    // as tomorrow when an hourly provider uses UTC rather than local slots.
+    const first=offset===0?Math.min(current,Math.ceil(start/HOUR)*HOUR):Math.ceil(start/HOUR)*HOUR;
+    const hours:RideHour[]=[];
+    for(let at=first;at<stop;at+=HOUR)hours.push(slot(at));
+    // A provider can switch from hourly to six-hour intervals. Don't invent
+    // temperatures or precipitation between them or show empty future dates.
+    if(offset && !hours.some(h=>byTime.some(source=>source.has(h.at))))break;
+    const low=min(...hours.map(h=>h.low)),high=max(...hours.map(h=>h.high));
+    const incomplete=hours.some(h=>h.incomplete);
+    // Retain today's existing post-midnight preview without counting
+    // tomorrow's weather in today's temperature range.
+    if(offset===0)for(let at=Math.ceil(stop/HOUR)*HOUR;at<end;at+=HOUR)hours.push(slot(at));
+    days.push({start,hours,low,high,incomplete});
+  }
   // A 10:45 start includes the part of the 13:00 forecast before 13:45.
-  const window=hours.filter(h=>h.at>=current && h.at<end);
+  const window=days[0].hours.filter(h=>h.at>=current && h.at<end);
   const worst=window.reduce((a,b)=>grades[b.grade]>grades[a.grade]?b:a,window[0]);
   const incomplete=window.some(h=>h.incomplete);
   const next:RideConditions={
@@ -99,20 +125,30 @@ export function rideOutlook(forecasts: Forecast[], kind: VehicleKind, now: numbe
     chance:max(...window.map(h=>h.chance)),rain:max(...window.map(h=>h.rain)),
     disagree:window.some(h=>h.disagree),compared:window.every(h=>h.compared),incomplete,
   };
-  return {hours,current,next,low:min(...today.map(h=>h.low)),high:max(...today.map(h=>h.high))};
+  return {days,current,next};
 }
 
 // The isolated preview never calls a provider, asks for GPS or writes a cache.
 export function sampleForecasts(now: number): Forecast[] {
   const current=Math.floor(now/HOUR)*HOUR;
   return (['openMeteo','metNorway'] as const).map((provider,i)=>({
-    provider,received:now,hours:Array.from({length:54},(_,idx):ForecastHour=>{
+    provider,received:now,hours:Array.from({length:WEATHER_DAYS*24+29},(_,idx):ForecastHour=>{
       const at=current+(idx-26)*HOUR;
       const hour=new Date(at).getHours(), daytime=hour>=7 && hour<=18;
-      const wet=hour===16 || hour===17;
+      const shift=(new Date(at).getDate()%3)*2;
+      const wet=hour===16-shift || hour===17-shift;
       return {at,daytime,sky:wet?'rain':hour%3?'partly':'clear',
-        air:Math.round(16+6*Math.cos((hour-14)*Math.PI/12))+i,
+        air:Math.round(16+shift+6*Math.cos((hour-14)*Math.PI/12))+i,
         rain:wet?1.1:0,chance:i?undefined:wet?75:10,wind:(wet?19:9)+i*2,gust:i?undefined:wet?34:17};
     }),
   }));
+}
+
+/** Step from a visible selection, or from the visible edge after a swipe.
+ * A previous offscreen selection must never snap the strip across the day. */
+export function adjacentHour(count:number,columns:number,offset:number,selected:number,delta:number) {
+  const first=Math.max(0,Math.ceil(offset-0.01));
+  const last=Math.min(count-1,Math.floor(offset+columns+0.01)-1);
+  const active=selected>=first && selected<=last;
+  return Math.max(0,Math.min(count-1,active?selected+delta:delta<0?first:last));
 }

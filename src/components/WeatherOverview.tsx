@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Linking,Platform,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {Ionicons,MaterialCommunityIcons as Symbols} from '@expo/vector-icons';
+import {adjacentHour} from '../core/rideWeather';
 import type {RideConditions,RideGrade,RideOutlook,VehicleKind,WeatherFactor} from '../core/rideWeather';
 import type {Forecast, Sky} from '../core/weatherForecast';
 import {languageTag,t} from '../i18n/core';
@@ -115,65 +116,113 @@ function Hourly({outlook,miles}:{outlook:RideOutlook;miles:boolean}){
   const p=usePalette();
   const {fontScale}=useWindowDimensions();
   const [picked,pick]=useState<number>();
+  const [viewing,setViewing]=useState<number>();
   const [width,setWidth]=useState(0);
-  const {hours,current}=outlook;
-  const chosen=hours.some(row=>row.at===picked)?picked:current;
-  const idx=Math.max(0,hours.findIndex(h=>h.at===chosen));
-  const selected=hours[idx];
-  const minWidth=61*Math.max(1,fontScale);
+  const {days,current}=outlook;
+  // Anchor the page to a local date rather than a fixed 24-hour offset.
+  const dayIndex=Math.max(0,days.findIndex(day=>day.start===viewing));
+  const day=days[dayIndex], hours=day.hours;
+  const selected=hours.find(h=>h.at===picked);
+  const minWidth=64*Math.max(1,fontScale);
   const columns=Math.max(1,Math.floor(width/minWidth));
   const hourWidth=width?width/columns:minWidth;
   const strip=useRef<ScrollView>(null);
+  const scrollX=useRef(0);
+  const initialized=useRef(false);
   const language=languageTag();
   const hourFormatter=useMemo(()=>new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),[language]);
-  const label=(index:number)=>{
-    const row=hours[index];
-    return row.at===current?t('Now'):hourFormatter.format(row.at)+(row.tomorrow?' +1':'');
-  };
-  useEffect(()=>{
-    if(width>0)strip.current?.scrollTo({x:Math.max(0,(idx-Math.floor(columns/2))*hourWidth),animated:false});
-  },[idx,width,hourWidth,columns]);
+  const dateFormatter=useMemo(()=>new Intl.DateTimeFormat(language,{month:'long',day:'numeric'}),[language]);
+  const dayName=dayIndex===0?t('Today'):dayIndex===1?t('Tomorrow'):dateFormatter.format(day.start);
   const color=p.dark?'#C1D0D6':'#475F6B';
-  const selectedDescription=selected.sky?t(descriptions[selected.sky]):'';
+  const position=React.useCallback((index:number)=>Math.max(0,
+    Math.min(hours.length-columns,index-Math.floor(columns/2)))*hourWidth,[columns,hourWidth,hours.length]);
+  useLayoutEffect(()=>{
+    // Only the initial layout owns the scroll position. Tapping, deselecting,
+    // a forecast refresh or a clock tick must never pull a manually scrolled
+    // strip back to "Now". Wait until native content actually has a width.
+    if(!width || initialized.current)return;
+    const index=hours.findIndex(h=>h.at===current);
+    const frame=requestAnimationFrame(()=>{
+      if(!strip.current)return;
+      initialized.current=true;
+      scrollX.current=position(index);
+      strip.current.scrollTo({x:scrollX.current,animated:false});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[width,position,hours,current]);
+  function browseDay(delta:number){
+    const target=days[dayIndex+delta];
+    if(!target)return;
+    pick(undefined);
+    setViewing(target.start);
+  }
+  function stepHour(delta:number){
+    const index=adjacentHour(hours.length,columns,scrollX.current/hourWidth,
+      hours.findIndex(h=>h.at===(selected?.at??current)),delta);
+    pick(hours[index].at);
+    const x=scrollX.current;
+    if(index*hourWidth<x || (index+1)*hourWidth>x+width){
+      strip.current?.scrollTo({x:position(index),animated:false});
+    }
+  }
+  function hourStep(delta:number){
+    return <PressMotion accessibilityRole="button" style={s.hourStep} hitSlop={{top:4,bottom:4}}
+      accessibilityLabel={t(delta<0?'Previous hour':'Next hour')} onPress={()=>stepHour(delta)}>
+      <Ionicons name={delta<0?'chevron-back':'chevron-forward'} size={16} color={color}/>
+    </PressMotion>;
+  }
+  function dayStep(delta:number){
+    const target=days[dayIndex+delta];
+    return <PressMotion accessibilityRole="button" disabled={!target} accessibilityState={{disabled:!target}}
+      accessibilityLabel={t(delta<0?'Previous day':'Next day')} onPress={()=>browseDay(delta)} style={s.arrow}>
+      <Ionicons name={delta<0?'chevron-back':'chevron-forward'} size={19} color={target?p.text:p.muted}/>
+    </PressMotion>;
+  }
   return <View>
     <View style={s.between}>
-      <View style={s.date}>
-        <Text style={[s.section,{color:p.text}]}>Today</Text>
-        <Text translate={false} style={[s.caption,{color}]}>{range(outlook.low,outlook.high,miles)}</Text>
+      {dayStep(-1)}
+      <View style={s.date} accessibilityLiveRegion="polite">
+        <Text translate={false} style={[s.section,{color:p.text}]}>{dayName}</Text>
+        <Text translate={false} style={[s.caption,{color}]}>{range(day.low,day.high,miles)}</Text>
       </View>
-      {[-1,1].map(delta=>{
-        const target=hours[idx+delta];
-        return <PressMotion key={delta} accessibilityRole="button" disabled={!target}
-          accessibilityLabel={t(delta<0?'Previous hour':'Next hour')} onPress={()=>pick(target.at)} style={s.arrow}>
-          <Ionicons name={delta<0?'chevron-back':'chevron-forward'} size={18} color={target?p.text:p.muted}/>
-        </PressMotion>;
-      })}
+      {dayStep(1)}
     </View>
-    <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} onLayout={e=>setWidth(e.nativeEvent.layout.width)}
-      contentContainerStyle={{paddingVertical:3}}>
-      {hours.map((row,index)=>{
-        const title=label(index);
-        const temp=range(row.low,row.high,miles);
-        const focused=picked===row.at;
-        const sky=weatherIcon({...row,factor:row.factor==='rain'?'rain':undefined});
-        const isCurrent=row.at===current;
-        const accessibility=[row.tomorrow?t('Tomorrow'):'',title,temp,weatherTitle(row),weatherDetail(row)].filter(Boolean).join(', ');
-        return <PressMotion key={row.at} onPress={()=>pick(focused?undefined:row.at)} accessibilityRole="button"
-          accessibilityLabel={accessibility} accessibilityState={{selected:focused}}
-          {...(Platform.OS==='web'?{'aria-pressed':focused}:{})}
-          style={[s.hour,{width:hourWidth,backgroundColor:focused?p.accent+'1C':'transparent'}]}>
-          <Text translate={false} style={[s.caption,{color:isCurrent?p.accent:color,fontWeight:isCurrent?'800':'500'}]}>{title}</Text>
-          <SkyIcon name={sky} size={23} color={row.grade==='poor'?gradeColors(p.dark,'poor'):p.text}/>
-          <Text translate={false} style={[s.caption,{color:p.text,fontWeight:'700',textAlign:'center'}]}>{temp}</Text>
-        </PressMotion>;
-      })}
-    </ScrollView>
-    {selected.at===picked && <MotionView accessibilityLiveRegion="polite" style={[s.details,{backgroundColor:p.accent+'0F'}]}>
+    <View style={s.between}>
+      {Platform.OS==='web' && hourStep(-1)}
+      <ScrollView ref={strip} horizontal style={{flex:1,minWidth:0}} showsHorizontalScrollIndicator={false}
+        onLayout={e=>setWidth(e.nativeEvent.layout.width)}
+        onScroll={Platform.OS==='web'?e=>{scrollX.current=e.nativeEvent.contentOffset.x;}:undefined}
+        scrollEventThrottle={32} contentContainerStyle={{paddingVertical:3}}>
+        {hours.map(row=>{
+          const nextMorning=dayIndex===0 && row.tomorrow;
+          const isCurrent=row.at===current;
+          const title=isCurrent?t('Now'):hourFormatter.format(row.at)+(nextMorning?' +1':'');
+          const temp=range(row.low,row.high,miles);
+          const focused=picked===row.at;
+          const sky=weatherIcon({...row,factor:row.factor==='rain'?'rain':undefined});
+          const accessibility=[nextMorning?t('Tomorrow'):dayName,title,temp,weatherTitle(row),weatherDetail(row)].filter(Boolean).join(', ');
+          return <PressMotion key={row.at} onPress={()=>pick(focused?undefined:row.at)} accessibilityRole="button"
+            accessibilityLabel={accessibility} accessibilityState={{selected:focused}}
+            {...(Platform.OS==='web'?{'aria-pressed':focused}:{})}
+            style={[s.hour,{width:hourWidth,backgroundColor:focused?p.accent+'1C':'transparent'}]}>
+            <Text translate={false} style={[s.caption,{color:isCurrent?p.accent:color,fontWeight:isCurrent?'800':'500'}]}>{title}</Text>
+            <SkyIcon name={sky} size={23} color={row.grade==='poor'?gradeColors(p.dark,'poor'):p.text}/>
+            <Text translate={false} style={[s.caption,{color:p.text,fontWeight:'700',textAlign:'center'}]}>{temp}</Text>
+          </PressMotion>;
+        })}
+      </ScrollView>
+      {Platform.OS==='web' && hourStep(1)}
+    </View>
+    {selected && <MotionView accessibilityLiveRegion="polite" style={[s.details,{backgroundColor:p.accent+'0F'}]}>
       <Text translate={false} style={[s.detail,{color:p.text}]}>
-        {[selected.tomorrow?t('Tomorrow'):'',hourFormatter.format(selected.at),selectedDescription,weatherTitle(selected)].filter(Boolean).join(' · ')}
+        {[dayIndex===0&&selected.tomorrow?t('Tomorrow'):'',hourFormatter.format(selected.at),
+          selected.sky?t(descriptions[selected.sky]):'',weatherTitle(selected)].filter(Boolean).join(' · ')}
       </Text>
       <Metrics reading={selected} miles={miles}/>
+      {!selected.incomplete && (!selected.compared || selected.disagree) &&
+        <Text style={[s.caption,{color}]}>{selected.disagree?'Forecasts differ. Showing the less favorable outlook.':'Limited comparison'}</Text>}
     </MotionView>}
+    {day.incomplete && <Text style={[s.caption,{color,alignSelf:'center',marginTop:5}]}>Some hours are incomplete</Text>}
   </View>;
 }
 
@@ -229,7 +278,8 @@ export default function WeatherOverview({outlook,miles,forecasts,stale,sample,lo
 const s=StyleSheet.create({
   badge:{position:'absolute',right:-6,bottom:-4,width:17,height:17,borderRadius:9,borderWidth:1.5,alignItems:'center',justifyContent:'center'},
   between:{flexDirection:'row',alignItems:'center'},
-  date:{flex:1,flexDirection:'row',alignItems:'baseline',gap:9,flexWrap:'wrap'},
+  date:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',columnGap:9,flexWrap:'wrap'},
+  hourStep:{width:44,minHeight:64,alignItems:'center',justifyContent:'center'},
   metrics:{flexDirection:'row',columnGap:9,rowGap:7,flexWrap:'wrap',justifyContent:'space-between',paddingVertical:3},
   measure:{flexDirection:'row',alignItems:'center',gap:4},
   measurement:{fontSize:14,fontWeight:'600',fontVariant:['tabular-nums']},
