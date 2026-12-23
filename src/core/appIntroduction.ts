@@ -7,6 +7,9 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.11.0',items:[
+  {icon:'partly-sunny-outline',title:'Ride weather',text:'Tap the weather icon beside Velunivo for a three-hour ride outlook and an hourly forecast for today.'},
+ ]},
  {version:'2.10.1',items:[
   {icon:'lock-closed-outline',title:'Airlock protection',text:'Choose whether Velunivo must be open to unlock your scooter. Automatic locking still works in the background.'},
   {icon:'map-outline',title:'Shared directions',text:'Plan from your current location through the shared stops, with visible progress and no extra address confirmation.'},

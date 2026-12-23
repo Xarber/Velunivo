@@ -1,5 +1,6 @@
 /** Historical versions stay unchanged; only their overview is curated. Everything stays in full details. */
 export const featureTitles:Record<string,readonly string[]>={
+ '2.11.0':['Ride weather'],
  '2.10.0':['Directions from Maps','Satellite and 3D'],
  '2.9.0':['Scooter profiles and lights','Proximity and trusted places','Your vehicles in X-Center ID'],
  '2.7.0':['Memories in motion','Lighter device transfers'],
