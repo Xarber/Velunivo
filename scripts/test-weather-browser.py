@@ -106,6 +106,23 @@ def check(browser, base, reduced):
         previous.click()
     expect(dialog.get_by_text("Today", exact=True)).to_be_visible()
     expect(previous).to_be_disabled()
+    # The tab bar is outside the Explore scene. Using the full window
+    # height hides Weather details underneath it in short landscape.
+    page.set_viewport_size({"width": 844, "height": 368})
+    hours.last.click()
+    details = dialog.get_by_role("button", name="Weather details", exact=True)
+    assert dialog.evaluate("""el => el.getBoundingClientRect().bottom <=
+        el.parentElement.getBoundingClientRect().bottom + 1"""), "Panel overlaps the tab bar"
+    page.mouse.move(186, 218)
+    page.mouse.wheel(0, 900)
+    page.wait_for_function("""() => {
+        const el = document.querySelector('[aria-label="Weather details"]');
+        if (!el) return false;
+        const b = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    }""", timeout=2500)
+    details.click()
+    expect(dialog.get_by_text("Data license", exact=True)).to_be_attached()
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
     expect(trigger).to_be_focused()

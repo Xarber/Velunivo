@@ -160,7 +160,7 @@ function WeatherControl({compact,fix,kind,miles,now,top,capture,blurTarget}:Prop
         </PressMotion>}
       </Animated.View>
       {mounted && <Animated.View ref={dialog} onLayout={measurement(setPanel)}
-        style={[s.panel,{maxHeight:Math.max(80,height-top-insets.bottom-12)},detail]}
+        style={[s.panel,Platform.OS!=='web' && {maxHeight:Math.max(80,height-top-insets.bottom-12)},detail]}
         role="dialog" aria-modal aria-label={t('Ride weather')} pointerEvents={open?'auto':'none'}>
         <ScrollView style={{flexShrink:1,minHeight:0}} contentContainerStyle={s.body}
           contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled">
