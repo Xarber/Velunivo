@@ -40,18 +40,22 @@ function weatherIcon(reading?:RideConditions):SymbolName{
   if(!reading)return 'weather-partly-cloudy';
   if(reading.factor==='wind'||reading.factor==='gust')return 'weather-windy';
   if(reading.factor==='rain')return 'weather-rainy';
-  if(reading.factor==='hot')return 'thermometer-high';
-  if(reading.factor==='cold')return 'thermometer-low';
+  if(!reading.sky && reading.factor==='hot')return 'thermometer-high';
+  if(!reading.sky && reading.factor==='cold')return 'thermometer-low';
   if(reading.daytime===false && reading.sky==='clear')return 'weather-night';
   if(reading.daytime===false && reading.sky==='partly')return 'weather-night-partly-cloudy';
   return reading.sky?symbols[reading.sky]:'weather-cloudy-clock';
+}
+function SkyIcon({name,size,color}:{name:SymbolName;size:number;color:string}){
+  return name==='weather-sunny'?<Ionicons name="sunny-outline" size={size} color={color}/>:
+    <Symbols name={name} size={size} color={color}/>;
 }
 export function WeatherGlyph({reading,size=26,stale=false}:{reading?:RideConditions;size?:number;stale?:boolean}){
   const p=usePalette();
   const grade=stale?'unknown':reading?.grade;
   const shape=grade==='good'?'checkmark':grade==='mixed'?'remove':grade==='poor'?'alert':'time-outline';
   return <View accessible={false} style={{width:size,height:size,alignItems:'center',justifyContent:'center'}}>
-    <Symbols name={weatherIcon(reading)} size={size} color={p.text}/>
+    <SkyIcon name={weatherIcon(reading)} size={size} color={p.text}/>
     {grade && <View style={[s.badge,{backgroundColor:gradeColors(p.dark,grade),borderColor:p.card}]}>
       <Ionicons name={shape} size={11} color={p.card}/>
     </View>}
@@ -65,7 +69,7 @@ export function WeatherHero({next,kind,stale,sample}:{next:RideConditions;kind:V
   const sub=[sample?t('Sample forecast'):stale?t('Cached forecast'):'',t('Next 3 hours'),weatherDetail(next)].filter(Boolean).join(' · ');
   const name=[t('Ride weather'),t(kind==='escooter'?'E-scooter':'E-bike'),title,sub].join(', ');
   return <View style={s.hero} accessible accessibilityRole="header" accessibilityLabel={name}>
-    <Symbols name={weatherIcon(next)} size={32} color={grade}/>
+    <SkyIcon name={weatherIcon(next)} size={32} color={grade}/>
     <View style={{flex:1,gap:3}}>
       <Text style={[s.title,{color:p.text}]} translate={false}>{title}</Text>
       <Text style={[s.caption,{color:p.text}]} translate={false}>{sub}</Text>
@@ -85,7 +89,9 @@ function Metrics({reading,miles}:{reading:RideConditions;miles:boolean}){
   const speed=(n:number)=>Math.round(miles?n/1.609344:n)+(miles?' mph':' km/h');
   const metrics:[SymbolName,string,string][]=[];
   if(reading.low!==undefined)metrics.push(['thermometer',t('Temperature'),range(reading.low,reading.high,miles)]);
-  if(reading.chance!==undefined)metrics.push(['water-outline',t('Rain chance'),Math.round(reading.chance)+'%']);
+  // A low probability from one model must not hide another's rain forecast.
+  const showAmount=reading.rain!==undefined && (reading.rain>=1.5 || (reading.rain>=.1 && (reading.chance??0)<30));
+  if(!showAmount && reading.chance!==undefined)metrics.push(['water-outline',t('Rain chance'),Math.round(reading.chance)+'%']);
   else if(reading.rain!==undefined){
     const mm=reading.rain;
     const value=miles?(mm>0&&mm<.254?'<0.01':(mm/25.4).toFixed(2))+' in':(mm>0&&mm<.1?'<0.1':mm.toFixed(1))+' mm';
@@ -98,7 +104,7 @@ function Metrics({reading,miles}:{reading:RideConditions;miles:boolean}){
   }else if(reading.wind!==undefined)metrics.push(['weather-windy',t('Wind'),speed(reading.wind)]);
   if(!metrics.length)return null;
   return <View style={s.metrics}>
-    {metrics.map(([icon,name,value])=><View key={name} accessible accessibilityLabel={name+' '+value} style={s.measure}>
+    {metrics.map(([icon,name,value])=><View key={name} accessible accessibilityLabel={value.startsWith(name)?value:name+' '+value} style={s.measure}>
       <Symbols name={icon} color={p.accent} size={18}/>
       <Text translate={false} style={[s.measurement,{color:p.text}]}>{value}</Text>
     </View>)}
@@ -157,7 +163,7 @@ function Hourly({outlook,miles}:{outlook:RideOutlook;miles:boolean}){
           {...(Platform.OS==='web'?{'aria-pressed':focused}:{})}
           style={[s.hour,{width:hourWidth,backgroundColor:focused?p.accent+'1C':'transparent'}]}>
           <Text translate={false} style={[s.caption,{color:isCurrent?p.accent:color,fontWeight:isCurrent?'800':'500'}]}>{title}</Text>
-          <Symbols name={sky} size={23} color={row.grade==='poor'?gradeColors(p.dark,'poor'):p.text}/>
+          <SkyIcon name={sky} size={23} color={row.grade==='poor'?gradeColors(p.dark,'poor'):p.text}/>
           <Text translate={false} style={[s.caption,{color:p.text,fontWeight:'700',textAlign:'center'}]}>{temp}</Text>
         </PressMotion>;
       })}
