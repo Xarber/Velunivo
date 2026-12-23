@@ -435,3 +435,16 @@ test('on a shared signal trace higher sensitivity acts no later without changing
     }
   }
 });
+
+test('foreground unlock requires fresh close samples after opening and does not interfere with locking',()=>{
+ const detector=new ProximityDetector();
+ let now=t;
+ function next(db:number,locked:boolean,foreground:boolean){
+   now+=1300;
+   const s=snapshot(now,db,locked);s.connectedAt=t-20000;
+   return detector.observe(s,'one',now,false,foreground);
+ }
+ for(const db of [-78,-42,-42,-42,-42])assert.equal(next(db,true,false),undefined);
+ assert.deepEqual([-42,-42,-42].map(db=>next(db,true,true)),[undefined,undefined,'unlock']);
+ assert.deepEqual([-45,-95,-95,-95].map(db=>next(db,false,false)),[undefined,undefined,undefined,'lock']);
+});

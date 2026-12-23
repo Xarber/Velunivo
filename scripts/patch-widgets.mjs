@@ -32,7 +32,22 @@ export function applyPatch(directory=root) {
  const folder=path.join(directory,'node_modules/expo-widgets');
  const version=JSON.parse(fs.readFileSync(path.join(folder,'package.json'),'utf8')).version;
  if(version!=='57.0.23')throw new Error(`Review native activity patch for Expo Widgets ${version}`);
- for(const file of ['LiveActivityFactory.swift','LiveActivity.swift']){const target=path.join(folder,'ios',file);if(fs.existsSync(target)){const before=fs.readFileSync(target,'utf8'),after=patchActivityPriority(before);fs.writeFileSync(target,after);}}
+ for(const file of ['LiveActivityFactory.swift','LiveActivity.swift']){
+  const target=path.join(folder,'ios',file);
+  if(!fs.existsSync(target))continue;
+  let after=patchActivityPriority(fs.readFileSync(target,'utf8'));
+  if(file==='LiveActivity.swift'){
+   fs.copyFileSync(path.join(directory,'native/VelunivoReconnectDeadline.swift'),path.join(folder,'ios/VelunivoReconnectDeadline.swift'));
+   if(!after.includes('VelunivoReconnectDeadline.update(')){
+    const update='    await activity.update(ActivityContent(state: newState, staleDate: staleDate, relevanceScore: name.hasPrefix("Velunivo") ? 100 : 0))';
+    const cancel='    if name == "VelunivoVehicle" { await VelunivoReconnectDeadline.cancel(id) }';
+    after=once(after,update,cancel+'\n'+update+'\n    if name == "VelunivoVehicle" { await VelunivoReconnectDeadline.update(activity, props: props, until: staleDate) }');
+    const end='    let content: ActivityContent<LiveActivityAttributes.ContentState>?';
+    after=once(after,end,cancel+'\n'+end);
+   }
+  }
+  fs.writeFileSync(target,after);
+ }
  const modulePath=path.join(folder,'ios/WidgetsModule.swift');
  const handoff=path.join(directory,'native/VelunivoVehicleHandoff.swift');
  const original=fs.readFileSync(modulePath,'utf8');

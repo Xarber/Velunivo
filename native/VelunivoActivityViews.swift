@@ -256,6 +256,36 @@ struct VelunivoVehicleIntent: LiveActivityIntent {
   }
 }
 
+// A separate authenticated intent lets only protected unlocks bring the app
+// forward. The same live instance and absolute target are checked on both paths.
+@available(iOS 17.0, *)
+struct VelunivoOpenUnlockIntent: LiveActivityIntent {
+  static var title: LocalizedStringResource = "Unlock in Velunivo"
+  static var isDiscoverable: Bool = false
+  static var openAppWhenRun: Bool = true
+  static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+  @Parameter(title: "Action") var target: String
+  @Parameter(title: "Source") var source: String
+  init() { target = ""; source = "" }
+  init(source: String, target: String) { self.source = source; self.target = target }
+  @MainActor
+  func perform() async throws -> some IntentResult {
+    guard target.hasPrefix("ride-prompt:unlock:") else { return .result() }
+    _ = try await VelunivoVehicleIntent(source: source, target: target).perform()
+    return .result()
+  }
+}
+
+@available(iOS 17.0, *)
+@ViewBuilder private func velunivoLockButton<Content: View>(_ data: VelunivoActivityData,
+  _ source: String, _ target: String, @ViewBuilder label: () -> Content) -> some View {
+  if target.hasPrefix("ride-prompt:unlock:"), data.values["unlockOpensApp"] as? Bool == true {
+    Button(intent: VelunivoOpenUnlockIntent(source: source, target: target)) { label() }
+  } else {
+    Button(intent: VelunivoVehicleIntent(source: source, target: target)) { label() }
+  }
+}
+
 @available(iOS 16.1, *)
 private struct VelunivoProfileButton: View {
   let data: VelunivoActivityData
@@ -313,7 +343,7 @@ private struct VelunivoVehicleContent: View {
               .lineLimit(2).minimumScaleFactor(0.75).frame(maxWidth: 86, minHeight: 34)
           }.buttonStyle(.bordered).tint(.mint).disabled(source != "VelunivoVehicle")
         } else if let target = data.values["promptLockTarget"] as? String {
-          Button(intent: VelunivoVehicleIntent(source: source, target: target)) {
+          velunivoLockButton(data, source, target) {
             Image(systemName: target.hasPrefix("ride-prompt:unlock:") ? "lock.open" : "lock")
               .font(.title3.weight(.medium)).frame(width: 44, height: 44)
           }.buttonStyle(.plain).foregroundStyle(Color.mint)
@@ -373,7 +403,7 @@ private struct VelunivoRidingPromptContent: View {
             Text(data.values["searchLabel"] as? String ?? "Find destination").lineLimit(1).minimumScaleFactor(0.75)
           }.buttonStyle(.plain).foregroundStyle(Color.mint).frame(height: 32)
           if let target = data.values["promptLockTarget"] as? String {
-            Button(intent: VelunivoVehicleIntent(source: source, target: target)) {
+            velunivoLockButton(data, source, target) {
               Image(systemName: target.hasPrefix("ride-prompt:unlock:") ? "lock.open" : "lock")
             }.buttonStyle(.plain).foregroundStyle(Color.mint).frame(width: 32, height: 32).fixedSize()
               .disabled(!(data.values["promptLockEnabled"] as? Bool ?? false))

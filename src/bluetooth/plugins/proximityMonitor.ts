@@ -155,7 +155,8 @@ export function installProximityMonitor(
       }else if(signal&&signal.value>=-65&&!walking){
         parked=options.position(since)??parked;departureAt=0;
       }
-      const action=detector.observe(snapshot,id,now,walking);
+      const canUnlock=()=>!next.value.foregroundUnlock||options.foreground?.()===true;
+      const action=detector.observe(snapshot,id,now,walking,canUnlock());
       if(detector.leftUnlocked(now))departureAt=now;
       const early=detector.walkingDeparture,limits=detector.limits;
       if(!action||!(action==='lock'?next.value.lockFar:next.value.unlockNear))return;
@@ -163,7 +164,7 @@ export function installProximityMonitor(
       // immediately before the write, after the scooter's own speed check.
       const connection=snapshot.connectedAt,requestedAtEpoch=epoch;
       const valid=()=>live&&epoch===requestedAtEpoch&&started&&store.get()===next&&!options.riding()&&
-        (action==='lock'||!next.value.foregroundUnlock||options.foreground?.()===true)&&
+        (action==='lock'||canUnlock())&&
         bridge.verifiedM365(id)===session&&bridge.getSnapshot().connectedAt===connection&&
         canAct(bridge.getSnapshot(),id,action,Date.now(),early,limits);
       if(!valid())return;
@@ -199,7 +200,6 @@ export function installProximityMonitor(
       if(reason==='active'){
         endWindow();
         if(started&&state?.value.foregroundUnlock&&lockReading(bridge.getSnapshot())===true){
-          detector.reset();
           void session.requestProximitySample?.().catch(()=>options.report('signal-unavailable'));
         }
         return;

@@ -146,7 +146,7 @@ export class ProximityDetector {
     this.trend=[];this.wasLocked=undefined;this.departureAt=0;
     this.initialApproach=this.early=false;this.waitingForSteps=0;
   }
-  observe(snapshot:BridgeSnapshot,id:string,now=Date.now(),walking=false):ProximityAction|undefined {
+  observe(snapshot:BridgeSnapshot,id:string,now=Date.now(),walking=false,allowUnlock=true):ProximityAction|undefined {
     const {far,near,earlyFar,steepFar}=this.limits;
     const reading=signalReading(snapshot,id,now,SIGNAL_WINDOW);
     if (!reading||!m365ControlsAvailable(snapshot,id)) {this.reset();return;}
@@ -161,6 +161,14 @@ export class ProximityDetector {
     if(snapshot.controlLimits===null||locked===undefined||!lockSpeedAllowed(snapshot,now,!locked,true)){
       this.count=0;this.trend=[];this.pending=undefined;
       this.waitingForSteps=this.departureAt=0;
+      return;
+    }
+    // Retain evidence of leaving the close zone, but require a new set of
+    // measurements after the user brings the app forward. Never queue a write.
+    if(locked&&!allowUnlock){
+      if(reading.value<=near-10)this.departed=true;
+      this.last=Math.max(this.last,reading.timestamp);
+      this.trend=[];this.pending=undefined;this.count=0;
       return;
     }
     // A parked scooter may send several independent RSSI readings between

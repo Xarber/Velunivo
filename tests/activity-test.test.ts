@@ -104,3 +104,11 @@ test('brief loss restores the existing vehicle activity in background and a full
  h.state.currentState='active';
  assert(await h.api.syncVehicleActivity(connected));assert.equal(f.starts.length,2);
 });
+
+test('expired reconnect messages cannot bring back a ghost activity',async()=>{
+ const h=harness(),f=h.factories.get('VelunivoVehicle')!;
+ assert(await h.api.syncVehicleActivity(activityTestData('vehicle-connected')));
+ h.state.currentState='background';
+ assert.equal(await h.api.syncVehicleActivity({...activityTestData('vehicle-connected',{vehicleStatus:'reconnecting'}),reconnectUntil:Date.now()-1}),false);
+ assert.equal(f.instances.length,0);
+});

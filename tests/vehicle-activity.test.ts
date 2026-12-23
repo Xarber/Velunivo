@@ -42,18 +42,19 @@ test('rejected credentials replace the banner with a specific warning, no comman
  assert(!activityTestData('vehicle-connected').promptLockEnabled);
 });
 
-test('only an unplanned same-device gap retains an action-free reconnecting status for 15 seconds',()=>{
+test('only an unplanned same-device gap retains an action-free reconnecting status for 6 seconds',()=>{
  const dropped:BridgeSnapshot={...s,state:'disconnected',linkLostAt:now};
  for(const state of ['disconnected','connecting','reconnecting','authenticating','error'] as const){
-  const message=vehicleActivityProps({...dropped,state},association,vehicle,prefs,'km',false,now+14999)!;
+  const message=vehicleActivityProps({...dropped,state},association,vehicle,prefs,'km',false,now+5999)!;
   assert.equal(message.vehicleStatus,'reconnecting');
   assert.equal(message.updatedAt,now);
   assert(!message.promptLockTarget&&!message.batteryPercent&&!message.profileTarget&&!message.retryTarget);
   const a=androidLiveContent('velunivo-vehicle',{...message,profileTarget:'vehicle-profile:2',profileLabel:'Work',promptLockTarget:'ride-prompt:lock:scooter',promptLockEnabled:true},'','','');
   assert(a.body.includes('Reconnecting'));
+  assert.equal(a.expiresAt,now+6000);
   assert(!a.vehicleTarget&&!a.profileTarget&&!a.chip);
  }
- assert.equal(vehicleActivityProps(dropped,association,vehicle,prefs,'km',false,now+15000),undefined);
+ assert.equal(vehicleActivityProps(dropped,association,vehicle,prefs,'km',false,now+6000),undefined);
  assert.equal(vehicleActivityProps(dropped,association,vehicle,prefs,'km',true,now),undefined);
  assert.equal(vehicleActivityProps({...dropped,linkLostAt:undefined},association,vehicle,prefs,'km',false,now),undefined);
  assert.equal(vehicleActivityProps(dropped,association,vehicle,{...prefs,autoReconnect:false},'km',false,now),undefined);
@@ -65,11 +66,11 @@ test('only an unplanned same-device gap retains an action-free reconnecting stat
 
 test('iOS keeps a short noninteractive bridge across Control Center and a locked reconnect',()=>{
  const gap:BridgeSnapshot={...s,state:'error',linkLostAt:now};
- const props=vehicleActivityProps(gap,association,vehicle,prefs,'km',false,now+65000,true)!;
+ const props=vehicleActivityProps(gap,association,vehicle,prefs,'km',false,now+5000,true)!;
  assert.equal(props.vehicleStatus,'reconnecting');
  assert.equal(props.updatedAt,now);
  assert(!props.profileTarget&&!props.promptLockTarget&&!props.batteryPercent);
- assert.equal(vehicleActivityProps(gap,association,vehicle,prefs,'km',false,now+120000,true),undefined);
+ assert.equal(vehicleActivityProps(gap,association,vehicle,prefs,'km',false,now+6000,true),undefined);
  assert.equal(vehicleActivityProps(gap,association,vehicle,prefs,'km',true,now+2000,true),undefined);
  assert.equal(vehicleActivityProps(gap,association,vehicle,{...prefs,autoReconnect:false},'km',false,now+5,true),undefined);
  assert.equal(vehicleActivityProps({...s,connectedAt:now+65001},association,vehicle,prefs,'km',false,now+65001,true)?.vehicleStatus,'connected');
@@ -111,4 +112,13 @@ test('failed presentation is retried on the next wake and foreground entry bypas
  await send({props,foreground:true});
  await send({props,foreground:true});
  assert.equal(calls,3);
+});
+
+test('only protected unlock actions open the foreground handoff',()=>{
+ const message=vehicleActivityProps(s,association,vehicle,prefs,'km',false,now)!;
+ const tap=(target:string,enabled=true)=>androidLiveContent('velunivo-vehicle',
+  {...message,unlockOpensApp:enabled,promptLockTarget:target},'','','');
+ assert.equal(tap('ride-prompt:unlock:scooter').openForUnlock,true);
+ assert.equal(tap('ride-prompt:unlock:scooter',false).openForUnlock,false);
+ assert.equal(tap('ride-prompt:lock:scooter').openForUnlock,false);
 });

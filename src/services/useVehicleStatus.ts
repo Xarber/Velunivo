@@ -9,7 +9,8 @@ import {vehicleActivityPublisher} from '../core/vehicleActivityPublisher';
 import {needsPairing,vehicleActivityProps,vehicleReconnectUntil} from '../core/vehicleActivity';
 import {useStore} from './store';
 import {notifyRejectedPairing,notifyRideEvent} from './localNotifications';
-import {handleRidingPromptLock,retryRejectedPairing} from './ridingPrompt';
+import {useProximitySettings} from '../bluetooth/plugins/proximity';
+import {handleRidingPromptLock,retryRejectedPairing,unlockNeedsApp} from './ridingPrompt';
 import {hasVehicleActivity,observeVehicleAction,syncVehicleActivity} from './useNavigationActivity';
 import {t} from '../i18n/core';
 import {diagnostic} from '../core/diagnosticEvents';
@@ -44,6 +45,7 @@ export function useVehicleStatus(inRide:boolean,foreground:boolean,recordingCons
  const snapshot=useBluetoothVehicle(profile.id);
  const id=snapshot.vehicleId;
  const saved=id?bluetoothBridge.association(id):undefined;
+ const {state:proximity}=useProximitySettings(saved?.identity.serial);
  const rejected=needsPairing(snapshot,saved);
  const alerts=n.localNotifications||(recordingConsent&&n.autoBluetoothRecording);
  const enabled=ready&&associationsReady&&Platform.OS!=='web';
@@ -82,6 +84,7 @@ export function useVehicleStatus(inRide:boolean,foreground:boolean,recordingCons
    const association=vehicleId?bluetoothBridge.association(vehicleId):undefined;
    const selected=vehicleId===profile.id?profile:vehicles.find(v=>v.id===vehicleId);
    const payload=n.liveActivities&&selected?vehicleActivityProps(current,association,selected,preferences,n.unit,inRide,now,backgroundIOS):undefined;
+   if(payload?.promptLockTarget?.startsWith('ride-prompt:unlock:')&&vehicleId)payload.unlockOpensApp=unlockNeedsApp(vehicleId);
    const until=payload?.vehicleStatus==='reconnecting'?vehicleReconnectUntil(current,backgroundIOS):undefined;
    if(scheduled!==until){
     if(timer)clearTimeout(timer);
@@ -101,7 +104,7 @@ export function useVehicleStatus(inRide:boolean,foreground:boolean,recordingCons
   const lifecycle=AppState.addEventListener('change',refresh);
   refresh();
   return ()=>{stopped=true;unsubscribe();offHardware?.();lifecycle.remove();if(timer)clearTimeout(timer);};
- },[enabled,n.liveActivities,n.unit,profile,vehicles,preferences,inRide,alerts,publish]);
+ },[enabled,n.liveActivities,n.unit,profile,vehicles,preferences,inRide,alerts,publish,proximity]);
  useEffect(()=>{
   if(!enabled||!id||!rejected){attempt.current=undefined;return;}
   if(foreground||!preferences.autoReconnect||attempt.current===id)return;

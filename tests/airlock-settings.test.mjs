@@ -138,3 +138,19 @@ test('failed save keeps the old level and a disconnected rider can turn Airlock 
   device.OS='web';
   assert.doesNotMatch(await render(),/Airlock/);
 });
+
+test('foreground-only unlock persists per scooter and warns before allowing locked-phone access again',async()=>{
+  const {render,switches,device,store,enable}=settingsFixture();
+  const key='Require Velunivo open to unlock';
+  await render();
+  assert.equal(switches.get(key).value,false);
+  await enable('Lock when far away');await enable('Unlock when very close');
+  assert.match(await render(),/Someone carrying your locked phone/);
+  switches.get(key).onValueChange(true);
+  assert.doesNotMatch(await render(),/Someone carrying your locked phone/);
+  assert.equal((await store.savedProximity('one')).foregroundUnlock,true);
+  switches.get(key).onValueChange(false); // No confirmation, so retain protection.
+  await render();assert.equal(switches.get(key).value,true);
+  device.serial='two';await render();assert.equal(switches.get(key).value,false);
+  device.serial='one';store.clearProximitySettings();await render();assert.equal(switches.get(key).value,true);
+});

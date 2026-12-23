@@ -260,3 +260,24 @@ test('walking away reacts to the third distinct signal or its late step confirma
     assert.equal(detector.observe(last,'one',at+(danger==='late'?2100:100),true),undefined,danger);
   }
 });
+
+test('foreground-only unlock is rechecked at the write and leaves locking alone',async()=>{
+  let foreground=false;
+  const s=snapshot(Date.now(),-45,true);
+  const session={identity:{serial:'one',model:'test'},close:async()=>{},capabilities:s.capabilities!};
+  let writes=0,hideDuringWrite=true;
+  const run=createVehicleAction({
+    getSnapshot:()=>s,verifiedM365:()=>session,
+    setLocked:async(_,locked,valid)=>{
+      if(hideDuringWrite)foreground=false;
+      if(!valid?.())throw Error('background');
+      writes++;
+      s.extensions.locked={...s.extensions.locked,value:locked,timestamp:Date.now()};
+    },
+  },()=>false,()=>foreground);
+  await assert.rejects(run('ride-prompt:unlock:one'));
+  foreground=true;await assert.rejects(run('ride-prompt:unlock:one'),/background/);
+  assert.equal(writes,0);assert(lockReading(s));
+  foreground=true;hideDuringWrite=false;await run('ride-prompt:unlock:one');
+  foreground=false;await run('ride-prompt:lock:one');assert(lockReading(s));assert.equal(writes,2);
+});

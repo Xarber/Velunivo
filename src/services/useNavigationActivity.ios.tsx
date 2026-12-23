@@ -99,7 +99,7 @@ export async function updateRecordingActivity(props:NavigationActivity){try{for(
 export async function showRidingPromptActivity(vehicleId?:string){
  try{
   const props={...ridingPromptProps(bluetoothBridge.getSnapshot(),vehicleId,Date.now(),vehicleId?bluetoothBridge.association(vehicleId)?.vehicleType:undefined),
-    ...(vehicleId?profileActivityFields(vehicleId):{})},key=JSON.stringify(props);
+    ...(vehicleId?{...profileActivityFields(vehicleId),unlockOpensApp:(await import('./ridingPrompt')).unlockNeedsApp(vehicleId)}:{})},key=JSON.stringify(props);
   const idle=vehiclePayload?.vehicleStatus==='connected'?availableVehicle():undefined;
   const existing=idle??ridingPromptActivity.getInstances().find(live=>live.getId()!==promotedPrompt?.getId());
   if(existing&&lastPromptProps===key&&Date.now()-lastPromptUpdate<15000)return true;
@@ -127,8 +127,9 @@ export async function stopRidingPromptActivity(){
 export async function syncVehicleActivity(props?:NavigationActivity){
  vehiclePayload=props;
  try{
-  const existing=availableVehicle();
-  if(!props){
+  const [existing,...duplicates]=vehicleActivity.getInstances().filter(live=>live.getId()!==promotedPrompt?.getId());
+  for(const duplicate of duplicates)await duplicate.end('immediate').catch(()=>{});
+  if(!props||(props.vehicleStatus==='reconnecting'&&props.reconnectUntil!==undefined&&props.reconnectUntil<=Date.now())){
    vehiclePromptId=undefined;
    if(existing)await existing.end('immediate');
    return false;
@@ -137,7 +138,7 @@ export async function syncVehicleActivity(props?:NavigationActivity){
   if(props.vehicleStatus==='reconnecting'&&!existing)return false;
   if(existing&&vehiclePromptId===existing.getId())return true;
   if(!existing&&AppState.currentState!=='active')return false;
-  const stale=props.vehicleStatus==='reconnecting'?new Date((props.updatedAt??Date.now())+vehicleReconnectWindow):
+  const stale=props.vehicleStatus==='reconnecting'?new Date(props.reconnectUntil??((props.updatedAt??Date.now())+vehicleReconnectWindow)):
    new Date(Date.now()+(props.vehicleStatus==='pairing'?120000:35000));
   if(existing)await existing.update(props,stale);
   else vehicleActivity.start(props,'velunivo:///scooter',stale);

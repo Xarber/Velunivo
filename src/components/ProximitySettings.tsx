@@ -45,10 +45,11 @@ export default function ProximitySettings({id}:{id:string}){
   }
   const options=places.filter(place=>!value.trusted.some(t=>t.placeId===place.id));
   const caution='Signal strength can change through walls or in a pocket. The scooter may unlock unexpectedly or stay unlocked if it disconnects. Check it before leaving.';
+  const risk='Someone carrying your locked phone close to the scooter could unlock it. Require Velunivo to be open to prevent this.';
   function toggle(key:'lockFar'|'unlockNear',enabled:boolean){
     const commit=()=>void store?.save({...value,[key]:enabled});
     if(!enabled)return commit();
-    Alert.alert(t('Experimental proximity controls'),t(caution),[
+    Alert.alert(t('Experimental proximity controls'),t(risk)+'\n\n'+t(caution),[
       {text:t('Cancel'),style:'cancel'},{text:t('Enable'),onPress:commit},
     ]);
   }
@@ -74,6 +75,21 @@ export default function ProximitySettings({id}:{id:string}){
             value={key==='lockFar'?value.lockSensitivity:value.unlockSensitivity}
             save={level=>store.save({...store.get().value,[key==='lockFar'?'lockSensitivity':'unlockSensitivity']:level})}/>}
         </View>)}
+      <View style={s.row}>
+        <Ionicons name="lock-closed-outline" size={22} color={p.accent}/>
+        <Text style={{flex:1,color:p.text,fontWeight:'600'}}>Require Velunivo open to unlock</Text>
+        <Switch accessibilityLabel={t('Require Velunivo open to unlock')} disabled={disabled}
+          value={!!value.foregroundUnlock} onValueChange={foregroundUnlock=>{
+            const save=()=>void store.save({...store.get().value,foregroundUnlock});
+            if(foregroundUnlock||!value.unlockNear)save();
+            else Alert.alert(t('Unlock when very close'),t(risk),[{text:t('Cancel'),style:'cancel'},{text:t('Disable'),onPress:save}]);
+          }} trackColor={{true:p.accent}}/>
+      </View>
+      <Text style={[s.note,{color:p.muted}]}>When enabled, Unlock opens Velunivo. Airlock can still lock in the background.</Text>
+      {value.unlockNear&&!value.foregroundUnlock&&<View style={s.row}>
+        <Ionicons name="warning-outline" size={22} color={p.dark?'#FFB56D':'#994200'}/>
+        <Text style={[s.note,{flex:1,color:p.text}]}>{t(risk)}</Text>
+      </View>}
       {(value.lockFar||value.unlockNear)&&<>
         <View style={s.row}>
           <Ionicons name="walk-outline" size={22} color={p.accent}/>

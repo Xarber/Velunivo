@@ -32,6 +32,8 @@ class LiveUpdateContent : Record {
   @Field var profileTarget: String? = null
   @Field var profileLabel: String? = null
   @Field var vehicleTarget: String? = null
+  @Field var openForUnlock: Boolean = false
+  @Field var expiresAt: Double? = null
   @Field var vehicleAction: String? = null
 }
 
@@ -72,14 +74,17 @@ private object Updates {
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setRequestPromotedOngoing(!old).setShortCriticalText(if (old) "" else content.chip.take(7))
     if (id == "velunivo-vehicle") {
+      content.expiresAt?.let { builder.setTimeoutAfter((it.toLong() - now).coerceIn(1L, 15000L)) }
       val target = content.vehicleTarget
       val title = content.vehicleAction
       builder.setCategory(NotificationCompat.CATEGORY_STATUS).setRequestPromotedOngoing(false)
       if (!old && !target.isNullOrBlank() && !title.isNullOrBlank()) {
         val action = Intent(context, VehicleActionReceiver::class.java).setAction(target)
           .putExtra("issuedAt", now)
-        val pendingAction = PendingIntent.getBroadcast(context, id.hashCode(), action,
-          PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val pendingAction = if (content.openForUnlock && target.startsWith("ride-prompt:unlock:")) {
+          PendingIntent.getActivity(context, id.hashCode(), action.setClass(context, ForegroundUnlockActivity::class.java), flags)
+        } else PendingIntent.getBroadcast(context, id.hashCode(), action, flags)
         builder.addAction(NotificationCompat.Action.Builder(R.drawable.velunivo_navigation, title, pendingAction)
           .setAuthenticationRequired(true).build())
       }
@@ -96,7 +101,7 @@ private object Updates {
     }
     manager.notify(id.hashCode(), builder.build())
     pending.remove(id)?.let(handler::removeCallbacks)
-    if (!old) {
+    if (!old && content.expiresAt == null) {
       val reminder = Runnable { publish(context, id, content, true) }
       pending[id] = reminder
       handler.postDelayed(reminder, (30000 - age).coerceIn(1, 60000))
@@ -120,6 +125,25 @@ class VehicleActionReceiver : BroadcastReceiver() {
     if ((System.currentTimeMillis() - intent.getLongExtra("issuedAt", 0L)) !in 0L..30000L) return
     if ((context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isDeviceLocked) return
     dispatch?.invoke(target)
+  }
+}
+
+// The only entry is the explicit immutable notification action. Bring the
+// existing task forward without exposing a command in the public navigation URL.
+// JS rechecks foreground state and the authenticated connection before writing.
+class ForegroundUnlockActivity : android.app.Activity() {
+  override fun onCreate(savedInstanceState: android.os.Bundle?) {
+    super.onCreate(savedInstanceState)
+    try {
+      val target = intent.action ?: return
+      if (savedInstanceState != null || !target.startsWith("ride-prompt:unlock:")) return
+      if ((System.currentTimeMillis() - intent.getLongExtra("issuedAt", 0L)) !in 0L..30000L) return
+      if ((getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isDeviceLocked) return
+      val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+      launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      startActivity(launch)
+      VehicleActionReceiver.dispatch?.invoke(target)
+    } finally { finish() }
   }
 }
 
