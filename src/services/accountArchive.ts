@@ -48,7 +48,7 @@ export async function requireAccount(status: AccountStatus) {
 }
 
 export async function syncAccountArchive(status: AccountStatus, progress = (_fraction:number)=>{},
-    failed?:(category:ArchiveKind,reason:unknown)=>void,stage?:(step:SyncStep)=>void) {
+    failed?:(category:ArchiveKind,reason:unknown)=>void,stage?:(step:SyncStep)=>void,onSkipped?:(count:number)=>void) {
   if (sharingBinding !== status.binding) { published.clear(); sharingBinding = status.binding; }
   const done = new Map<ArchiveKind, number>();
   if (!status.signedIn || !status.canSync || !status.account || !status.binding) return done;
@@ -72,7 +72,8 @@ export async function syncAccountArchive(status: AccountStatus, progress = (_fra
         const revision=await syncRideHistory(status.binding,enabled,async()=>{
           await requireAccount(status);
           if(!await enabled())throw new Error('403');
-        },f=>progress((index+f)/selected.length),phase=>stage?.({category,stage:phase}));
+        },f=>progress((index+f)/selected.length),phase=>stage?.({category,stage:phase}),onSkipped);
+        if(revision===0)continue;
         if(!revision)stage?.({category});
         if(revision){
           done.set(category,revision);

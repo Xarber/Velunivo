@@ -60,23 +60,31 @@ async function unpack(data:RemoteHistory['data']){
 export async function syncIndexedRideHistory(io:RideTransport,
   snapshot:(progress:(part:number)=>void,attempt:number)=>Promise<LocalHistory>,
   guard:()=>Promise<void>,progress:(part:number)=>void=()=>{},
-  useLegacy?:(data:AccountArchive|null)=>Promise<boolean>){
+  useLegacy?:(data:AccountArchive|null)=>Promise<boolean>,
+  onSkipped?:(count:number)=>void){
   let high=0;
   const report=(part:number)=>{if(part>high){high=part;progress(part);}};
   return retryAccountConflict(async attempt=>{
     await guard();
     const {revision,data}=await io.read();
     if(data===null?revision!==0:!validRevision(revision))throw new Error('502');
-    if(data?.schema!==2&&await useLegacy?.(data))return;
     const {entries,legacy}=await unpack(data);
+    // Even a small library can be incomplete. Never use a whole-archive
+    // replacement if any of the local recordings need protection.
     const local=await snapshot(f=>report(f*.25),attempt);
+    if(!local.incomplete?.size&&data?.schema!==2&&await useLegacy?.(data))return;
     const complete=(value:number)=>{
-      // Only after every healthy ride has synced. Never replace a remote ride,
-      // delete a local one, or publish aggregates from a partial library.
-      if(local.incomplete?.size)throw new Error('incomplete-rides');
+      if(local.incomplete?.size)onSkipped?.(local.incomplete.size);
+      report(1);
       return value;
     };
-    if(!data&&!local.entries.size&&local.incomplete?.size)throw new Error('incomplete-rides');
+    if(local.incomplete?.size&&!local.entries.size&&[...entries.keys()].every(id=>local.incomplete!.has(id))){
+      // No eligible data. In particular do not replace a missing index with
+      // an empty one or treat this category as a completed transfer.
+      await guard();
+      local.check();
+      return complete(0);
+    }
     const ids=[...new Set([...local.entries.keys(),...entries.keys()])].sort();
     const result:RideIndex={schema:2,category:'recorded-rides',items:[]};
     let changed=data?.schema!==2,available:Set<string>|undefined;

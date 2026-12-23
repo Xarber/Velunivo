@@ -2,8 +2,8 @@ export interface DataStorage {getAllKeys():Promise<readonly string[]>;multiGet(k
 export const transferableKey=(key:string)=>['exploration-progress-v1','scratch-map-v1','sync-setting-edits-v1','vehicles-v1','profile-v1','places-v1','navigation-v1','ui-language-v1','bluetooth-preferences-v1','routes-v1','route-library-ids-v2','ride-history-ids-v1'].includes(key)||/^(route-library-v2:|ride-summary-v1:|ride-samples-v1:)/.test(key);
 /** Validate/build everything first. Recover a partial storage write without touching credentials or unrelated keys. */
 export async function commitDataEntries(storage:DataStorage,entries:[string,string][],
-  scope?:(key:string)=>boolean,guard?:()=>Promise<void>,localRevisions=false){
+  scope?:(key:string)=>boolean,guard?:()=>Promise<void>,localRevisions:boolean|'cleanup'=false){
  // Only the internal per-ride transaction may commit generated revisions.
  // External backups are restricted to transferableKey, including on rollback.
- const accepts=(key:string)=>(transferableKey(key)||localRevisions&&key==='automatic-sync-revisions-v1')&&(!scope||scope(key));
+ const accepts=(key:string)=>(transferableKey(key)||localRevisions&&key==='automatic-sync-revisions-v1'||localRevisions==='cleanup'&&['sync-entity-edits-v1','account-ride-cache-v2'].includes(key))&&(!scope||scope(key));
  const keys=(await storage.getAllKeys()).filter(accepts),rollback=await storage.multiGet(keys),nextKeys=new Set(entries.map(([key])=>key));if(entries.some(([key])=>!accepts(key)))throw new Error('Invalid backup storage key.');await guard?.();try{await storage.multiSet(entries);await storage.multiRemove(keys.filter(key=>!nextKeys.has(key)));}catch(error){await storage.multiRemove(entries.map(([key])=>key).filter(key=>!keys.includes(key)));await storage.multiSet(rollback.filter((pair):pair is readonly [string,string]=>pair[1]!==null).map(([key,value])=>[key,value]));throw error;}}

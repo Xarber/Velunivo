@@ -11,6 +11,8 @@ import {portableRide} from '../src/core/portableVehicleIds';
 import type {BackupRide} from '../src/core/dataTransfer';
 import type {AccountArchive} from '../src/core/accountArchive';
 import type {ItemRevision} from '../src/core/automaticSync';
+import {discardIncompleteRide,inspectIncompleteRides} from '../src/core/incompleteRides';
+import {readSyncReceipt,writeSyncReceipt} from '../src/core/syncReceipt';
 import {commitDataEntries} from '../src/core/dataStorage';
 
 const noop=async()=>{};
@@ -207,20 +209,24 @@ test('valid historical rides with nonstandard chunk sizes transfer without chang
  assert.equal(original.summary.chunks,1);
 });
 
-test('missing local ride protects both copies, allows complete rides to sync and never publishes a false success',async()=>{
+test('a partial pass protects both copies, reports the skipped count and returns the committed revision',async()=>{
  const local=fakeLocal(makeRide()),other=await packed(makeRide(5,'missing')),r=remote(index(other.entry),2);
  local.items.set('ride-history-ids-v1',JSON.stringify([id,'missing']));
  local.items.set('ride-summary-v1:missing','not-readable');
  local.io.edits['ride:missing']={modifiedAt:900,deleted:true};
  local.io.allowPartial=true;
- await assert.rejects(syncIndexedRideHistory(r.io,local.open,noop),/incomplete-rides/);
+ const counts:number[]=[];
+ const synced=await syncIndexedRideHistory(r.io,local.open,noop,undefined,undefined,count=>counts.push(count));
+ assert.equal(synced,3);
+ assert.deepEqual(counts,[1]);
  const saved=await r.io.read();
  assert.equal(saved.revision,3);
  assert.equal((saved.data as RideIndex).items.length,2);
  assert.deepEqual((saved.data as RideIndex).items.find(x=>x.id==='missing'),other.entry);
  assert.equal(local.items.get('ride-summary-v1:missing'),'not-readable');
  assert.equal(local.applied(),0);
- await assert.rejects(syncIndexedRideHistory(r.io,local.open,noop),/incomplete-rides/);
+ assert.equal(await syncIndexedRideHistory(r.io,local.open,noop,undefined,undefined,count=>counts.push(count)),3);
+ assert.deepEqual(counts,[1,1]);
  assert.equal((await r.io.read()).revision,3);
 });
 
@@ -248,4 +254,78 @@ test('an unrelated setting or place edit does not invalidate a ride snapshot',as
  assert.equal(rideEditEpoch(),rides+1);
  refreshAppData();
  assert.equal(rideEditEpoch(),rides+2);
+});
+
+test('small incomplete stores do not fall back to whole-archive writes and never create an empty revision',async()=>{
+ const local=fakeLocal(makeRide()),r=remote();
+ local.io.allowPartial=true;
+ local.items.delete('ride-samples-v1:sample:1');
+ let skipped=0,progress=0;
+ const result=await syncIndexedRideHistory(r.io,local.open,noop,value=>{progress=value;},async()=>true,n=>{skipped=n;});
+ assert.equal(result,0);assert.equal(progress,1);assert.equal(skipped,1);
+ assert.deepEqual(await r.io.read(),{revision:0,data:null});
+});
+test('incomplete entries cannot turn failed account writes into a partial success',async()=>{
+ const local=fakeLocal(makeRide()),r=remote();
+ local.io.allowPartial=true;
+ local.items.set('ride-history-ids-v1',JSON.stringify([id,'lost']));
+ let reported=false;
+ r.io.write=async()=>{throw Error('503');};
+ await assert.rejects(syncIndexedRideHistory(r.io,local.open,noop,undefined,undefined,()=>{reported=true;}),/503/);
+ assert.equal(reported,false);
+});
+test('partial receipts retain date and count, old full receipts still load and invalid dates are ignored',()=>{
+ assert.deepEqual(readSyncReceipt('123',456),{last:123,skipped:0});
+ assert.equal(writeSyncReceipt({last:123,skipped:0}),'123');
+ assert.deepEqual(readSyncReceipt(writeSyncReceipt({last:456,skipped:2}),456),{last:456,skipped:2});
+ for(const value of [null,'','{}','foo','-2','457','{"last":123,"skipped":-1}'])assert.equal(readSyncReceipt(value,456),undefined);
+});
+
+test('local fragment review ignores healthy, actively recording and legacy uneven blocks, and checks contents again',async()=>{
+ const {items,io:{storage}}=fakeLocal(makeRide());
+ const scan=()=>inspectIncompleteRides(storage,()=>{},()=>{});
+ assert.deepEqual(await scan(),[]);
+ const key='ride-samples-v1:sample:1',saved=items.get(key)!;
+ items.delete(key);
+ const [pending]=await scan();
+ assert.equal(pending.reason,'missing');
+ assert.equal(pending.bytes,Buffer.byteLength(items.get('ride-summary-v1:sample')!)+Buffer.byteLength(items.get('ride-samples-v1:sample:0')!));
+ items.set(key,saved);
+ await assert.rejects(discardIncompleteRide(storage,pending,()=>{}),/changed/);
+ assert.equal(items.get(key),saved);
+ items.set(key,'[]');assert.equal((await scan())[0].reason,'truncated');
+ items.set(key,'oops');assert.equal((await scan())[0].reason,'unreadable');
+ const old=makeRide(205);
+ items.set('ride-summary-v1:sample',JSON.stringify({...old.summary,status:'recording'}));
+ assert.deepEqual(await scan(),[]);
+ items.set('ride-summary-v1:sample',JSON.stringify({...old.summary,chunks:1}));
+ items.delete(key);items.set('ride-samples-v1:sample:0',JSON.stringify(old.samples));
+ assert.deepEqual(await scan(),[]);
+ items.delete('ride-summary-v1:sample');assert.equal((await scan())[0].reason,'summary');
+});
+
+test('local cleanup rolls back disk errors and cannot create a peer tombstone or erase a complete cloud ride',async()=>{
+ const fake=fakeLocal(makeRide()),{io:{storage},items}=fake;
+ items.set('ride-history-ids-v1',JSON.stringify([id,'missing']));
+ items.set('ride-samples-v1:missing:0','[{}]');
+ items.set('ride-samples-v1:missing2:0','retained');
+ const other={modifiedAt:456,hash:zero};
+ for(const k of [revisionKey,'sync-entity-edits-v1',rideCacheKey])
+   items.set(k,JSON.stringify({[key]:other,'ride:missing':{modifiedAt:123,hash:zero,deleted:true}}));
+ const scan=()=>inspectIncompleteRides(storage,()=>{},()=>{});
+ const [entry]=await scan(),before=new Map(items);
+ await assert.rejects(discardIncompleteRide(storage,entry,()=>{throw Error('active ride');}),/active ride/);
+ assert.deepEqual(items,before);
+ fake.fail();await assert.rejects(discardIncompleteRide(storage,entry,()=>{}),/disk full/);
+ assert.deepEqual(items,before);
+ await discardIncompleteRide(storage,entry,()=>{});
+ assert.equal(items.get('ride-samples-v1:missing2:0'),'retained');
+ assert.equal(items.has('ride-samples-v1:missing:0'),false);
+ assert.deepEqual(JSON.parse(items.get('ride-history-ids-v1')!),[id]);
+ for(const k of [revisionKey,'sync-entity-edits-v1',rideCacheKey])assert.deepEqual(JSON.parse(items.get(k)!),{[key]:other});
+ const intact=await packed(makeRide(10,'missing')),r=remote(index(intact.entry),1);
+ for(const [k,v] of intact.blocks)r.files.set(k,v);
+ await syncIndexedRideHistory(r.io,fake.open,noop);
+ assert.equal(JSON.parse(items.get('ride-summary-v1:missing')!).samples,10);
+ assert.deepEqual(await scan(),[]);
 });

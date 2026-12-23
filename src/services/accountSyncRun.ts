@@ -8,13 +8,14 @@ import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import {syncScooterPairings} from './accountPairings';
 import {isRideLocked} from './rideLock';
 import {diagnostic} from '../core/diagnosticEvents';
+import {readSyncReceipt,writeSyncReceipt,type SyncReceipt} from '../core/syncReceipt';
 import {syncFailure,type SyncFailure,type SyncStep} from '../core/accountSyncStatus';
 
 const key=(account:string)=>'account-sync-success-v1:'+account;
 const listeners=new Set<()=>void>();
 const finished=new Set<(error?:unknown)=>void>();
-const results=new Map<string,number>();
-type State=SyncStep&{running:boolean;account?:string;progress?:number;error?:string;at?:number;last?:number};
+const results=new Map<string,SyncReceipt>();
+type State=SyncStep&{running:boolean;account?:string;progress?:number;error?:string;at?:number;last?:number;skipped?:number};
 let state:State={running:false},pending:Promise<void>|undefined;
 function set(value:State){state=value;for(const listener of listeners)listener();}
 export const accountSyncState=()=>state;
@@ -24,9 +25,12 @@ export function subscribeAccountSync(listener:()=>void){
 export function observeAccountSync(listener:(error?:unknown)=>void){
   finished.add(listener);return ()=>{finished.delete(listener);};
 }
+export async function lastSyncReceipt(account:string){
+  const raw=await AsyncStorage.getItem(key(account));
+  return results.get(account)??readSyncReceipt(raw);
+}
 export async function lastAccountSync(account:string){
-  const time=Number(await AsyncStorage.getItem(key(account)));
-  return results.get(account)??(Number.isFinite(time)&&time>0&&time<=Date.now()?time:undefined);
+  return (await lastSyncReceipt(account))?.last;
 }
 export function canRunAccountSync(){
   return !isRideLocked()&&AppState.currentState!=='background'&&
@@ -62,14 +66,14 @@ async function run(expectedAccount?:string){
     }
     account=status.account;
     show({},0);
-    let ridesFailed=false;
+    let ridesFailed=false,skipped=0;
     const synced=await syncAccountArchive(status,portion=>show(step,portion*.8),
       (category,error)=>{
         const issue=syncFailure(error,{...step,category},progress);
         diagnostic('account-sync','category-failed',issue);
         failure??=issue;
         if(category==='recorded-rides')ridesFailed=true;
-      },next=>show(next,progress));
+      },next=>show(next,progress),count=>{skipped=count;});
     if(!canRunAccountSync())throw new Error('423');
     if(synced.has('vehicles')){
       show({category:'pairings'},.8);
@@ -77,15 +81,19 @@ async function run(expectedAccount?:string){
     }else clearPendingKeys();
     show({category:'summaries'},.85);
     // Never overwrite shared aggregates with a partial ride import.
-    const summaries=ridesFailed?0:await syncSummaries(status,synced.get('recorded-rides'));
+    const summaries=ridesFailed||skipped?0:await syncSummaries(status,synced.get('recorded-rides'));
     if(failure)throw new Error(failure.error);
-    if(!synced.size&&!summaries)throw new Error('disabled');
+    if(!synced.size&&!summaries){
+      if(skipped)step={category:'recorded-rides'};
+      throw new Error(skipped?'no-complete-rides':'disabled');
+    }
     show({stage:'finishing'},.95);
     await requireAccount(status);
-    const last=Date.now();
-    await AsyncStorage.setItem(key(account),String(last));
-    results.set(account,last);
-    set({running:false,account,last});
+    const receipt={last:Date.now(),skipped};
+    await AsyncStorage.setItem(key(account),writeSyncReceipt(receipt));
+    results.set(account,receipt);
+    if(skipped)diagnostic('account-sync','recordings-skipped',{count:skipped});
+    set({running:false,account,...receipt});
     for(const listener of finished)listener();
   }catch(error){
     const issue=syncFailure(error,step,progress);

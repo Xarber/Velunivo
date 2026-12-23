@@ -10,7 +10,7 @@ export type SyncFailure=SyncStep&{error:string;at?:number};
 // status/diagnostics. The failed category and operation are enough to retry.
 export function syncFailure(error:unknown,step:SyncStep,progress?:number):SyncFailure {
   const code=error instanceof Error?error.message:'';
-  const safe=/^[45]\d{2}$/.test(code)||['disabled','offline','reauthorize','incomplete-rides'].includes(code)?code:
+  const safe=/^[45]\d{2}$/.test(code)||['disabled','offline','reauthorize','incomplete-rides','no-complete-rides'].includes(code)?code:
     code==='This is not a valid Velunivo backup.'?'invalid':
     error instanceof Error&&(error.name==='AbortError'||error.name==='TimeoutError')?'timeout':'unknown';
   return {...step,error:safe,at:progress===undefined?undefined:Math.round(100*progress)};
@@ -23,6 +23,7 @@ export function syncFailureMessage(code:string){
     case '413':case '507':return 'Check available X-Center ID storage or reduce the selected data.';
     case '429':return 'Sync is temporarily limited. Velunivo will retry.';
     case '426':return 'Update Velunivo to sync this ride history.';
+    case 'no-complete-rides':return 'No complete rides to sync. Review the recordings on this device.';
     case 'incomplete-rides':return 'Complete rides synced. Incomplete recordings were kept on this device.';
     case '409':case '412':return 'The data changed during sync. Velunivo will retry.';
     case '422':case 'invalid':return 'Some data could not be verified. Your local copy was kept.';

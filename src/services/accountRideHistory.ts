@@ -14,7 +14,7 @@ import {exclusiveRideEdit,recordedRides,rideSamples} from './rideHistory';
 import {isRideLocked} from './rideLock';
 
 export async function syncRideHistory(binding:string,enabled:()=>Promise<boolean>,
-    guard:()=>Promise<void>,progress:(fraction:number)=>void,stage?:(phase:RideSyncStage)=>void){
+    guard:()=>Promise<void>,progress:(fraction:number)=>void,stage?:(phase:RideSyncStage)=>void,onSkipped?:(count:number)=>void){
   const active=async()=>{
     if(isRideLocked())throw new Error('423');
     if(!await enabled())throw new Error('403');
@@ -39,6 +39,6 @@ export async function syncRideHistory(binding:string,enabled:()=>Promise<boolean
       // Retain interoperability with older clients for small histories.
       const remaining=1_400_000-(old?accountArchiveBytes(old):0);
       return remaining>0&&await estimateArchiveBytes('recorded-rides',remaining)<remaining;
-    });
+    },onSkipped);
   }finally{if(edited)refreshAppData();}
 }
