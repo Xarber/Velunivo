@@ -65,6 +65,7 @@ import { ExternalNavigation } from '../../core/externalMaps';
 import GlassSurface from '../../components/GlassSurface';
 import { useLocation } from '../../services/useLocation';
 import Brand from '../../components/Brand';
+import RideWeather from '../../components/RideWeather';
 import VehicleTelemetryPanel from '../../components/VehicleTelemetryPanel';
 import RideDashboard from '../../components/RideDashboard';
 import { useHeading } from '../../services/useHeading';
@@ -89,7 +90,7 @@ import { Coord, Fix, Route } from '../../core/types';
 function Awake() { useScreenWake(); return null; }
 export default function Explore() {
   const focused=useIsFocused();
-  const p = usePalette(), { height, width } = useWindowDimensions();
+  const p = usePalette(), { height, width, fontScale } = useWindowDimensions();
 
   const landscape=width>height;const wide = width >= 700||landscape, insets = useSafeAreaInsets();
   const [panelOpen, setPanelOpen] = useState(false);
@@ -322,7 +323,11 @@ export default function Explore() {
       <MapControls onSearch={!active?openPlanner:undefined} onSettings={active?()=>router.push('/settings'):undefined} top={active?insets.top+(landscape?230:162):Math.max(insets.top+110,headerTop+154)} right={16+webRight} follow={follow} compass={navigationOptions.compass} tilted={navigationOptions.tilted} overview={overview} resume={resumeFollowing} toggleCompass={()=>updateNavigationOptions({compass:!navigationOptions.compass})} toggleTilt={()=>updateNavigationOptions({tilted:!navigationOptions.tilted})} onOverview={selected && active?showOverview:undefined} />
 
     </View>
-    {!active && <View pointerEvents="box-none" style={[s.header, { top: headerTop, left: 16 + webLeft, right:16+webRight }]}><GlassSurface style={s.brandCard}><Brand /></GlassSurface></View>}
+    {!active && <View pointerEvents="box-none" style={[s.header, { top: headerTop, left: 16 + webLeft, right:16+webRight }]}>
+      <GlassSurface style={s.brandCard}><Brand compact={width-webLeft-webRight<170+125*fontScale}/></GlassSurface>
+      {!picking && <RideWeather fix={live.fix} kind={profile.kind} miles={navigationOptions.unit==='mi'} now={now}
+        focused={focused && ready} top={headerTop} capture={process.env.EXPO_PUBLIC_CAPTURE_FIXTURES==='1' && !!capture}/>}
+    </View>}
     <NativeTabSafeOverlay onHeight={setOverlayHeight}><GroupCameraPreview active={active} right={12+webRight} bottom={wide?16:(visiblePanelHeight??176)+24}/>
       {previewPin && <View style={{position:'absolute',bottom:195,left:12}}><Button title={t("Back to Where to")} icon="search" onPress={openPlanner} /></View>}
       {picking && <View style={{ position: 'absolute', bottom: 12, left: 12 }}><Button title={t("Cancel map selection")} secondary onPress={() => { setPicking(null); setPlanner(true); }} /></View>}
@@ -381,4 +386,4 @@ export default function Explore() {
 
   </SafeAreaView>}</TripSharing>;
 }
-const s = StyleSheet.create({ header: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 12, justifyContent: 'space-between' }, brandCard: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, boxShadow: '0 3px 16px #00000020' }, floatingPanel: { position: 'absolute', borderRadius: 26, overflow: 'hidden', boxShadow: '0 8px 32px #00000030' }, brand: { fontSize: 26, letterSpacing: -1.3, fontWeight: '800' }, round: { height: 46, width: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }, mapBadge: { position: 'absolute', right: 16, top: 16, padding: 10, borderRadius: 12, flexDirection: 'row', gap: 8, alignItems: 'center' }, recenter: { position: 'absolute', right: 12, top: 70, borderRadius: 14, padding: 12 }, metrics: { flexDirection: 'row', paddingVertical: 10 } });
+const s = StyleSheet.create({ header: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'flex-start' }, brandCard: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, boxShadow: '0 3px 16px #00000020' }, floatingPanel: { position: 'absolute', borderRadius: 26, overflow: 'hidden', boxShadow: '0 8px 32px #00000030' }, brand: { fontSize: 26, letterSpacing: -1.3, fontWeight: '800' }, round: { height: 46, width: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }, mapBadge: { position: 'absolute', right: 16, top: 16, padding: 10, borderRadius: 12, flexDirection: 'row', gap: 8, alignItems: 'center' }, recenter: { position: 'absolute', right: 12, top: 70, borderRadius: 14, padding: 12 }, metrics: { flexDirection: 'row', paddingVertical: 10 } });
