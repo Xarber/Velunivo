@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {Map as WebMap} from 'maplibre-gl';
 import {appleMapType,imagery,imageryInsertion,mapViewMode} from '../src/core/mapDisplay';
+import {routeStroke} from '../src/core/routeLayers';
 import {defaultProfile} from '../src/core/types';
 import {restorePreferences} from '../src/core/preferences';
 import {setWebImagery,terrainSource} from '../src/services/webImagery';
@@ -71,4 +72,17 @@ test('web hybrid terrain can switch repeatedly while preserving base, route, mar
   display(true,true);display(false,true);display(false,false);
   assert.equal(opacity,initialOpacity);
   assert.deepEqual(layers,base);assert.equal(sources.size,0);
+});
+
+test('only tilted imagery narrows the line and casing and doing so is reversible',()=>{
+  for(const renderer of ['mapkit','maplibre'] as const){
+    const road=routeStroke(false,false,renderer);
+    const aerial=routeStroke(true,true,renderer);
+    assert.ok(aerial.line>=3&&aerial.line<road.line);
+    assert.ok(aerial.outline>aerial.line&&aerial.outline<road.outline);
+    assert.equal(routeStroke(true,false,renderer),road);
+    assert.equal(routeStroke(false,true,renderer),road);
+    assert.equal(routeStroke(true,true,renderer),aerial);
+  }
+  assert.ok(routeStroke(true,true,'mapkit').line<routeStroke(true,true,'maplibre').line);
 });

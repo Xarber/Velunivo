@@ -1,6 +1,15 @@
 import { Coord, Route } from './types';
 import { routeLengths, pointAt } from './geo';
 export const ROUTE_WIDTH = 8;
+const standardStroke={line:ROUTE_WIDTH,outline:ROUTE_WIDTH+3};
+// Tilted imagery makes the near end of a ground overlay especially prominent.
+// Scale the casing with the route, including the return leg and recorded traces.
+const flyoverStroke={line:3.5,outline:5};
+const terrainStroke={line:5,outline:7};
+export function routeStroke(satellite:boolean,tilted:boolean,renderer:'mapkit'|'maplibre'){
+  if(!satellite||!tilted)return standardStroke;
+  return renderer==='mapkit'?flyoverStroke:terrainStroke;
+}
 export const ROUTE_GREEN = '#28DAB0';
 export const ROUTE_GRAY = '#A7AFBA';
 export function routeLayers(routes: Route[], selected: Route | null, completedMeters?: number, trace?: Coord[][],accent=ROUTE_GREEN) {

@@ -21,7 +21,7 @@ import {MapAreaSelection} from '../core/mapArea';
 import {useMapArea} from '../services/useMapArea';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
-import { routeLayers, ROUTE_WIDTH } from '../core/routeLayers';
+import { routeLayers, routeStroke } from '../core/routeLayers';
 import { useCameraTarget } from '../services/useCameraTarget';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as maplibregl from 'maplibre-gl';
@@ -97,6 +97,7 @@ function BrowserMap({ routes, selected, position, follow, onPick, traffic, start
   useEffect(() => { const m = map.current; if (!m || !loaded) return; if (follow || areaSelection) { m.dragRotate.disable(); m.touchZoomRotate.disableRotation(); m.keyboard.disableRotation(); if(areaSelection)m.touchPitch.disable();else m.touchPitch.enable(); } else { m.dragRotate.enable(); m.touchZoomRotate.enableRotation(); m.keyboard.enableRotation(); m.touchPitch.enable(); } }, [follow, loaded, areaSelection]);
   useEffect(() => {
     const m = map.current; if (!m || !loaded) return;
+    const stroke=routeStroke(savedMapOptions.satellite,tilted,'maplibre');
     const paths = routeLayers(routes, selected, completedMeters, trace,peoplePalette.accentDark);
     const wanted = new Set(paths.map(r => `ride-${r.id}`));
     for (const layer of m.getStyle().layers ?? []) if (layer.id.startsWith('ride-') && !wanted.has(layer.id.replace(/-outline$/, ''))) m.removeLayer(layer.id);
@@ -106,14 +107,19 @@ function BrowserMap({ routes, selected, position, follow, onPick, traffic, start
       const source = m.getSource(id) as maplibregl.GeoJSONSource | undefined;
       if (source) source.setData(data); else {
         m.addSource(id, { type: 'geojson', data });
-        m.addLayer({ id: `${id}-outline`, type: 'line', source: id, paint: { 'line-color': r.outline, 'line-width': ROUTE_WIDTH + 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
-        m.addLayer({ id, type: 'line', source: id, paint: { 'line-color': r.color, 'line-width': ROUTE_WIDTH }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+        m.addLayer({ id: `${id}-outline`, type: 'line', source: id, paint: { 'line-color': r.outline, 'line-width': stroke.outline }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+        m.addLayer({ id, type: 'line', source: id, paint: { 'line-color': r.color, 'line-width': stroke.line }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
       }
       m.setPaintProperty(id,'line-color',r.color);m.setPaintProperty(`${id}-outline`,'line-color',r.outline);
+      // Reuse the active route sources when imagery or pitch changes.
+      if(m.getPaintProperty(id,'line-width')!==stroke.line){
+        m.setPaintProperty(id,'line-width',stroke.line);
+        m.setPaintProperty(`${id}-outline`,'line-width',stroke.outline);
+      }
       // Existing sources must be moved too when the rider switches candidates.
       m.moveLayer(`${id}-outline`); m.moveLayer(id);
     }
-  }, [routes, selected, loaded, completedMeters, trace,peoplePalette.accentDark]);
+  }, [routes, selected, loaded, completedMeters, trace,peoplePalette.accentDark,savedMapOptions.satellite,tilted]);
   useEffect(() => {
     const m = map.current; if (!m || !loaded) return;
     if (selected && !follow && (!navigating || overview)) { const [w, s, e, n] = routeBounds(selected.coordinates); m.jumpTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 } }); m.fitBounds([[w, s], [e, n]], { padding: fitPadding || 24, duration: 400, maxZoom: 17, bearing: 0, pitch: tilted ? 50 : 0 }); }

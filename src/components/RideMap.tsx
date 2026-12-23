@@ -18,7 +18,7 @@ import {useGroupRide} from '../groups/GroupProvider';
 import GroupPin from './GroupPin';
 import {useMapArea} from '../services/useMapArea';
 import {t} from '../i18n/core';
-import { routeLayers, ROUTE_WIDTH } from '../core/routeLayers';
+import { routeLayers, routeStroke } from '../core/routeLayers';
 import { useCameraTarget } from '../services/useCameraTarget';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Text from './LocalizedText';
@@ -66,13 +66,14 @@ function DeviceMap({ routes, selected, position, follow, onPick, traffic, startP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraTarget]);
   const [w, s, e, n] = useMemo(()=>selected ? routeBounds(selected.coordinates) : initial.coordinate?[initial.coordinate[0]-.01,initial.coordinate[1]-.01,initial.coordinate[0]+.01,initial.coordinate[1]+.01]:[-100,-50,100,50],[selected,initial.coordinate]);
+  const stroke=routeStroke(cosmetic.satellite,tilted,'mapkit');
   const paths=useMemo(()=>routeLayers(routes,selected,completedMeters,trace,p.accentDark),[routes,selected,completedMeters,trace,p.accentDark]);
   if(!initial.ready)return <View style={{flex:1,backgroundColor:p.bg}}/>;
   return <MapView onRegionChange={region=>{updateBearing();if(scratchContext||transit)setScratchBounds([region.longitude-region.longitudeDelta/2,region.latitude-region.latitudeDelta/2,region.longitude+region.longitudeDelta/2,region.latitude+region.latitudeDelta/2]);}} onLayout={event=>{const {width,height}=event.nativeEvent.layout;setViewport(old=>old.width===width&&old.height===height?old:{width,height});if(scratchContext||transit)void map.current?.getMapBoundaries().then(b=>setScratchBounds([b.southWest.longitude,b.southWest.latitude,b.northEast.longitude,b.northEast.latitude])).catch(()=>{});}} onRegionChangeComplete={region=>{setScratchBounds([region.longitude-region.longitudeDelta/2,region.latitude-region.latitudeDelta/2,region.longitude+region.longitudeDelta/2,region.latitude+region.latitudeDelta/2]);reportArea();updateBearing();}} onPanDrag={onPan} onTouchStart={onPan} onTouchMove={onPan} onTouchEnd={onPan} ref={map} style={{ flex: 1 }} mapPadding={follow ? followPadding || fitPadding : { top: 0, bottom: 0, left: 0, right: 0 }} showsCompass={false} showsTraffic={traffic} mapType={appleMapType(cosmetic.satellite,tilted,transit)} showsPointsOfInterests showsBuildings showsUserLocation={false} pitchEnabled={!areaSelection} rotateEnabled={!follow&&!areaSelection} onMapReady={() => { setReady(true); fit(); }} legalLabelInsets={{ top: 120, left: 12, right: 12, bottom: fitPadding?.bottom || 45 }} initialRegion={{ latitude: (s + n) / 2, longitude: (w + e) / 2, latitudeDelta: Math.max(.005, (n - s) * 1.5), longitudeDelta: Math.max(.005, (e - w) * 1.5) }} onPress={ev => onPick?.([ev.nativeEvent.coordinate.longitude, ev.nativeEvent.coordinate.latitude],scratch.geometry.resolution)}>
     {transit&&<TransitOverlay data={transitLines}/> }
     <NativeScratchOverlay geometry={scratch.geometry} opacity={scratch.opacity} loop={scratch.glowLoop} onPick={onScratchTile}/>
     {/* Apple traffic uses the native road layer. A duplicate raster tile sits above MapKit polylines regardless of zIndex. */}
-    {paths.flatMap((r,i) => [<Polyline key={`${r.id}-outline`} zIndex={100+i*2} coordinates={nativeCoordinates(r.coordinates)} strokeColor={r.outline} strokeWidth={ROUTE_WIDTH + 3} />, <Polyline key={r.id} zIndex={101+i*2} coordinates={nativeCoordinates(r.coordinates)} strokeColor={r.color} strokeWidth={ROUTE_WIDTH} />])}
+    {paths.flatMap((r,i) => [<Polyline key={`${r.id}-outline`} zIndex={100+i*2} coordinates={nativeCoordinates(r.coordinates)} strokeColor={r.outline} strokeWidth={stroke.outline} />, <Polyline key={r.id} zIndex={101+i*2} coordinates={nativeCoordinates(r.coordinates)} strokeColor={r.color} strokeWidth={stroke.line} />])}
     {(startPoint || selected?.coordinates[0]) && <Marker coordinate={point(startPoint || selected!.coordinates[0])} title={t("Start")} pinColor={p.accentLight} />}
     {(endPoint || selected?.coordinates.at(-1)) && <Marker coordinate={point(endPoint || selected!.coordinates.at(-1)!)} title={t("Destination")} />}
     {(planningStops??selected?.waypoints??[]).filter(s=>s.coordinate.every(Number.isFinite)).map((stop,i)=><Marker key={`stop-${i}`} coordinate={point(stop.coordinate)} title={`${t(`Stop ${i+1}`)} · ${stop.label}`} zIndex={100}><View style={{width:30,height:30,alignItems:'center',justifyContent:'center',backgroundColor:p.accentLight,borderWidth:3,borderColor:'#FFFFFF',borderRadius:15}}><Text style={{color:'#FFFFFF',fontWeight:'800'}}>{i+1}</Text></View></Marker>)}
