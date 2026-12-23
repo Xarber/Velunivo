@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Linking,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {Linking,Platform,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {Ionicons,MaterialCommunityIcons as Symbols} from '@expo/vector-icons';
 import type {RideConditions,RideGrade,RideOutlook,VehicleKind,WeatherFactor} from '../core/rideWeather';
 import type {Forecast, Sky} from '../core/weatherForecast';
 import {languageTag,t} from '../i18n/core';
 import Text from './LocalizedText';
 import PressMotion from './PressMotion';
+import MotionView from './MotionView';
 import {usePalette} from './ui';
 
 type SymbolName=keyof typeof Symbols.glyphMap;
@@ -57,28 +58,48 @@ export function WeatherGlyph({reading,size=26,stale=false}:{reading?:RideConditi
   </View>;
 }
 
+export function WeatherHero({next,kind,stale,sample}:{next:RideConditions;kind:VehicleKind;stale:boolean;sample:boolean}){
+  const p=usePalette();
+  const grade=gradeColors(p.dark,stale?'unknown':next.grade);
+  const title=weatherTitle(next);
+  const sub=[sample?t('Sample forecast'):stale?t('Cached forecast'):'',t('Next 3 hours'),weatherDetail(next)].filter(Boolean).join(' · ');
+  const name=[t('Ride weather'),t(kind==='escooter'?'E-scooter':'E-bike'),title,sub].join(', ');
+  return <View style={s.hero} accessible accessibilityRole="header" accessibilityLabel={name}>
+    <Symbols name={weatherIcon(next)} size={32} color={grade}/>
+    <View style={{flex:1,gap:3}}>
+      <Text style={[s.title,{color:p.text}]} translate={false}>{title}</Text>
+      <Text style={[s.caption,{color:p.text}]} translate={false}>{sub}</Text>
+    </View>
+  </View>;
+}
+
 function range(lo:number|undefined,hi:number|undefined,miles:boolean){
   if(lo===undefined || hi===undefined)return '—';
   const temp=(n:number)=>Math.round(miles?n*1.8+32:n);
   const a=temp(lo), b=temp(hi);
   return (a===b?String(a):a+'–'+b)+(miles?'°F':'°C');
 }
+
 function Metrics({reading,miles}:{reading:RideConditions;miles:boolean}){
   const p=usePalette();
   const speed=(n:number)=>Math.round(miles?n/1.609344:n)+(miles?' mph':' km/h');
   const metrics:[SymbolName,string,string][]=[];
+  if(reading.low!==undefined)metrics.push(['thermometer',t('Temperature'),range(reading.low,reading.high,miles)]);
   if(reading.chance!==undefined)metrics.push(['water-outline',t('Rain chance'),Math.round(reading.chance)+'%']);
-  if(reading.rain!==undefined && (reading.rain>0 || reading.chance===undefined)){
+  else if(reading.rain!==undefined){
     const mm=reading.rain;
     const value=miles?(mm>0&&mm<.254?'<0.01':(mm/25.4).toFixed(2))+' in':(mm>0&&mm<.1?'<0.1':mm.toFixed(1))+' mm';
     metrics.push(['weather-rainy',t('Precipitation'),value]);
   }
-  if(reading.wind!==undefined)metrics.push(['weather-windy',t('Wind'),speed(reading.wind)]);
-  if(reading.gust!==undefined)metrics.push(['windsock',t('Gusts'),speed(reading.gust)]);
+  // Summarize the relevant wind reading. A provider with gusts may have
+  // forecast lower wind than the other provider, which gives only a mean.
+  if(reading.gust!==undefined && (reading.factor==='gust' || reading.wind===undefined)){
+    metrics.push(['windsock',t('Gusts'),t('Gusts')+' '+speed(reading.gust)]);
+  }else if(reading.wind!==undefined)metrics.push(['weather-windy',t('Wind'),speed(reading.wind)]);
   if(!metrics.length)return null;
   return <View style={s.metrics}>
     {metrics.map(([icon,name,value])=><View key={name} accessible accessibilityLabel={name+' '+value} style={s.measure}>
-      <View style={s.field}><Symbols name={icon} color={p.accent} size={16}/><Text translate={false} style={[s.caption,{color:p.text}]}>{name}</Text></View>
+      <Symbols name={icon} color={p.accent} size={18}/>
       <Text translate={false} style={[s.measurement,{color:p.text}]}>{value}</Text>
     </View>)}
   </View>;
@@ -93,7 +114,9 @@ function Hourly({outlook,miles}:{outlook:RideOutlook;miles:boolean}){
   const chosen=hours.some(row=>row.at===picked)?picked:current;
   const idx=Math.max(0,hours.findIndex(h=>h.at===chosen));
   const selected=hours[idx];
-  const hourWidth=Math.ceil(70*Math.max(1,fontScale));
+  const minWidth=61*Math.max(1,fontScale);
+  const columns=Math.max(1,Math.floor(width/minWidth));
+  const hourWidth=width?width/columns:minWidth;
   const strip=useRef<ScrollView>(null);
   const language=languageTag();
   const hourFormatter=useMemo(()=>new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),[language]);
@@ -102,44 +125,49 @@ function Hourly({outlook,miles}:{outlook:RideOutlook;miles:boolean}){
     return row.at===current?t('Now'):hourFormatter.format(row.at)+(row.tomorrow?' +1':'');
   };
   useEffect(()=>{
-    if(width>0)strip.current?.scrollTo({x:Math.max(0,idx*hourWidth-(width-hourWidth)/2),animated:false});
-  },[idx,width,hourWidth]);
-  return <View style={s.stack}>
+    if(width>0)strip.current?.scrollTo({x:Math.max(0,(idx-Math.floor(columns/2))*hourWidth),animated:false});
+  },[idx,width,hourWidth,columns]);
+  const color=p.dark?'#C1D0D6':'#475F6B';
+  const selectedDescription=selected.sky?t(descriptions[selected.sky]):'';
+  return <View>
     <View style={s.between}>
-      <View style={{flex:1}}>
+      <View style={s.date}>
         <Text style={[s.section,{color:p.text}]}>Today</Text>
-        <Text translate={false} style={[s.caption,{color:p.text}]}>{range(outlook.low,outlook.high,miles)}</Text>
+        <Text translate={false} style={[s.caption,{color}]}>{range(outlook.low,outlook.high,miles)}</Text>
       </View>
       {[-1,1].map(delta=>{
         const target=hours[idx+delta];
         return <PressMotion key={delta} accessibilityRole="button" disabled={!target}
           accessibilityLabel={t(delta<0?'Previous hour':'Next hour')} onPress={()=>pick(target.at)} style={s.arrow}>
-          <Ionicons name={delta<0?'chevron-back':'chevron-forward'} size={19} color={target?p.text:p.muted}/>
+          <Ionicons name={delta<0?'chevron-back':'chevron-forward'} size={18} color={target?p.text:p.muted}/>
         </PressMotion>;
       })}
     </View>
-    <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator onLayout={e=>setWidth(e.nativeEvent.layout.width)}
-      contentContainerStyle={{paddingBottom:6}}>
+    <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} onLayout={e=>setWidth(e.nativeEvent.layout.width)}
+      contentContainerStyle={{paddingVertical:3}}>
       {hours.map((row,index)=>{
         const title=label(index);
         const temp=range(row.low,row.high,miles);
-        const focused=idx===index;
+        const focused=picked===row.at;
+        const sky=weatherIcon({...row,factor:row.factor==='rain'?'rain':undefined});
+        const isCurrent=row.at===current;
         const accessibility=[row.tomorrow?t('Tomorrow'):'',title,temp,weatherTitle(row),weatherDetail(row)].filter(Boolean).join(', ');
-        return <PressMotion key={row.at} onPress={()=>pick(row.at)} accessibilityRole="button"
+        return <PressMotion key={row.at} onPress={()=>pick(focused?undefined:row.at)} accessibilityRole="button"
           accessibilityLabel={accessibility} accessibilityState={{selected:focused}}
-          style={[s.hour,{width:hourWidth,backgroundColor:focused?p.accent+'1C':'transparent',borderColor:focused?p.accent:'transparent'}]}>
-          <Text translate={false} style={[s.caption,{color:p.text,fontWeight:focused?'800':'500'}]}>{title}</Text>
-          <WeatherGlyph size={23} reading={row}/>
+          {...(Platform.OS==='web'?{'aria-pressed':focused}:{})}
+          style={[s.hour,{width:hourWidth,backgroundColor:focused?p.accent+'1C':'transparent'}]}>
+          <Text translate={false} style={[s.caption,{color:isCurrent?p.accent:color,fontWeight:isCurrent?'800':'500'}]}>{title}</Text>
+          <Symbols name={sky} size={23} color={row.grade==='poor'?gradeColors(p.dark,'poor'):p.text}/>
           <Text translate={false} style={[s.caption,{color:p.text,fontWeight:'700',textAlign:'center'}]}>{temp}</Text>
         </PressMotion>;
       })}
     </ScrollView>
-    <View accessibilityLiveRegion="polite" style={s.stack}>
+    {selected.at===picked && <MotionView accessibilityLiveRegion="polite" style={[s.details,{backgroundColor:p.accent+'0F'}]}>
       <Text translate={false} style={[s.detail,{color:p.text}]}>
-        {[selected.tomorrow?t('Tomorrow'):'',hourFormatter.format(selected.at),weatherDetail(selected),weatherTitle(selected)].filter(Boolean).join(' · ')}
+        {[selected.tomorrow?t('Tomorrow'):'',hourFormatter.format(selected.at),selectedDescription,weatherTitle(selected)].filter(Boolean).join(' · ')}
       </Text>
       <Metrics reading={selected} miles={miles}/>
-    </View>
+    </MotionView>}
   </View>;
 }
 
@@ -148,67 +176,65 @@ const credits=[
   ['MET Norway','https://api.met.no/'],
   ['CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'],
 ];
-function Attribution({forecasts}:{forecasts:Forecast[]}){
+function Attribution({forecasts,notice,sample}:{forecasts:Forecast[];notice:string;sample:boolean}){
   const p=usePalette();
   const [error,setError]=useState(false);
+  const [showInfo,show]=useState(false);
+  const color=p.dark?'#C1D0D6':'#475F6B';
+  const link=([name,url]:string[])=><PressMotion accessibilityRole="link" key={name} style={s.credit} onPress={()=>void Linking.openURL(url).catch(()=>setError(true))}>
+    <Text translate={false} style={[s.caption,{color,textDecorationLine:'underline'}]}>{name}</Text>
+  </PressMotion>;
   return <View>
-    <Text style={[s.caption,{color:p.text}]}>Forecasts adapted from</Text>
-    <View style={s.credits}>{credits.map(([name,url],index)=>{
-      if(index<2 && !forecasts.some(row=>row.provider===(index===0?'openMeteo':'metNorway')))return null;
-      return <PressMotion accessibilityRole="link" key={name} style={s.credit} onPress={()=>void Linking.openURL(url).catch(()=>setError(true))}>
-        <Text translate={false} style={[s.caption,{color:p.text,textDecorationLine:'underline'}]}>{name}</Text>
-        <Ionicons name="open-outline" size={13} color={p.text}/>
-      </PressMotion>;
-    })}</View>
+    <View style={s.between}>
+      <View style={s.credits}>
+        {sample?<Text style={[s.caption,{color}]}>Sample forecast</Text>:forecasts.map(f=>link(credits[f.provider==='openMeteo'?0:1]))}
+      </View>
+      <PressMotion accessibilityRole="button" accessibilityLabel={t('Weather details')} style={s.arrow}
+        accessibilityState={{expanded:showInfo}} aria-expanded={showInfo} onPress={()=>show(!showInfo)}>
+        <Ionicons name={showInfo?'information-circle':'information-circle-outline'} size={21} color={color}/>
+      </PressMotion>
+    </View>
+    {showInfo && <MotionView style={{gap:7,paddingBottom:5}}>
+      <Text translate={false} style={[s.detail,{color:p.text}]}>{notice}</Text>
+      <Text style={[s.caption,{color:p.text}]}>Ride estimates use the strongest wind, rain and temperature extremes. Check local conditions.</Text>
+      {!sample && <View style={s.credits}>
+        <Text style={[s.caption,{color}]}>Data license</Text>
+        {link(credits[2])}
+      </View>}
+    </MotionView>}
     {error && <Text style={{color:p.text}}>Could not open link.</Text>}
   </View>;
 }
-export default function WeatherOverview({outlook,kind,miles,forecasts,stale,sample,loading}:{
-  outlook:RideOutlook;kind:VehicleKind;miles:boolean;forecasts:Forecast[];stale:boolean;sample:boolean;loading:boolean;
+export default function WeatherOverview({outlook,miles,forecasts,stale,sample,loading}:{
+  outlook:RideOutlook;miles:boolean;forecasts:Forecast[];stale:boolean;sample:boolean;loading:boolean;
 }){
   const p=usePalette();
   const next=outlook.next;
   const last=new Date(Math.min(...forecasts.map(f=>f.received))).toLocaleTimeString(languageTag(),{hour:'2-digit',minute:'2-digit'});
   const notice=sample?t('Sample forecast'):stale?t('Cached forecast'):loading?t('Updating forecast…'):next.incomplete?t('Some hours are incomplete'):next.disagree?t('Forecasts differ. Showing the less favorable outlook.'):next.compared?t('Two forecasts compared'):t('Limited comparison');
-  return <View style={s.body}>
-    <View style={s.stack}>
-      <View style={s.field}>
-        <Symbols name={kind==='escooter'?'scooter-electric':'bike'} size={18} color={p.text}/>
-        <Text translate={false} style={[s.detail,{color:p.text}]}>{[t('Next 3 hours'),t(kind==='escooter'?'E-scooter':'E-bike')].join(' · ')}</Text>
-      </View>
-      <View style={s.hero}>
-        <WeatherGlyph size={34} reading={next} stale={stale}/>
-        <View style={{flex:1,gap:3}}>
-          <Text style={[s.title,{color:gradeColors(p.dark,stale?'unknown':next.grade)}]} translate={false}>{weatherTitle(next)}</Text>
-          <Text translate={false} style={[s.detail,{color:p.text}]}>{[weatherDetail(next),range(next.low,next.high,miles)].filter(Boolean).join(' · ')}</Text>
-        </View>
-      </View>
-      <Metrics reading={next} miles={miles}/>
-      <Text translate={false} style={[s.caption,{color:p.text}]}>{[notice,sample?'':last].filter(Boolean).join(' · ')}</Text>
-    </View>
-    <View style={{backgroundColor:p.line,height:1}}/>
+  return <View>
+    <Metrics reading={next} miles={miles}/>
+    <View style={{backgroundColor:p.line,height:1,marginTop:12}}/>
     <Hourly outlook={outlook} miles={miles}/>
-    <Text style={[s.caption,{color:p.text}]}>Ride estimates use the strongest wind, rain and temperature extremes. Check local conditions.</Text>
-    {!sample && <Attribution forecasts={forecasts}/>}
+    <Attribution forecasts={forecasts} sample={sample} notice={[notice,sample?'':last].filter(Boolean).join(' · ')}/>
   </View>;
 }
 
 const s=StyleSheet.create({
   badge:{position:'absolute',right:-6,bottom:-4,width:17,height:17,borderRadius:9,borderWidth:1.5,alignItems:'center',justifyContent:'center'},
-  stack:{gap:10},
-  body:{gap:15},
-  between:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-  field:{flexDirection:'row',alignItems:'center',gap:5,flexWrap:'wrap'},
-  metrics:{flexDirection:'row',columnGap:12,rowGap:10,flexWrap:'wrap'},
-  measure:{flexGrow:1,flexBasis:80,gap:3},
-  measurement:{fontSize:15,fontWeight:'700',fontVariant:['tabular-nums']},
+  between:{flexDirection:'row',alignItems:'center'},
+  date:{flex:1,flexDirection:'row',alignItems:'baseline',gap:9,flexWrap:'wrap'},
+  metrics:{flexDirection:'row',columnGap:9,rowGap:7,flexWrap:'wrap',justifyContent:'space-between',paddingVertical:3},
+  measure:{flexDirection:'row',alignItems:'center',gap:4},
+  measurement:{fontSize:14,fontWeight:'600',fontVariant:['tabular-nums']},
   arrow:{width:44,minHeight:44,alignItems:'center',justifyContent:'center'},
-  hour:{borderWidth:1,borderRadius:18,alignItems:'center',paddingHorizontal:1,paddingVertical:9,gap:10},
-  section:{fontSize:19,fontWeight:'700'},
-  title:{fontSize:21,fontWeight:'800',letterSpacing:-.4},
+  hour:{borderRadius:15,alignItems:'center',paddingHorizontal:1,paddingVertical:8,gap:7},
+  section:{fontSize:17,fontWeight:'700'},
+  title:{fontSize:19,fontWeight:'800',letterSpacing:-.35},
   detail:{fontSize:14,fontWeight:'600',flexShrink:1},
   caption:{fontSize:13,fontWeight:'500',flexShrink:1},
-  hero:{flexDirection:'row',gap:16,alignItems:'center',paddingLeft:2},
-  credits:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',columnGap:16},
-  credit:{flexDirection:'row',alignItems:'center',gap:4,minHeight:44},
+  hero:{flex:1,flexDirection:'row',gap:12,alignItems:'center',paddingLeft:2,paddingVertical:3},
+  credits:{flex:1,flexDirection:'row',alignItems:'center',flexWrap:'wrap',columnGap:15},
+  credit:{justifyContent:'center',minHeight:44},
+  details:{gap:8,marginTop:6,marginBottom:2,padding:12,borderRadius:16},
 });

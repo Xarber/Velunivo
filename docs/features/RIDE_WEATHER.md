@@ -1,6 +1,6 @@
 # Ride weather
 
-In Explore, tap the weather symbol beside the Velunivo logo. The first tap offers a device-specific choice. Turn forecasts on or off later in **Settings → Privacy & data → Ride weather**. The map and trip planner remain mounted underneath the glass panel. Dismiss it with Close, an outside tap, Escape or the system Back action.
+In Explore, the Velunivo logo expands to include the weather symbol in one glass surface. Tap it for the outlook. The wordmark on web still opens the landing page. The first tap offers a device-specific choice. Turn forecasts on or off later in **Settings → Privacy & data → Ride weather**. The map and trip planner remain mounted underneath the glass panel. Dismiss it with Close, an outside tap, Escape or the system Back action.
 
 ## Reading the forecast
 
@@ -8,7 +8,7 @@ The icon combines a forecast symbol with a riding outlook for the next three hou
 
 The top section covers every hourly interval overlapping the next three elapsed hours. This includes part of a fourth hour when a departure falls between hours. Wind, gusts, chance of precipitation and precipitation amount are **peaks for one interval**, never sums or cumulative probabilities. The temperature range spans the source air temperatures. The rating includes apparent temperature when available. One source may report higher wind than the other source's gust forecast.
 
-The strip covers the entire day in the device time zone. Swipe back to earlier hours or use the arrow controls. Hours overlapping the next morning are added for late departures and marked +1. The selected hour has separate details. Past forecast values are estimates, not readings. Missing history in a single-provider response remains blank. The app follows the distance unit setting for wind, temperature and precipitation units.
+The strip covers the entire day in the device time zone. Swipe back to earlier hours or use the arrow controls. Hours overlapping the next morning are added for late departures and marked +1. Tap an hour to reveal its details and again to hide them. The information button reveals source comparison, receipt time and license information. Past forecast values are estimates, not readings. Missing history in a single-provider response remains blank. The app follows the distance unit setting for wind, temperature and precipitation units.
 
 ## Data flow and privacy
 
@@ -32,6 +32,6 @@ The strip covers the entire day in the device time zone. Swipe back to earlier h
 | Hourly precipitation or probability | ≥0.1 mm or ≥30% | ≥1.5 mm or ≥70% |
 | Conditions | Rain, fog | Thunder, snow, sleet, freezing rain |
 
-Insufficient temperature, wind or precipitation coverage prevents a favorable label. An adverse forecast still shows its warning. Differences of at least 5°C, 12 km/h, 1 mm or a wet/dry disagreement are flagged. The displayed time is the earliest receipt of contributing forecasts. The rating never starts, prevents or modifies a ride.
+Insufficient temperature, wind or precipitation coverage prevents a favorable label. An adverse forecast still shows its warning. Differences of at least 5°C, 12 km/h, 1 mm or a wet/dry disagreement are flagged. The time in Weather details is the earliest receipt of contributing forecasts. The rating never starts, prevents or modifies a ride.
 
 Forecasts are adapted from [Open-Meteo](https://open-meteo.com/en/docs) and [MET Norway](https://api.met.no/weatherapi/locationforecast/2.0/documentation) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use of the free Open-Meteo endpoint is limited to [non-commercial use within its quotas](https://open-meteo.com/en/terms). Reassess terms and capacity before commercial use or a large rollout. The native client identifies Velunivo and its project URL. Web uses its browser-supplied Origin under [MET Norway's terms](https://api.met.no/doc/TermsOfService).

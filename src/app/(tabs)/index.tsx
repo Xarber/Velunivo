@@ -324,8 +324,8 @@ export default function Explore() {
 
     </View>
     {!active && <View pointerEvents="box-none" style={[s.header, { top: headerTop, left: 16 + webLeft, right:16+webRight }]}>
-      <GlassSurface style={s.brandCard}><Brand compact={width-webLeft-webRight<170+125*fontScale}/></GlassSurface>
-      {!picking && <RideWeather fix={live.fix} kind={profile.kind} miles={navigationOptions.unit==='mi'} now={now}
+      {picking?<GlassSurface style={s.brandCard}><Brand/></GlassSurface>:<RideWeather fix={live.fix} kind={profile.kind}
+        compact={width-webLeft-webRight<148+124*fontScale} miles={navigationOptions.unit==='mi'} now={now}
         focused={focused && ready} top={headerTop} capture={process.env.EXPO_PUBLIC_CAPTURE_FIXTURES==='1' && !!capture}/>}
     </View>}
     <NativeTabSafeOverlay onHeight={setOverlayHeight}><GroupCameraPreview active={active} right={12+webRight} bottom={wide?16:(visiblePanelHeight??176)+24}/>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useEffect,useState} from 'react';
-import {ActivityIndicator,Modal,Pressable,ScrollView,StyleSheet,Switch,View,useWindowDimensions} from 'react-native';
+import {ActivityIndicator,Modal,Platform,Pressable,ScrollView,StyleSheet,Switch,View,useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import Animated,{Easing,ReduceMotion,useAnimatedStyle,useSharedValue,withTiming} from 'react-native-reanimated';
@@ -13,7 +13,8 @@ import GlassSurface from './GlassSurface';
 import PressMotion from './PressMotion';
 import Text from './LocalizedText';
 import {motionProps,useReducedMotion} from './WebMotion';
-import WeatherOverview,{WeatherGlyph,weatherDetail,weatherTitle} from './WeatherOverview';
+import Brand from './Brand';
+import WeatherOverview,{WeatherGlyph,WeatherHero,weatherDetail,weatherTitle} from './WeatherOverview';
 
 const benefit='See the next 3 hours for your ride and browse the full day.';
 const privacy='While Explore is open, Open-Meteo and MET Norway receive your approximate location and IP address. Your route stays private.';
@@ -38,8 +39,8 @@ export function WeatherPreference(){
   </>;
 }
 
-function WeatherPanel({top,anchor,onClose,children}:{
-  top:number;anchor:number;onClose:()=>void;children:React.ReactNode;
+function WeatherPanel({top,anchor,onClose,heading,children}:{
+  top:number;anchor:number;onClose:()=>void;heading?:React.ReactNode;children:React.ReactNode;
 }){
   const p=usePalette(),reduced=useReducedMotion();
   const {height,width}=useWindowDimensions();
@@ -73,7 +74,7 @@ function WeatherPanel({top,anchor,onClose,children}:{
         transformOrigin:Math.min(anchor+4,panelWidth-24)+'px 26px'},animated]}>
         <GlassSurface expanded style={[s.glass,{maxHeight}]}>
           <View style={[s.row,s.top]}>
-            <Text accessibilityRole="header" style={[s.heading,{color:p.text}]}>Ride weather</Text>
+            {heading??<Text accessibilityRole="header" style={[s.heading,{color:p.text}]}>Ride weather</Text>}
             <PressMotion accessibilityRole="button" accessibilityLabel={t('Close')} style={s.close} onPress={close}>
               <Ionicons name="close-circle" size={27} color={p.text}/>
             </PressMotion>
@@ -87,11 +88,17 @@ function WeatherPanel({top,anchor,onClose,children}:{
     </View>
   </Modal>;
 }
-type Props={fix:Fix|null;kind:Vehicle['kind'];miles:boolean;now:number;top:number;focused:boolean;capture:boolean};
-export default function RideWeather({fix,kind,miles,now,top,focused,capture}:Props){
+type Props={compact:boolean;fix:Fix|null;kind:Vehicle['kind'];miles:boolean;now:number;top:number;focused:boolean;capture:boolean};
+export default function RideWeather({compact,fix,kind,miles,now,top,focused,capture}:Props){
   const p=usePalette();
   const [open,setOpen]=useState(false);
   const [anchor,setAnchor]=useState(0);
+  const reduced=useReducedMotion();
+  const reveal=useSharedValue(0);
+  useEffect(()=>{
+    reveal.set(withTiming(1,{duration:reduced?0:215,easing:Easing.bezier(.23,1,.32,1),reduceMotion:ReduceMotion.System}));
+  },[reveal,reduced]);
+  const extension=useAnimatedStyle(()=>({width:54*reveal.get(),opacity:reveal.get()}));
   const permission=useWeatherPermission();
   const sample=useSampleData().enabled || capture;
   const hasPermission=permission.enabled || sample;
@@ -101,22 +108,37 @@ export default function RideWeather({fix,kind,miles,now,top,focused,capture}:Pro
   const name=[t('Ride weather'),sample?t('Sample forecast'):'',stale?t('Cached forecast'):'',
     ...(next?[t('Next 3 hours'),weatherTitle(next),weatherDetail(next)]:[])].filter(Boolean).join(', ');
   const close=React.useCallback(()=>setOpen(false),[]);
+  const expand={
+    ...motionProps('button'), accessibilityRole:'button' as const, accessibilityState:{expanded:open},
+    'aria-expanded':open, onPress:()=>setOpen(true),
+  };
+  const brand=<View style={s.brand} onLayout={e=>setAnchor(e.nativeEvent.layout.width+25)}><Brand compact={compact}/></View>;
+  const symbol=<View style={s.extension}>
+    <View style={[s.rule,{backgroundColor:p.text+'36'}]}/>
+    <WeatherGlyph size={23} reading={next} stale={stale}/>
+  </View>;
+  // One shared glass shape. Only web keeps a separate logo hit target because
+  // clicking the wordmark there reopens the landing page.
   return <>
-    <PressMotion {...motionProps('button')} accessibilityLabel={name} accessibilityRole="button"
-      onLayout={e=>setAnchor(e.nativeEvent.layout.x+25)} accessibilityState={{expanded:open}}
-      onPress={()=>setOpen(true)} style={s.trigger}>
-      <GlassSurface interactive style={s.trigger}>
-        <WeatherGlyph size={25} reading={next} stale={stale}/>
+    {Platform.OS==='web'?<GlassSurface style={s.pill}>
+      {brand}
+      <Animated.View style={[s.reveal,extension]}>
+        <PressMotion {...expand} accessibilityLabel={name}>{symbol}</PressMotion>
+      </Animated.View>
+    </GlassSurface>:<PressMotion {...expand} accessibilityLabel={t('Velunivo')+', '+name}>
+      <GlassSurface style={s.pill} interactive>
+        {brand}<Animated.View style={[s.reveal,extension]}>{symbol}</Animated.View>
       </GlassSurface>
-    </PressMotion>
-    {open && focused && <WeatherPanel top={top} anchor={anchor} onClose={close}>
+    </PressMotion>}
+    {open && focused && <WeatherPanel top={top} anchor={anchor} onClose={close}
+      heading={next && <WeatherHero next={next} kind={kind} stale={stale} sample={sample}/>}>
       {!hasPermission?<View style={s.stack}>
         <Text style={{color:p.text,fontSize:17,fontWeight:'600'}}>{benefit}</Text>
         <PermissionDetails error={permission.error}/>
         <Button title={t('Enable ride weather')} icon="partly-sunny-outline" disabled={!permission.ready}
           onPress={()=>void setWeatherPermission(true)} loading={permission.saving}/>
         <Text style={{color:p.text,fontSize:13}}>Turn off anytime in Settings → Privacy & data.</Text>
-      </View>:outlook && forecasts?<WeatherOverview {...{outlook,kind,miles,forecasts,stale,sample,loading}}/>:
+      </View>:outlook && forecasts?<WeatherOverview {...{outlook,miles,forecasts,stale,sample,loading}}/>:
         waiting?<Text style={{color:p.text}}>Waiting for a recent location. Allow location access in Explore to see the local forecast.</Text>:
           loading?<View style={s.row}>
             <ActivityIndicator color={p.accent}/>
@@ -129,13 +151,17 @@ export default function RideWeather({fix,kind,miles,now,top,focused,capture}:Pro
   </>;
 }
 const s=StyleSheet.create({
-  trigger:{width:50,height:50,borderRadius:25,alignItems:'center',justifyContent:'center'},
+  pill:{borderRadius:19,flexDirection:'row',alignItems:'center',overflow:'hidden'},
+  brand:{paddingLeft:12,paddingRight:10,paddingVertical:4,minHeight:52,justifyContent:'center'},
+  reveal:{overflow:'hidden'},
+  extension:{flexDirection:'row',alignItems:'center',width:54,minHeight:52,gap:12},
+  rule:{width:1,height:23},
   panel:{position:'absolute'},
   glass:{borderRadius:26,overflow:'hidden'},
   row:{flexDirection:'row',alignItems:'center',gap:12},
-  top:{paddingLeft:20,paddingRight:8,paddingTop:6,paddingBottom:4},
+  top:{paddingLeft:18,paddingRight:8,paddingTop:11,paddingBottom:7},
   heading:{fontSize:19,letterSpacing:-.35,fontWeight:'800',flex:1},
   close:{width:44,minHeight:44,alignItems:'center',justifyContent:'center'},
-  body:{paddingHorizontal:20,paddingBottom:16,paddingTop:3},
+  body:{paddingHorizontal:18,paddingBottom:10,paddingTop:3},
   stack:{gap:14},
 });

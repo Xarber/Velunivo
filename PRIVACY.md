@@ -1,6 +1,8 @@
 # Privacy and data flows
 
-Velunivo currently has no analytics or account system. Vehicle profiles, custom vehicle pictures, preferences and saved routes are stored locally. Clearing a ride does not delete saved Library routes. Exporting/sharing a GPX is an explicit user action.
+Velunivo works without an account. Optional X-Center ID data sharing depends on your settings. Vehicle profiles, custom vehicle pictures, preferences and saved routes are stored locally. Clearing a ride does not delete saved Library routes. Exporting/sharing a GPX is an explicit user action.
+
+Ride weather is off by default. When you enable it, Explore requests forecasts directly from [Open-Meteo](https://open-meteo.com/en/terms) and [MET Norway](https://api.met.no/doc/TermsOfService). They receive your IP address and an approximate area rounded to 0.05 degrees. Your route, saved places and account details are not part of the requests. Velunivo uses the existing location fix only while Explore is active, keeps forecasts in memory and clears them when you turn this off in Settings → Privacy & data. This choice stays on the device.
 
 Address searches send the typed search to Photon by default. Route calculation sends start/destination coordinates to Valhalla by default, including both bicycle and car-road requests. Their privacy policies and fair-use terms apply. An optional configured proxy may use GraphHopper instead. IP addresses and requests are visible to the selected service. Do not assume routing requests are anonymous.
 
