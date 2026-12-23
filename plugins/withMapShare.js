@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-const {withFinalizedMod} = require('@expo/config-plugins');
+const {withFinalizedMod, withXcodeProject} = require('@expo/config-plugins');
 const fs = require('node:fs');
 const path = require('node:path');
 const plist = require('@expo/plist').default;
@@ -33,8 +33,35 @@ function prepareShareExtension(iosDirectory, github) {
     'openURL(url, result: result)' : 'result(false)').replace('// EXPO_SHARE_ADAPTER', sdkOpen);
   fs.writeFileSync(controller,output);
 }
-module.exports = config => withFinalizedMod(config, ['ios', async config => {
-  prepareShareExtension(config.modRequest.platformProjectRoot, process.env.VELUNIVO_IOS_DISTRIBUTION !== 'store');
-  return config;
-}]);
+// Expo SDK 57 uses node-xcode's path-only file lookup. Both extensions
+// have a group-relative Info.plist, but Xcode requires one parent per ID.
+function separateExtensionPlists(project) {
+  const files = project.pbxFileReferenceSection();
+  function plistChild(target) {
+    const group = project.pbxGroupByName(target);
+    if (!group) throw new Error(`Missing ${target} group. Check the Expo extension plugin order.`);
+    return group.children.find(child => /^"?Info\.plist"?$/.test(files[child.value]?.path));
+  }
+  const share = plistChild('expo-sharing-extension');
+  const widget = plistChild('ExpoWidgetsTarget');
+  if (!share || !widget || share.value !== widget.value) return;
+
+  const id = project.generateUuid();
+  files[id] = {...files[share.value]};
+  files[id + '_comment'] = files[share.value + '_comment'] || 'Info.plist';
+  share.value = id;
+}
+
+module.exports = config => {
+  // Expo runs the last registered Xcode mod first. Keep this plugin before
+  // both generators in app.json so it receives their completed groups.
+  config = withXcodeProject(config, mod => {
+    separateExtensionPlists(mod.modResults);
+    return mod;
+  });
+  return withFinalizedMod(config, ['ios', async mod => {
+    prepareShareExtension(mod.modRequest.platformProjectRoot, process.env.VELUNIVO_IOS_DISTRIBUTION !== 'store');
+    return mod;
+  }]);
+};
 module.exports.prepareShareExtension = prepareShareExtension;

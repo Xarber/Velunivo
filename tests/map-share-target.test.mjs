@@ -8,8 +8,43 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const require=createRequire(import.meta.url);
 const {setupShareExtensionFiles}=require('../node_modules/expo-sharing/plugin/build/ios/setupShareExtensionFiles.js');
-const {prepareShareExtension}=require('../plugins/withMapShare.js');
+const withMapShare=require('../plugins/withMapShare.js');
+const {prepareShareExtension}=withMapShare;
 const plist=require('@expo/plist').default;
+test('the widget and Maps extension own separate group-relative Info.plist references',async()=>{
+  const plugins=require('../app.json').expo.plugins.map(p=>Array.isArray(p)?p[0]:p);
+  const position=plugins.indexOf('./plugins/withMapShare');
+  assert.ok(position>=0 && ['expo-sharing','expo-widgets'].every(p=>plugins.indexOf(p)>position));
+
+  // Generate the same duplicate as Expo SDK 57, including node-xcode's
+  // quoted group-relative paths. Newer generators may already separate them.
+  const project=require('xcode').project('test.pbxproj');
+  const objects={PBXGroup:{},PBXFileReference:{},PBXBuildFile:{}};
+  project.hash={project:{objects}};
+  const mods=withMapShare({name:'Velunivo',slug:'velunivo'}).mods.ios;
+  const apply=()=>mods.xcodeproj({modRequest:{},modResults:project});
+  await assert.rejects(apply(),/Check the Expo extension plugin order/);
+  const add=(name,files)=>project.addPbxGroup(files,name,name).pbxGroup.children;
+  const [main]=add('Velunivo',['Velunivo/Info.plist']);
+  const [widget]=add('ExpoWidgetsTarget',['Info.plist']);
+  const [share,swift]=add('expo-sharing-extension',['Info.plist','ShareIntoViewController.swift']);
+  const originalWidget=widget.value, originalMain=main.value, originalSwift=swift.value;
+  // Always exercise the collision even if a future node-xcode fixes it.
+  share.value=widget.value;
+  await apply();
+  assert.equal(new Set([main.value,widget.value,share.value]).size,3);
+  assert.equal(main.value,originalMain);
+  assert.equal(widget.value,originalWidget);
+  assert.equal(swift.value,originalSwift);
+  const refs=objects.PBXFileReference;
+  assert.deepEqual(refs[share.value],refs[widget.value]);
+  assert.notEqual(refs[share.value],refs[widget.value]);
+  assert.equal(refs[share.value+'_comment'],'Info.plist');
+  const result=JSON.stringify(objects);
+  await apply();
+  assert.equal(JSON.stringify(objects),result);
+});
+
 test('installed Expo generates a named, one-shot map target without a text composer or widget changes',()=>{
   const config=require('../app.json').expo;
   const props=config.plugins.find(item=>item[0]==='expo-sharing')[1];
