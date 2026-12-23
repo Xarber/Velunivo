@@ -1,6 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // English key, followed by Italian, Spanish, French, German and Portuguese.
 const phrases:Record<string,[string,string,string,string,string]>={
+  'Five-day ride forecast':['Meteo per cinque giorni','Previsión de cinco días','Prévisions sur cinq jours','Fahrwetter für fünf Tage','Previsão para cinco dias'],
+  'Open the weather symbol on the Velunivo logo and browse by day without losing your place in the hourly forecast.':[
+    'Tocca il simbolo del meteo sul logo Velunivo per cambiare giorno senza perdere il punto nelle previsioni orarie.',
+    'Toca el icono del tiempo en el logotipo de Velunivo y cambia de día sin perder tu posición en la previsión por horas.',
+    'Touchez le symbole météo du logo Velunivo et changez de jour sans perdre votre place dans les prévisions horaires.',
+    'Tippe auf das Wettersymbol im Velunivo-Logo. Beim Tageswechsel bleibt deine Position in der Stundenansicht erhalten.',
+    'Toque no ícone do clima no logotipo do Velunivo e mude de dia sem perder sua posição na previsão por hora.'],
+  'Weather panel':['Pannello meteo','Panel del tiempo','Volet météo','Wetteransicht','Painel de clima'],
+  'The Velunivo logo expands into the forecast and folds back into place when you close it.':[
+    'Il logo Velunivo si espande per mostrare il meteo e torna al suo posto alla chiusura.',
+    'El logotipo de Velunivo se expande para mostrar la previsión y se repliega al cerrarla.',
+    'Le logo Velunivo se déploie pour afficher les prévisions et se replie à la fermeture.',
+    'Das Velunivo-Logo öffnet sich zur Wetteransicht und klappt beim Schließen wieder zusammen.',
+    'O logotipo do Velunivo se expande para mostrar a previsão e volta ao lugar quando você a fecha.'],
+  'The scratch map covers more ground in 3D and stays steady when you expand Your ride.':[
+    'La mappa di esplorazione copre una zona più ampia in 3D e resta stabile quando espandi il pannello del tragitto.',
+    'El mapa para explorar cubre más terreno en 3D y se mantiene estable al ampliar el panel del trayecto.',
+    'La carte à gratter couvre davantage de terrain en 3D et reste stable quand vous déployez le volet du trajet.',
+    'Die Rubbelkarte deckt in 3D mehr Fläche ab und bleibt beim Aufklappen der Fahrtansicht stabil.',
+    'O mapa de exploração cobre mais terreno em 3D e fica estável ao expandir o painel do trajeto.'],
+  'See the next 3 hours for your ride and browse up to five days.':[
+    'Controlla le prossime 3 ore e consulta le previsioni fino a cinque giorni.',
+    'Consulta las próximas 3 horas y la previsión de hasta cinco días.',
+    'Consultez les 3 prochaines heures et les prévisions sur cinq jours.',
+    'Sieh dir das Fahrwetter für die nächsten 3 Stunden und bis zu fünf Tage an.',
+    'Veja as próximas 3 horas e a previsão para até cinco dias.'],
   'Ride weather':['Meteo per il tragitto','Tiempo para el trayecto','Météo du trajet','Fahrwetter','Clima para o trajeto'],
   'Tap the weather icon beside Velunivo for a three-hour ride outlook and an hourly forecast for today.':[
     'Tocca l’icona del meteo accanto a Velunivo per vedere le condizioni di viaggio delle prossime tre ore e le previsioni orarie di oggi.',

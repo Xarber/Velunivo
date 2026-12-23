@@ -20,7 +20,7 @@ import Brand from './Brand';
 import {useAppVisible} from './WebEntryGate';
 import WeatherOverview,{WeatherGlyph,WeatherHero,weatherDetail,weatherTitle} from './WeatherOverview';
 
-const benefit='See the next 3 hours for your ride and browse the full day.';
+const benefit='See the next 3 hours for your ride and browse up to five days.';
 const privacy='While Explore is open, Open-Meteo and MET Norway receive your approximate location and IP address. Your route stays private.';
 function PermissionDetails({error}:{error:boolean}){
   const p=usePalette();

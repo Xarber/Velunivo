@@ -7,6 +7,11 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.11.1',items:[
+  {icon:'partly-sunny-outline',title:'Five-day ride forecast',text:'Open the weather symbol on the Velunivo logo and browse by day without losing your place in the hourly forecast.'},
+  {icon:'expand-outline',title:'Weather panel',text:'The Velunivo logo expands into the forecast and folds back into place when you close it.'},
+  {icon:'map-outline',title:'Scratch map',text:'The scratch map covers more ground in 3D and stays steady when you expand Your ride.'},
+ ]},
  {version:'2.11.0',items:[
   {icon:'partly-sunny-outline',title:'Ride weather',text:'Tap the weather icon beside Velunivo for a three-hour ride outlook and an hourly forecast for today.'},
  ]},
