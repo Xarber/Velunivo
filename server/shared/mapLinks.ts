@@ -27,11 +27,30 @@ export function mapLink(input: string) {
   return {provider: 'google', url, short: false} as const;
 }
 
+// A share can include a preview pin, a short link and the complete itinerary.
+// Prefer the itinerary with the most stops, regardless of provider order.
+export function preferredMapLink(candidates: readonly string[]) {
+  let winner: string | undefined, best = -1;
+  for (const candidate of candidates) {
+    const link = mapLink(candidate);
+    if (!link) continue;
+    const {pathname, searchParams: q} = link.url;
+    const destinations = [...q.getAll('destination'), ...q.getAll('daddr')];
+    const path = pathname.split('/maps/dir/')[1]?.split('/').filter(Boolean) ?? [];
+    const direction = destinations.length > 0 || path.length > 0;
+    const points = destinations.reduce((n, d) => n + d.split(/\s+to:/i).length, 0)
+      + q.getAll('waypoint').length + q.getAll('waypoints').reduce((n, s) => n + s.split('|').length, 0);
+    const rank = direction ? 10 + Math.max(points, path.filter(s => !s.startsWith('@') && !s.startsWith('data=')).length)
+      : link.short ? 3 : q.has('coordinate') || q.has('ll') ? 2 : 1;
+    if (rank > best) { best = rank; winner = candidate; }
+  }
+  return winner;
+}
+
 export function extractMapLink(text: string) {
   if (typeof text !== 'string' || text.length > MAP_LINK_LIMIT * 2) return;
   const matches = text.match(/https:\/\/[^\s<>"\u0000-\u001f]+/gi) || [];
-  for (const raw of matches) {
-    const candidate = raw.replace(/[.,;!]+$/, '').replace(/\)$/, raw.includes('(') ? ')' : '');
-    if (mapLink(candidate)) return candidate;
-  }
+  return preferredMapLink(matches.map(raw =>
+    raw.replace(/[.,;!]+$/, '').replace(/\)$/, raw.includes('(') ? ')' : '')
+  ));
 }

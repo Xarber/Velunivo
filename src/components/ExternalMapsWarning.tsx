@@ -18,7 +18,7 @@ export default function ExternalMapsWarning({ journey, onCancel,beforeRedirect }
   async function open(record:boolean) {
     if (opening) return;
     setOpening(true); setError('');
-    try {if(beforeRedirect&& !await beforeRedirect())throw new Error('Could not save the current ride');const url=mapsDirectionsUrl(provider,journey.start,journey.end,mode);if(record){requestRecordingStart(url);onCancel();router.push('/offline/record-trip');}else {await Linking.openURL(url);onCancel();} }
+    try {if(beforeRedirect&& !await beforeRedirect())throw new Error('Could not save the current ride');const url=mapsDirectionsUrl(provider,journey.start,journey.end,mode,journey.stops);if(record){requestRecordingStart(url);onCancel();router.push('/offline/record-trip');}else {await Linking.openURL(url);onCancel();} }
     catch { setError('Could not open that map app. Try the other app or return to the planner.'); }
     finally { setOpening(false); }
   }

@@ -42,7 +42,7 @@ import {receiveMapLink} from '../../sharing/mapInbox';
 import { router, useLocalSearchParams, useIsFocused } from 'expo-router';
 import screenshotRoute from '../../../scripts/screenshot-route.json';
 import { useNavigationActivity } from '../../services/useNavigationActivity';
-import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useEffectEvent, useMemo, useRef, useSyncExternalStore } from 'react';
 import {View, ScrollView, Pressable, Modal, Platform, StyleSheet, useWindowDimensions} from 'react-native';
 import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -162,7 +162,7 @@ export default function Explore() {
   const mapPosition = retainedMapFix(mapFix,now) ? mapFix!.coordinate : undefined;
   const visibleRoutes = useMemo(() => active && selected ? [selected] : routes, [active, selected, routes]);
   const expandedMax=active?(landscape?Math.max(100,controlsHeight-insets.top-insets.bottom-100):Math.min(controlsHeight*.6,480)):Math.max(180,controlsHeight-insets.top-112);
-  const visiblePanelHeight=expandedPanel?Math.min(expandedMax,panelHeaderHeight+(panelContentHeight || expandedMax)):undefined;
+  const visiblePanelHeight=expandedPanel&&(planner||(!busy&&!pendingJourney))?Math.min(expandedMax,panelHeaderHeight+(panelContentHeight || expandedMax)):undefined;
   const compass = useHeading((navigationOptions.compass || (navigationOptions.recordRides && ride.mode === 'gps')) && !!mapPosition);
   const direction = forwardHeading(selected, g?.index, freshFix(mapFix, now) ? mapFix : null);
   const {preferences:bluetoothPreferences}=useBluetoothPreferences();
@@ -196,35 +196,47 @@ export default function Explore() {
   async function plan(journey?: Journey) {
     const request = ++planRequest.current;explorationRequest.current++;explorationCache.current.clear();explorationAttempts.current.clear();setExploring(false); setError(''); setExternalJourney(null); setBusy(true);
     try {
-      if((journey?.stops||stops).some(s=>s.coordinate.some(n=>!Number.isFinite(n))))throw new Error('Choose a location for every stop.');
+      const plannedStops=journey ? journey.stops??[] : stops;
+      if(plannedStops.some(s=>s.coordinate.some(n=>!Number.isFinite(n))))throw new Error('Choose a location for every stop.');
       let a: Coord, b: Coord;
       if (journey) a = journey.startCurrent ? await resolveCurrentLocation() : journey.start;
       else if (gpsStart) a = await resolveCurrentLocation();
       else { try { a = startPoint || parseCoordinate(start); } catch { throw new Error('Search your start address and choose a result, or pick your start on the map.'); } }
       try { b = journey?.end || (end === 'Current location' ? await currentArrival() : endPoint || parseCoordinate(end)); } catch { throw new Error('Search your destination and choose a result, or pick it on the map.'); }
       const readable=(label:string,c:Coord)=>{try{parseCoordinate(label);return coordinateLabel(c,places);}catch{return Promise.resolve(label);}};
-      const [firstLabel,lastLabel,itinerary]=await Promise.all([readable(journey?.startLabel||start,a),readable(journey?.endLabel||end,b),Promise.all((journey?.stops||stops).map(async s=>({...s,label:await readable(s.label,s.coordinate)})))]);
+      const [firstLabel,lastLabel,itinerary]=await Promise.all([readable(journey?.startLabel||start,a),readable(journey?.endLabel||end,b),Promise.all(plannedStops.map(async s=>({...s,label:await readable(s.label,s.coordinate)})))]);
       if(request!==planRequest.current)return;
       const results = await Promise.allSettled([fetchItinerary(a, b, itinerary, 'bike', profile), fetchItinerary(a, b, itinerary, 'car', profile)]);
       if (request !== planRequest.current) return;
       const good: Route[] = [], failures: string[] = [];
       results.forEach((r, i) => r.status === 'fulfilled' ? good.push({ ...r.value, startLabel:firstLabel,endLabel:lastLabel }) : failures.push(`${i === 0 ? 'Bicycle' : 'Car-road'}: ${r.reason.message}`));
       if (good.length) { void Promise.all(good.map(enrichElevation)).then(enriched=>{if(request===planRequest.current&&!activeRef.current){setRoutes(enriched);const current=selectedRef.current;if(!current?.exploration)select(enriched.find(r=>r.id===current?.id)||enriched[0]);}});setPreviewPin(undefined);setRoutes(good);select(good.find(r=>r.kind===journey?.preferredKind)??good[0]);setPlanner(false); }
-      else { setExternalJourney({ start: a, end: b, errors: failures }); setPlanner(false); }
+      else { setExternalJourney({ start: a, end: b, stops:itinerary.map(s=>s.coordinate), errors: failures }); setPlanner(false); }
       setError(failures.join('\n'));
-    } catch (e) { if (request === planRequest.current) setError(e instanceof Error ? e.message : String(e)); }
+    } catch (e) { if (request === planRequest.current) {
+      setError(e instanceof Error ? e.message : String(e));
+      if(journey){setPlanner(true);setPanelOpen(true);}
+    } }
     finally { if (request === planRequest.current) setBusy(false); }
   }
-  useEffect(() => { if (!pendingJourney || active) return; const j=pendingJourney; // Consume an external Library request to populate the existing planner.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    requestJourney(null); setStart(j.startLabel); setEnd(j.endLabel); setStartPoint(j.startCurrent ? undefined : j.start); setEndPoint(j.end); setGpsStart(!!j.startCurrent); setDeparture('');setStops(j.stops||[]); setPreviewPin(undefined); void plan(j);
-    // Explicit endpoints are carried by the queued journey, not render-time input state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingJourney, active]);
+  const receiveJourney=useEffectEvent((j:Journey)=>{
+    if(active || pendingJourney!==j)return;
+    requestJourney(null);
+    cancelLabels();cancelPendingLocation();setPicking(null);setStopPick(null);
+    setPlanner(false);setPanelOpen(false);setRoutes([]);select(null);setWarningRoute(null);
+    setStart(j.startLabel); setEnd(j.endLabel); setStartPoint(j.startCurrent ? undefined : j.start); setEndPoint(j.end); setGpsStart(!!j.startCurrent); setDeparture('');setStops(j.stops||[]); setPreviewPin(undefined); void plan(j);
+  });
+  useEffect(()=>{
+    if(!pendingJourney||active)return;
+    // Let the pending state paint. Cleanup also prevents a duplicate GPS
+    // request on a Strict Mode remount or when a newer share arrives.
+    const handoff=setTimeout(()=>receiveJourney(pendingJourney),0);
+    return ()=>clearTimeout(handoff);
+  },[pendingJourney,active]);
   function normalCandidate(){return routes.find(r=>r.id===selected?.id||r.id===selected?.explorationBaseId||explorationCache.current.get(r.id)?.id===selected?.id)??selected;}
   async function chooseExploration(retry=false){const base=normalCandidate();if(!base||active||exploring)return;if(selected?.exploration&&!retry){explorationRequest.current++;select(base);return;}const cached=explorationCache.current.get(base.id);if(cached&&!retry){select(cached);return;}const request=++explorationRequest.current,planToken=planRequest.current;setRetryingExploration(retry);setExploring(true);try{const attempt=explorationAttempts.current.get(base.id)||0;explorationAttempts.current.set(base.id,attempt+1);const extra=await exploreAlternatives([base],profile,()=>request===explorationRequest.current&&planToken===planRequest.current&&!activeRef.current,attempt,cached);if(request!==explorationRequest.current||planToken!==planRequest.current)return;if(extra[0]){const result={...extra[0],explorationBaseId:base.id};explorationCache.current.set(base.id,result);select(result);}else setNotice('No different exploration route found. Your current route is kept.');}catch{if(request===explorationRequest.current)setNotice('No different exploration route found. Your current route is kept.');}finally{if(request===explorationRequest.current)setExploring(false);}}
   useEffect(()=>()=>{explorationRequest.current++;},[]);
-  function shareRoute() { if (!selected) return; const r=selected; setActions([{title:'Save to Library',icon:'bookmark-outline',onPress:()=>void run(async()=>{await save(r);setNotice('Saved to your Library.');})},{title:'Share route link',icon:'link-outline',onPress:()=>void run(()=>shareLink(routeLink(r),'Plan this Velunivo route'))},{title:'Open external maps',icon:'open-outline',onPress:()=>{setActions(null);setExternalJourney({start:r.coordinates[0],end:r.coordinates.at(-1)!,errors:[]});}},...(navigationOptions.developerMode?[{title:'Export GPX',icon:'share-outline' as const,onPress:()=>void run(()=>shareTrack(r.coordinates))}]:[])]); }
+  function shareRoute() { if (!selected) return; const r=selected; setActions([{title:'Save to Library',icon:'bookmark-outline',onPress:()=>void run(async()=>{await save(r);setNotice('Saved to your Library.');})},{title:'Share route link',icon:'link-outline',onPress:()=>void run(()=>shareLink(routeLink(r),'Plan this Velunivo route'))},{title:'Open external maps',icon:'open-outline',onPress:()=>{setActions(null);setExternalJourney({start:r.coordinates[0],end:r.coordinates.at(-1)!,stops:r.waypoints?.map(s=>s.coordinate),errors:[]});}},...(navigationOptions.developerMode?[{title:'Export GPX',icon:'share-outline' as const,onPress:()=>void run(()=>shareTrack(r.coordinates))}]:[])]); }
   async function resolveCurrentLocation() {
     const request = ++locationRequest.current;
     if (ride.mode === 'simulation' && freshFix(ride.fix, Date.now())) { const coordinate = ride.fix!.coordinate; setStart('Simulation location'); setStartPoint(coordinate); setGpsStart(false); return coordinate; }
@@ -254,7 +266,7 @@ export default function Explore() {
     setPreviewPin(undefined); setPlanner(true); setPanelOpen(true);
     if (gpsStart && !locating) { setLocating(true); const pending = resolveCurrentLocation(), request = locationRequest.current; void pending.catch(e => { if (request === locationRequest.current) setError(e.message); }).finally(() => { if (request === locationRequest.current) setLocating(false); }); }
   }
-  async function openExternalMaps(){try{const a=active&&ride.fix?ride.fix.coordinate:gpsStart?await resolveCurrentLocation():startPoint||selected?.coordinates[0]||parseCoordinate(start),b=endPoint||selected?.coordinates.at(-1)||parseCoordinate(end);setExternalJourney({start:a,end:b,errors:[]});}catch{openPlanner();}}
+  async function openExternalMaps(){try{const a=active&&ride.fix?ride.fix.coordinate:gpsStart?await resolveCurrentLocation():startPoint||selected?.coordinates[0]||parseCoordinate(start),b=endPoint||selected?.coordinates.at(-1)||parseCoordinate(end);setExternalJourney({start:a,end:b,stops:stops.map(s=>s.coordinate),errors:[]});}catch{openPlanner();}}
   async function beforeExternalRedirect(){if(active){if(await recorder.finish()===false)return false;ride.stop();lockVehicle(false);}return true;}
   function showOverview() {
     if (overviewTimer.current) clearTimeout(overviewTimer.current);
@@ -318,9 +330,12 @@ export default function Explore() {
       {planner?<PaletteProvider value={panelP}><View onLayout={e=>setPanelHeaderHeight(e.nativeEvent.layout.height)} style={{paddingHorizontal:16,paddingTop:20,paddingBottom:12}}><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={[styles.title, { color: panelP.text }]}>Where to?</Text><Pressable accessibilityRole="button" accessibilityLabel={t("Close planner")} disabled={busy} onPress={() => setPlanner(false)}><Ionicons name="close-circle" size={30} color={panelP.muted} /></Pressable></View></View><ScrollView scrollEnabled={!plannerDragging} onContentSizeChange={(_,h)=>setPanelContentHeight(h)} keyboardShouldPersistTaps="handled" style={{flex:1}} contentContainerStyle={{paddingHorizontal:16,paddingBottom:20}}>{plannerContent}</ScrollView></PaletteProvider>:<PaletteProvider value={panelP}><SwipeArea onSwipe={setPanelOpen} style={{ paddingTop: 8 }} onLayout={e=>setPanelHeaderHeight(e.nativeEvent.layout.height)}>
       <View style={{ alignItems: 'center', paddingBottom: 6 }}><View style={{ height: 4, width: 38, borderRadius: 2, backgroundColor: panelP.muted, opacity: .4 }} /></View>
       <View style={{ paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: panelP.text, fontWeight: '800', fontSize: 20 }}>{active ? 'Trip' : 'Your ride'}</Text>{canCollapse && <Pressable accessibilityRole="button" accessibilityLabel={t(panelOpen ? 'Collapse ride controls' : 'Expand ride controls')} onPress={() => setPanelOpen(v => !v)} style={{ padding: 8 }}><Ionicons name={panelOpen ? 'chevron-down' : 'chevron-up'} color={panelP.accent} size={22} /></Pressable>}</View>
-      {expandedPanel&&<VehicleLockControls vehicleId={profile.id} inset/>}
+      {expandedPanel&&!busy&&!pendingJourney&&<VehicleLockControls vehicleId={profile.id} inset/>}
       </SwipeArea>
-      {canCollapse && !panelOpen ? <SwipeArea onSwipe={setPanelOpen}><MotionView {...motionProps('content')} style={{ paddingHorizontal: 16, paddingBottom:16, gap: 10 }}><VehicleLockControls vehicleId={profile.id}/>{active ? <RideDashboard etaOnly compact simulation={ride.mode === 'simulation'} profile={profile} route={selected} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit} /> : <Text numberOfLines={1} style={{ color: panelP.muted }}>{selected && eta ? `${selected.name} · ${distanceLeft(eta.meters, navigationOptions.unit)} · ${minutes(eta.seconds)}` : 'Plan your next ride'}</Text>}<View style={{flexDirection:'row',alignItems:'stretch',gap:10}}><View style={{flex:1}}><Button loading={busy} disabled={locating||exploring} title={t(active ? 'Ride controls' : busy ? 'Plan a ride' : selected ? 'Start ride' : 'Plan a ride')} icon={active || selected ? 'navigate' : 'search'} onPress={() => active ? setPanelOpen(true) : selected ? beginRide() : openPlanner()} /></View>{!active && !selected && !endPoint && !end.trim() && <IconButton label={t("Record trip")} icon="recording-outline" muted disabled={vehicleLocked || busy} onPress={()=>router.push('/offline/record-trip')} />}</View></MotionView></SwipeArea> : <ScrollView onContentSizeChange={(_,h)=>setPanelContentHeight(h)} {...motionProps('content')} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 14, paddingBottom: 16 }}>
+      {!active && (busy||pendingJourney) ? <View accessibilityLiveRegion="polite" style={{paddingHorizontal:16,paddingBottom:16,gap:8}}>
+        <Text numberOfLines={2} style={{color:panelP.muted}}>{pendingJourney?.endLabel||end}</Text>
+        <Button loading title={t('Finding routes…')} icon="search" onPress={openPlanner}/>
+      </View> : canCollapse && !panelOpen ? <SwipeArea onSwipe={setPanelOpen}><MotionView {...motionProps('content')} style={{ paddingHorizontal: 16, paddingBottom:16, gap: 10 }}><VehicleLockControls vehicleId={profile.id}/>{active ? <RideDashboard etaOnly compact simulation={ride.mode === 'simulation'} profile={profile} route={selected} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit} /> : <Text numberOfLines={1} style={{ color: panelP.muted }}>{selected && eta ? `${selected.name} · ${distanceLeft(eta.meters, navigationOptions.unit)} · ${minutes(eta.seconds)}` : 'Plan your next ride'}</Text>}<View style={{flexDirection:'row',alignItems:'stretch',gap:10}}><View style={{flex:1}}><Button loading={busy} disabled={locating||exploring} title={t(active ? 'Ride controls' : busy ? 'Plan a ride' : selected ? 'Start ride' : 'Plan a ride')} icon={active || selected ? 'navigate' : 'search'} onPress={() => active ? setPanelOpen(true) : selected ? beginRide() : openPlanner()} /></View>{!active && !selected && !endPoint && !end.trim() && <IconButton label={t("Record trip")} icon="recording-outline" muted disabled={vehicleLocked || busy} onPress={()=>router.push('/offline/record-trip')} />}</View></MotionView></SwipeArea> : <ScrollView onContentSizeChange={(_,h)=>setPanelContentHeight(h)} {...motionProps('content')} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 14, paddingBottom: 16 }}>
       {active ? <View style={[styles.card, { backgroundColor: panelP.card }]}>
         <RideDashboard etaOnly simulation={ride.mode === 'simulation'} profile={profile} route={selected} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit} />
         <Text style={{ color: panelP.muted, fontSize: 12 }}>{profile.name} · Cap {displaySpeed(Math.min(profile.maxSpeed, profile.ridingLimit), navigationOptions.unit).toFixed(0)} {navigationOptions.unit === 'mi' ? 'mph' : 'km/h'} · {eta ? routeEnergyLabel(selected!, profile,active&&g&&!g.offRoute?g.along:0) : 'Range unknown'}</Text>

@@ -2,7 +2,8 @@
 import {mapLink} from '../../server/shared/mapLinks';
 import {parseCoordinate} from './geo';
 import type {RouteStop} from './itinerary';
-import type {Journey} from './places';
+import type {Journey,SavedPlace} from './places';
+import type {AddressResult} from './addresses';
 import type {Coord} from './types';
 
 export type MapPoint = {label:string; coordinate?:Coord};
@@ -15,7 +16,11 @@ export type MapsRoute = {
 };
 export const invalidMapLink = 'Share an Apple Maps or Google Maps place or directions link.';
 const pair = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*,\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/;
-const here = /^(?:current location|my location|your location|here|posizione attuale|la mia posizione|ma position|mi ubicaci[oó]n|mein standort|minha localiza[cç][aã]o)$/i;
+// Current location is a sentinel, never an address to pass to a geocoder.
+const here = /^(?:(?:my|your|current|my current)[\s+-]+location|here|(?:la )?(?:mia |tua )?posizione(?: attuale| corrente)?|ma position(?: actuelle)?|position actuelle|(?:mi )?ubicaci[oó]n(?: actual)?|(?:mein|aktueller) standort|(?:minha )?localiza[cç][aã]o(?: atual)?)$/i;
+function isCurrent(value:string) {
+  return here.test(clean(value).replace(/\s+/g,' '));
+}
 function clean(value:string) {
   return value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
 }
@@ -51,10 +56,10 @@ function googleRoutePoints(path:string) {
   // Prefer coordinates embedded for named stops, only when we can map
   // each pair unambiguously. Never assign a viewport to a destination.
   const pairs=[...path.matchAll(/!1d(-?[\d.]+)!2d(-?[\d.]+)/g)];
-  const named=segments.filter(s=>s&&!here.test(s)&&!pair.test(s));
+  const named=segments.filter(s=>s&&!isCurrent(s)&&!pair.test(s));
   let i=0;
   return segments.map(value=>{
-    if(!value||here.test(value))return {label:''};
+    if(!value||isCurrent(value))return {label:''};
     if(!pair.test(value)&&pairs.length===named.length){
       const [,lon,lat]=pairs[i++];
       return point(lat+','+lon,value);
@@ -74,15 +79,30 @@ export function parseMapsRoute(input:string):MapsRoute {
   const preferredKind=travel && ['cycling','bicycling','b','1'].includes(travel)?'bike':
     travel && ['driving','d','0'].includes(travel)?'car':undefined;
   const source=q.get('source')||q.get('origin')||q.get('saddr')||'';
-  const end=q.get('destination')||q.get('daddr')||'';
-  let origin=source&&!here.test(clean(source))?point(source):undefined;
+  const ends=q.has('destination')?q.getAll('destination'):q.getAll('daddr');
+  const current=isCurrent(source)||q.get('source-place-id')==='my-location';
+  let origin=source&&!current?point(source):undefined;
   let destination:MapPoint|undefined;
   let stops:MapPoint[]=[];
-  if(end){
-    const legacy=end.split(/\s+to:\s*/i);
-    destination=point(legacy.pop()!);
-    const intermediate=[...q.getAll('waypoint'),...q.getAll('waypoints').flatMap(v=>v.split('|')),...legacy];
-    stops=intermediate.map(value=>point(value.replace(/^via:/i,'')));
+  if(ends.length){
+    const destinations=ends.flatMap(value=>value.split(/\s+to:\s*/i));
+    const last=destinations.pop()!;
+    if(isCurrent(last)||q.get('destination-place-id')==='my-location')throw new Error(invalidMapLink);
+    destination=point(last);
+    // Apple puts the final destination before repeated waypoints. Place IDs
+    // are metadata for the corresponding points, never additional stops.
+    const intermediate:string[]=[];
+    q.forEach((value,key)=>{
+      if(key==='waypoint')intermediate.push(value);
+      if(key==='waypoints')intermediate.push(...value.split('|'));
+    });
+    intermediate.push(...destinations);
+    if(!origin && intermediate.length && isCurrent(intermediate[0]))intermediate.shift();
+    stops=intermediate.map(value=>{
+      const address=value.replace(/^via:/i,'');
+      if(isCurrent(address))throw new Error(invalidMapLink);
+      return point(address);
+    });
   } else if (provider==='google' && path.includes('/maps/dir/')){
     const parts=googleRoutePoints(path);
     destination=parts.pop();
@@ -110,6 +130,25 @@ export function parseMapsRoute(input:string):MapsRoute {
 
 export function routePoints(route:MapsRoute) {
   return [...(route.source?[route.source]:[]),...route.stops,route.destination];
+}
+
+function labelKey(value:string) {
+  return clean(value).normalize('NFKC').toLowerCase().replace(/[,\s]+/g,' ').trim();
+}
+
+/** Use the exact local alias or the provider's best result, without sending
+ * saved places, GPS or other points in the journey to the search service. */
+export async function resolveSharedAddress(text:string, places:readonly SavedPlace[],
+  search:(query:string)=>Promise<AddressResult[]>):Promise<RouteStop|undefined>{
+  const key=labelKey(text);
+  if(!key||isCurrent(text))throw new Error(invalidMapLink);
+  const local=places.filter(p=>labelKey(p.name)===key||labelKey(p.address)===key);
+  if(local.length===1)return {coordinate:local[0].coordinate,label:local[0].name};
+  const choices=(await search(text)).filter(p=>Array.isArray(p?.coordinate)&&p.coordinate.length===2&&
+    p.coordinate.every(Number.isFinite)&&Math.abs(p.coordinate[0])<=180&&Math.abs(p.coordinate[1])<=85&&
+    typeof p.label==='string'&&p.label.trim());
+  const best=choices.find(p=>[p.label,p.address,p.name].some(v=>v&&labelKey(v)===key))??choices[0];
+  return best&&{coordinate:best.coordinate,label:best.label};
 }
 
 export function importedJourney(route:MapsRoute, resolved:RouteStop[], now=Date.now()):Journey {

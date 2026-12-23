@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {expandMapLink,mapLinkResolver} from '../server/mapRedirect';
-import {extractMapLink,mapLink} from '../server/shared/mapLinks';
+import {extractMapLink,mapLink,preferredMapLink} from '../server/shared/mapLinks';
 import {redirectSystemPath} from '../src/app/+native-intent';
-import {importedJourney,parseMapsRoute,routePoints} from '../src/core/sharedMaps';
+import {importedJourney,parseMapsRoute,resolveSharedAddress,routePoints} from '../src/core/sharedMaps';
 import {forgetMapLink,lookupMapLink,receiveMapLink,pendingMapLink} from '../src/sharing/mapInbox';
 import {mapsDirectionsUrl} from '../src/core/externalMaps';
 import type {RouteStop} from '../src/core/itinerary';
@@ -129,4 +129,59 @@ test('the client sends only a short URL and refuses mismatched responses',async 
   for(const candidate of [link,short,'https://example.net']){reply=candidate;await assert.rejects(resolveMapRoute(short,controller.signal));}
   globalThis.fetch=async()=>{throw Error('offline');};
   await assert.rejects(resolveMapRoute(short,controller.signal),/Could not expand/);
+});
+
+test('take a full Apple itinerary over a preview pin, a short URL and an endpoint-only alternative',()=>{
+  const ends=apple+'/directions?source=1,2&destination=3,4';
+  const full=ends+'&waypoint=5,6&waypoint=7,8&waypoint-place-id=I222';
+  assert.equal(preferredMapLink([short,link,ends,full]),full);
+  assert.equal(preferredMapLink([full,ends,link,short]),full);
+  assert.equal(extractMapLink([link,ends,full].join('\n')),full);
+  assert.equal(extractMapLink([link,short].join(' ')),short);
+  assert.equal(extractMapLink('https://example.com/directions?destination=A '+link),link);
+  const receipt=receiveMapLink([link,full].join('\n')).split('=')[1];
+  assert.equal(lookupMapLink(receipt),full);
+  forgetMapLink(receipt);
+});
+test('GPS origin is not geocoded, counted as a stop or replaced by an old planner input',()=>{
+  for(const initial of ['','source=My+Location&','source=My+current+location&','source=Posizione%20corrente&',
+    'source=La+mia+posizione&','source=Ort&source-place-id=my-location&','source=my-location&',
+    'waypoint=My%20location&','source=Aktueller+Standort&','source=Minha+localiza%C3%A7%C3%A3o&']){
+    const url=apple+'/directions?'+initial+'destination=41.87,12.41&waypoint=41.88,12.4&waypoint-place-id=I123&destination-place-id=I456&mode=cycling';
+    const route=parseMapsRoute(url);
+    assert.equal(route.source,undefined,initial);
+    assert.deepEqual(routePoints(route).map(p=>p.coordinate),[[12.4,41.88],[12.41,41.87]]);
+    const j=importedJourney(route,routePoints(route) as RouteStop[]);
+    assert.equal(j.startCurrent,true);
+    assert.deepEqual(j.stops?.map(p=>p.coordinate),[[12.4,41.88]]);
+    assert.deepEqual(j.end,[12.41,41.87]);
+    assert.equal(j.preferredKind,'bike');
+  }
+  assert.throws(()=>parseMapsRoute(apple+'/directions?source=1,2&waypoint=My+Location&destination=3,4'));
+  assert.throws(()=>parseMapsRoute(apple+'/directions?destination=My+Location'));
+  assert.throws(()=>parseMapsRoute(apple+'/directions?destination=&q=Preview'));
+  assert.deepEqual(parseMapsRoute(apple+'/directions?destination=1,2&destination=3,4').stops[0].coordinate,[2,1]);
+  assert.deepEqual(parseMapsRoute(apple+'/?saddr=Current+Location&daddr=1,2+to:3,4').destination.coordinate,[4,3]);
+});
+test('external directions preserve intermediate stops, in travel order, in both providers',()=>{
+  for(const provider of ['apple','google'] as const){
+    const link=mapsDirectionsUrl(provider,[2,1],[10,9],'car',[[4,3],[6,5],[8,7]]);
+    const params=new URL(link).searchParams;
+    if(provider==='apple')assert.deepEqual(params.getAll('waypoint'),['3,4','5,6','7,8']);
+    else assert.equal(params.get('waypoints'),'3,4|5,6|7,8');
+    assert.deepEqual(routePoints(parseMapsRoute(link)).map(p=>p.coordinate),[[2,1],[4,3],[6,5],[8,7],[10,9]]);
+    assert.throws(()=>mapsDirectionsUrl(provider,[2,1],[10,9],'bike',[[Infinity,0]]));
+  }
+});
+test('a shared address uses an exact match or ranked result without confirmation and lets an empty search recover',async()=>{
+  const saved={name:'Station',address:'Station Place',id:'a',coordinate:[2,1] as [number,number]};
+  const exact={...saved,label:'Station, Near Park'};
+  const other={...exact,label:'Ranked result',name:'Other',address:'Second'};
+  const never=async()=>{throw new Error('No external lookup expected');};
+  assert.deepEqual(await resolveSharedAddress(' STATION ',[saved],never),{coordinate:[2,1],label:'Station'});
+  assert.equal((await resolveSharedAddress('station place',[],async()=>[other,exact]))?.label,exact.label);
+  assert.equal((await resolveSharedAddress('unknown',[],async()=>[other,exact]))?.label,other.label);
+  assert.equal(await resolveSharedAddress('unknown',[],async()=>[]),undefined);
+  assert.equal(await resolveSharedAddress('unknown',[],async()=>[{...other,coordinate:[0,200]}]),undefined);
+  await assert.rejects(resolveSharedAddress('My location',[],never),/Share an Apple Maps/);
 });
