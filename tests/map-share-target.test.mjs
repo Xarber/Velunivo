@@ -5,7 +5,7 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
 const require=createRequire(import.meta.url);
 const {setupShareExtensionFiles}=require('../node_modules/expo-sharing/plugin/build/ios/setupShareExtensionFiles.js');
 const withMapShare=require('../plugins/withMapShare.js');
@@ -19,19 +19,40 @@ test('the widget and Maps extension own separate group-relative Info.plist refer
   // Generate the same duplicate as Expo SDK 57, including node-xcode's
   // quoted group-relative paths. Newer generators may already separate them.
   const project=require('xcode').project('test.pbxproj');
-  const objects={PBXGroup:{},PBXFileReference:{},PBXBuildFile:{}};
+  const objects={PBXGroup:{},PBXFileReference:{},PBXBuildFile:{},PBXNativeTarget:{},XCBuildConfiguration:{},XCConfigurationList:{}};
   project.hash={project:{objects}};
   const mods=withMapShare({name:'Velunivo',slug:'velunivo'}).mods.ios;
-  const apply=()=>mods.xcodeproj({modRequest:{},modResults:project});
+  const platformProjectRoot=resolve('ios');
+  const apply=()=>mods.xcodeproj({modRequest:{platformProjectRoot},modResults:project});
   await assert.rejects(apply(),/Check the Expo extension plugin order/);
   const add=(name,files)=>project.addPbxGroup(files,name,name).pbxGroup.children;
   const [main]=add('Velunivo',['Velunivo/Info.plist']);
   const [widget]=add('ExpoWidgetsTarget',['Info.plist']);
   const [share,swift]=add('expo-sharing-extension',['Info.plist','ShareIntoViewController.swift']);
+  const {addXCConfigurationList}=require('../node_modules/expo-sharing/plugin/build/ios/xcode/addXCConfigurationList.js');
+  const {addToPbxNativeTargetSection}=require('../node_modules/expo-sharing/plugin/build/ios/xcode/addToPbxNativeTargetSection.js');
+  function addTarget(name) {
+    const list=addXCConfigurationList(project,name,'app.velunivo.mobile.'+name,'16.4','1','2.11.0');
+    addToPbxNativeTargetSection(project,name,project.generateUuid(),{fileRef:project.generateUuid()},list);
+    return list.xcConfigurationList.buildConfigurations.map(({value})=>objects.XCBuildConfiguration[value].buildSettings);
+  }
+  const shareConfigs=addTarget('expo-sharing-extension');
+  const otherConfigs=[...addTarget('Velunivo'),...addTarget('ExpoWidgetsTarget')];
   const originalWidget=widget.value, originalMain=main.value, originalSwift=swift.value;
   // Always exercise the collision even if a future node-xcode fixes it.
   share.value=widget.value;
   await apply();
+  // Only the standalone extension lacks a CocoaPods base configuration.
+  // Both its linker and compiler must resolve in Debug and Release.
+  assert.equal(shareConfigs.length,2);
+  for(const settings of shareConfigs) {
+    assert.match(settings.REACT_NATIVE_PATH,/^"\$\(SRCROOT\)\//);
+    const root=JSON.parse(settings.REACT_NATIVE_PATH).replace('$(SRCROOT)',platformProjectRoot);
+    for(const wrapper of ['ccache-clang.sh','ccache-clang++.sh']) {
+      assert.equal(resolve(root,'scripts/xcode',wrapper),resolve('node_modules/react-native/scripts/xcode',wrapper));
+    }
+  }
+  assert.ok(otherConfigs.every(settings=>settings.REACT_NATIVE_PATH===undefined));
   assert.equal(new Set([main.value,widget.value,share.value]).size,3);
   assert.equal(main.value,originalMain);
   assert.equal(widget.value,originalWidget);

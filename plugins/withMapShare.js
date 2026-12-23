@@ -57,6 +57,14 @@ module.exports = config => {
   // both generators in app.json so it receives their completed groups.
   config = withXcodeProject(config, mod => {
     separateExtensionPlists(mod.modResults);
+    // React Native 0.86 installs compiler and linker wrappers project-wide.
+    // The standalone share extension has no Pods xcconfig, so the inherited
+    // ${PODS_ROOT}/../../node_modules path resolves from the filesystem root.
+    const iosRoot = mod.modRequest.platformProjectRoot;
+    const reactNative = path.dirname(require.resolve('react-native/package.json', {paths:[iosRoot]}));
+    const relative = path.relative(iosRoot, reactNative);
+    mod.modResults.updateBuildProperty('REACT_NATIVE_PATH',
+      JSON.stringify(`$(SRCROOT)/${relative}`), undefined, 'expo-sharing-extension');
     return mod;
   });
   return withFinalizedMod(config, ['ios', async mod => {

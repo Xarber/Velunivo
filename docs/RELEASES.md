@@ -15,6 +15,8 @@ Optional Android signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_P
 
 If Xcode reports that Info.plist belongs to more than one group, fix the [extension group references](features/MAPS.md#ios-project-generation) during prebuild. The subsequent missing scheme message is a consequence of the project load failure. Retest a clean workspace before using the existing **Artifacts → apple** recovery option on the corrected commit. That workflow produces device and Simulator test artifacts only. Do not mix builds from different revisions in a release.
 
+If an Apple job reports `/../../node_modules/react-native/scripts/xcode/ccache-clang.sh` for `expo-sharing-extension`, inspect the Maps target's `REACT_NATIVE_PATH` after CocoaPods finishes. It should expand relative to the Xcode project even when the target has no `PODS_ROOT`. The app and widget should keep their CocoaPods path. Check both device and Simulator output before marking the build complete. A hosted runner acquisition error with no steps executed can instead be retried on the same revision after the run closes.
+
 ## Run a release
 
 Push or merge an updated semantic version to `main` for a stable release, or `testing` for a prerelease. `development` has no automatic push workflows. Manual **Build and release** dispatch remains available for recovery. See [branch pipeline](WORKFLOW_BRANCHES.md). Never use `1.0` for a binary release; it is reserved for AltSource. The first successful run creates the matching binary release and updates the `1.0` feed release. Every build validates lint/types/tests first. APP_VERSION is injected from the validated version; BUILD_NUMBER is the Actions run number. The IPA's actual Info.plist is checked against the tag before its source entry is created.
