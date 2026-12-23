@@ -46,3 +46,9 @@ The globe switches between hybrid imagery and the street map. Use the cube for 3
 - The presentation policy is in `src/core/mapDisplay.ts`, with native and web implementations in `src/components/RideMap*`, `OfflineRideMap.tsx` and `src/services/webImagery.ts`. Layer and preference tests are in `tests/map-display.test.ts`.
 
 On the web, the credits disclosure opens on demand. In the Liberty style, flat imagery hides opaque vector rooftops and tilted imagery uses translucent buildings. Returning to the street map restores the original style. If an intermediate stop cannot be connected by one of the requested vehicle modes, the planner lists the available alternative and explains the failed leg under expanded ride controls. Move the stop to a connected road to retry.
+
+## iPhone text entry
+
+The iPhone navigation stack keeps its full height while typing. The editable screen's own scroll view uses React Native's keyboard insets to reveal the active field. Apply `phoneForm` from `src/components/KeyboardPage.tsx` to the main vertical form scroller only. A second inset on a nested list or the whole navigator would shift the tab bar and obscure content.
+
+On Explore and the recording setup screen, `usePanelKeyboard` temporarily grows the open sheet towards the safe top edge. It uses the current scene height, including after rotation, and restores normal sizing on dismissal. Keyboard overlap is handled once by the scroll view. The offline map name scrolls independently of its selection square. iPad, Android and web retain their existing keyboard boundary.

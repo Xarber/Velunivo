@@ -8,6 +8,13 @@ const phrases:Record<string,[string,string,string,string,string]>={
     'Touchez le symbole météo du logo Velunivo et changez de jour sans perdre votre place dans les prévisions horaires.',
     'Tippe auf das Wettersymbol im Velunivo-Logo. Beim Tageswechsel bleibt deine Position in der Stundenansicht erhalten.',
     'Toque no ícone do clima no logotipo do Velunivo e mude de dia sem perder sua posição na previsão por hora.'],
+  'Typing on iPhone':['Scrivere su iPhone','Escribir en el iPhone','Saisie sur iPhone','Eingabe auf dem iPhone','Digitação no iPhone'],
+  'The tabs stay in place and Your ride expands to give you more room while you type.':[
+    'Mentre scrivi, le schede restano al loro posto e il pannello del tragitto si espande per darti più spazio.',
+    'Al escribir, las pestañas se quedan en su sitio y el panel del trayecto se amplía para darte más espacio.',
+    'Pendant la saisie, les onglets restent en place et le volet du trajet s’agrandit pour vous laisser plus de place.',
+    'Beim Tippen bleiben die Tabs an ihrem Platz und die Fahrtansicht klappt auf, damit du mehr Platz hast.',
+    'Enquanto você digita, as abas ficam no lugar e o painel do trajeto se expande para dar mais espaço.'],
   'Weather panel':['Pannello meteo','Panel del tiempo','Volet météo','Wetteransicht','Painel de clima'],
   'The Velunivo logo expands into the forecast and folds back into place when you close it.':[
     'Il logo Velunivo si espande per mostrare il meteo e torna al suo posto alla chiusura.',

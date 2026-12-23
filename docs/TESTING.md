@@ -26,3 +26,9 @@ Run `node --import tsx --test tests/scratch-map.test.ts tests/scratch-viewport.t
 ### Forecast browser regression
 
 With Python Playwright and an installed Chrome, run `python3 scripts/test-weather-browser.py http://127.0.0.1:8082` against a served export. This does not start a build. It opens isolated light/reduced-motion and dark/standard contexts, uses synthetic Rome coordinates, intercepts both providers, tests the single-source fallback and checks consent, end-of-strip selection, day bounds and Escape focus. Repeat on the real candidate with provider access for visual and multi-source checks. Test the iOS material and Android backdrop separately on device.
+
+### iPhone keyboard regression
+
+Run `node --import tsx --test tests/keyboard-page.test.ts` for the navigation wrapper, scrolling options, safe height, interactive dismissal, Reduce Motion and cleanup. The harness delivers synthetic events to the component. It does not exercise UIKit.
+
+On an iPhone, open **Your ride → Plan a ride**, enter a destination and add a stop. With a tall keyboard, check that the tabs stay at the screen edge behind the keyboard, the panel grows upwards, the focused field remains visible and the first tap on a suggestion selects it. Drag to dismiss, cancel partway, then dismiss fully and check the prior sheet height returns. Repeat after rotation and with Reduce Motion. Check Settings search, vehicle fields with a numeric keyboard, the recording setup panel and offline map naming. The selected map square should stay fixed. Check an iPad separately for its original behavior.

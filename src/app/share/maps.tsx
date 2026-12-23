@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {phoneForm} from '../../components/KeyboardPage';
 import {Ionicons} from '@expo/vector-icons';
 import {router,useLocalSearchParams} from 'expo-router';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
@@ -101,7 +102,7 @@ function ImportRoute({receipt}:{receipt?:string}){
   const busy=!!link&&!vehicleLocked&&!error&&(!state||complete);
   const unresolved=state&&routePoints(state.route)[state.index];
   return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+    <ScrollView {...phoneForm} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerStyle={{padding:18,flexGrow:1,justifyContent:'center',alignItems:'center'}}>
       <View style={[styles.card,{width:'100%',maxWidth:540,gap:12,backgroundColor:p.card}]}>
         <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
