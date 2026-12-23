@@ -1,6 +1,6 @@
 # Ride weather
 
-In Explore, the Velunivo logo expands to include the weather symbol in one glass surface. Tap it for the outlook. The wordmark on web still opens the landing page. The first tap offers a device-specific choice. Turn forecasts on or off later in **Settings → Privacy & data → Ride weather**. The map and trip planner remain mounted underneath the glass panel. Dismiss it with Close, an outside tap, Escape or the system Back action.
+In Explore, the Velunivo logo and weather symbol share one glass surface. Tap the symbol or, on native platforms, anywhere on this control. The surface grows in place from the top left and folds back into the logo. The wordmark on web still opens the landing page. The first tap offers a device-specific choice. Turn forecasts on or off later in **Settings → Privacy & data → Ride weather**. The map and trip planner remain mounted underneath the glass panel. Dismiss it with Close, an outside tap, Escape or the system Back action.
 
 ## Reading the forecast
 
@@ -12,7 +12,7 @@ The date control steps through today and the next four calendar days in the devi
 
 ## Data flow and privacy
 
-- `src/components/RideWeather.tsx` hosts the control and local opt-in. `WeatherOverview.tsx` renders the comparison, accessible hourly buttons and attribution. Native platforms and web share the panel. Reduced Motion suppresses the panel transition.
+- `src/components/RideWeather.tsx` hosts the control and local opt-in. `WeatherOverview.tsx` renders the comparison, accessible hourly buttons and attribution. The in-place panel measures the compact trigger and the forecast independently. The 250 ms expansion and 200 ms return change the single background while the content crossfades. The iOS layer uses the [SDK 57 GlassView](https://docs.expo.dev/versions/v57.0.0/sdk/glass-effect/) where available, with a blur fallback. Only foreground layers fade. Android 12+ uses the existing map as its [blur target](https://docs.expo.dev/versions/v57.0.0/sdk/blur-view/). Web clips a live backdrop and traps dialog focus. Reduced motion uses a short crossfade without travel. Keyboard commands are immediate. Reduced transparency, increased contrast on web and unsupported platforms use an opaque fallback.
 - `src/services/useRideWeather.ts` gates activity on opt-in, focus and foreground state. The web landing screen pauses forecast requests even though Explore stays mounted. It reuses Explore's GPS fix. There is no new background task, location watch or permission prompt. A missing fix, a fix older than ten minutes or an accuracy worse than 2 km suppresses requests. No default city or destination is substituted.
 - `ride-weather-opt-in-v1` is a local boolean outside backups, peer transfers and account sync. Turning it off aborts requests and clears the in-memory cache. Provider data is never saved as ride history. Sample mode uses isolated deterministic forecasts without contacting the services.
 - Each provider receives the same rounded coordinate pair, on a 0.05° grid (about 5.6 km north to south), and the client's IP address. This is still approximate location data. Permissions are separate from recording and account consent. The client does not log the request URL or response. The web service worker ignores these third-party requests.

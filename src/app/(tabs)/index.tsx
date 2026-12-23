@@ -65,6 +65,7 @@ import { ExternalNavigation } from '../../core/externalMaps';
 import GlassSurface from '../../components/GlassSurface';
 import { useLocation } from '../../services/useLocation';
 import Brand from '../../components/Brand';
+import {BlurTargetView} from 'expo-blur';
 import RideWeather from '../../components/RideWeather';
 import VehicleTelemetryPanel from '../../components/VehicleTelemetryPanel';
 import RideDashboard from '../../components/RideDashboard';
@@ -89,6 +90,7 @@ import {remainingStops,RouteStop,reorderPoints} from '../../core/itinerary';
 import { Coord, Fix, Route } from '../../core/types';
 function Awake() { useScreenWake(); return null; }
 export default function Explore() {
+  const weatherBackdrop=useRef<View>(null);
   const focused=useIsFocused();
   const p = usePalette(), { height, width, fontScale } = useWindowDimensions();
 
@@ -314,7 +316,7 @@ export default function Explore() {
       <ArrivalScreen visible={ride.mode==='arrived'} destination={selected?.endLabel||end} meters={recorder.record?.meters??ride.completedMeters} startedAt={recorder.record?.startedAt} endedAt={recorder.record?.endedAt} unit={navigationOptions.unit} onDone={clearRide}/>
     {active && <Awake />}<RidingPrompt fix={live.fix} enabled={ready&&!active&&!planner&&!selected&&!vehicleLocked&&!picking} onPlan={openPlanner}/>
 
-    <View style={StyleSheet.absoluteFill}>
+    <BlurTargetView ref={weatherBackdrop} style={StyleSheet.absoluteFill}>
       <RideMap tools="toolbar" positionAt={mapFix?.timestamp} positionLabel={mapPosition&&!displayableFix(mapFix,now)?'Last known location · waiting for GPS':undefined} showGhosts bookmarks={active?recorder.record?.bookmarks:undefined} scratchContext={active?'ride':'home'} groupRiders={nGroupPins()} completedMeters={active ? ride.completedMeters : undefined} mapBounds={pickerBounds} routes={picking||previewPin ? [] : visibleRoutes} selected={picking||previewPin ? null : selected} position={mapPosition} follow={follow && !overview && !previewPin && (active || (!selected && !startPoint && !picking))} onPan={() => {pickerTouched.current=true;setFollow(false);mapBrowsing.touch();}} heading={heading} tilted={navigationOptions.tilted} overviewRequest={overviewRequest} overview={overview} onPick={picked} transit={navigationOptions.transit} traffic={navigationOptions.traffic} startPoint={picking?undefined:previewPin || startPoint} endPoint={picking||previewPin ? undefined : endPoint} offlineMap={offlineMap} planningStops={stops.filter(s=>s.coordinate.every(Number.isFinite))} fitPadding={fitPadding} followPadding={followPadding} navigating={active} />
       {!active && <View pointerEvents="none" style={[s.mapBadge, { backgroundColor: p.card,right:16+webRight,maxWidth:Math.max(120,width-webLeft-webRight-32), top: Math.max(insets.top+12,headerTop+76) }]}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: p.accent }} /><Text style={{ color: p.text, fontSize: 12, fontWeight: '700' }}>{picking ? `Tap your ${picking === 'start' ? 'start location' : 'destination'}` : selected?.source === 'gpx' ? 'GPX · TRACK PREVIEW' : !selected ? live.fix && !displayableFix(live.fix,now) ? 'Last known location · waiting for GPS' : live.status : 'ROUTE COMPARISON'}</Text></View>}
       {active && <><GlassSurface onLayout={e=>setTurnCardHeight(e.nativeEvent.layout.height)} style={{ position:'absolute',top:insets.top+20,left:24+webLeft,right:wide ? undefined : 24+webRight,width:wide ? landscape?Math.min(340,width*.42):420 : undefined,borderRadius:24 }}><SwipeArea onSwipe={open=>setTurnList(!open)}><Pressable accessibilityRole="button" accessibilityLabel={t("Show upcoming directions")} onPress={()=>setTurnList(true)}><TurnDirection unit={navigationOptions.unit} sign={g?.next?.sign} meters={g?.maneuverMeters} arrived={g?.arrived} text={g?.offRoute ? 'Off route · stop safely to replan' : g?.next?.text || (selected?.source === 'gpx' ? 'GPX track · turns unavailable' : 'Turn instructions unavailable · follow the mapped route')} status={ride.mode === 'simulation' ? 'Simulation · no live GPS' : ride.status} /></Pressable></SwipeArea><RegroupWarning/><JoinRequestBanner/></GlassSurface><View style={{ position: 'absolute', left:landscape?undefined:12+webLeft,right:landscape?12+webRight:undefined,top:landscape?insets.top+12:insets.top+Math.max(156,turnCardHeight+24) }}><SpeedBadges meters={recorder.record?.meters??ride.completedMeters} route={selected} profile={profile} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} now={now} unit={navigationOptions.unit} simulation={ride.mode === 'simulation'} /></View></>}
@@ -322,12 +324,7 @@ export default function Explore() {
       {!active&&!picking&&<View pointerEvents="none" style={{position:'absolute',left:12+webLeft,top:insets.top+(wide?70:126)}}><VehicleBatteryBadge vehicleId={profile.id} now={now}/></View>}
       <MapControls onSearch={!active?openPlanner:undefined} onSettings={active?()=>router.push('/settings'):undefined} top={active?insets.top+(landscape?230:162):Math.max(insets.top+110,headerTop+154)} right={16+webRight} follow={follow} compass={navigationOptions.compass} tilted={navigationOptions.tilted} overview={overview} resume={resumeFollowing} toggleCompass={()=>updateNavigationOptions({compass:!navigationOptions.compass})} toggleTilt={()=>updateNavigationOptions({tilted:!navigationOptions.tilted})} onOverview={selected && active?showOverview:undefined} />
 
-    </View>
-    {!active && <View pointerEvents="box-none" style={[s.header, { top: headerTop, left: 16 + webLeft, right:16+webRight }]}>
-      {picking?<GlassSurface style={s.brandCard}><Brand/></GlassSurface>:<RideWeather fix={live.fix} kind={profile.kind}
-        compact={width-webLeft-webRight<148+124*fontScale} miles={navigationOptions.unit==='mi'} now={now}
-        focused={focused && ready} top={headerTop} capture={process.env.EXPO_PUBLIC_CAPTURE_FIXTURES==='1' && !!capture}/>}
-    </View>}
+    </BlurTargetView>
     <NativeTabSafeOverlay onHeight={setOverlayHeight}><GroupCameraPreview active={active} right={12+webRight} bottom={wide?16:(visiblePanelHeight??176)+24}/>
       {previewPin && <View style={{position:'absolute',bottom:195,left:12}}><Button title={t("Back to Where to")} icon="search" onPress={openPlanner} /></View>}
       {picking && <View style={{ position: 'absolute', bottom: 12, left: 12 }}><Button title={t("Cancel map selection")} secondary onPress={() => { setPicking(null); setPlanner(true); }} /></View>}
@@ -379,6 +376,11 @@ export default function Explore() {
     </ScrollView>}
     </PaletteProvider>}</GlassSurface>}
     </NativeTabSafeOverlay>
+    {!active && (picking?<View pointerEvents="box-none" style={[s.header,{top:headerTop,left:16+webLeft,right:16+webRight}]}>
+      <GlassSurface style={s.brandCard}><Brand/></GlassSurface>
+    </View>:<RideWeather fix={live.fix} kind={profile.kind} blurTarget={weatherBackdrop}
+      compact={width-webLeft-webRight<148+124*fontScale} miles={navigationOptions.unit==='mi'} now={now}
+      focused={focused && ready} top={headerTop} capture={process.env.EXPO_PUBLIC_CAPTURE_FIXTURES==='1' && !!capture}/>)}
     <ActionMenu title={t("Share route")} actions={actions} onClose={()=>setActions(null)} />
     <Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={turnList && active} presentationStyle="fullScreen" animationType="slide" onRequestClose={()=>setTurnList(false)}><GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><SafeAreaView style={{flex:1,padding:16,backgroundColor:p.bg}}><View style={{flex:1,width:'100%',alignSelf:'center',backgroundColor:p.bg,borderRadius:24,overflow:'hidden'}}><SwipeArea onSwipe={open=>{if(open)setTurnList(false);}}><View style={{padding:16,flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,color:p.text,fontSize:22,fontWeight:'800'}}>Upcoming directions</Text><IconButton label={t("Close directions")} icon="close" onPress={()=>setTurnList(false)} /></View></SwipeArea><ScrollView contentContainerStyle={{padding:10,gap:8}}>{selected?.steps.filter(step=>!g?.next || step.index >= g.next.index).map((step,i)=><View key={`${i}-${step.index}`} style={{backgroundColor:p.card,borderRadius:20}}><TurnDirection unit={navigationOptions.unit} sign={step.sign} text={step.text} meters={Math.max(0,(cumulative(selected.coordinates)[step.index] || 0)-(g?.along || 0))} /></View>)}</ScrollView></View></SafeAreaView></SafeAreaProvider></GestureHandlerRootView></Modal>
     {externalJourney && <ExternalMapsWarning journey={externalJourney} beforeRedirect={beforeExternalRedirect} onCancel={() => { setExternalJourney(null); setPlanner(true); }} />}

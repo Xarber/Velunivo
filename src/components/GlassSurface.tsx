@@ -3,8 +3,7 @@ import { AccessibilityInfo, Platform, StyleSheet, View, ViewProps, useColorSchem
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { BlurView } from 'expo-blur';
 import MotionView from './MotionView';
-export default function GlassSurface({ children, style, interactive = false, expanded = false, ...props }: ViewProps & { interactive?: boolean; expanded?: boolean }) {
-  const dark = useColorScheme() === 'dark';
+export function useReducedTransparency() {
   const [opaque, setOpaque] = useState(true);
   useEffect(() => {
     let alive = true;
@@ -12,6 +11,12 @@ export default function GlassSurface({ children, style, interactive = false, exp
     const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setOpaque);
     return () => { alive = false; sub.remove(); };
   }, []);
+  return opaque;
+}
+
+export default function GlassSurface({ children, style, interactive = false, expanded = false, ...props }: ViewProps & { interactive?: boolean; expanded?: boolean }) {
+  const dark = useColorScheme() === 'dark';
+  const opaque = useReducedTransparency();
   const liquid = Platform.OS === 'ios' && !opaque && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
   const flat=StyleSheet.flatten(style);
   const radius = flat?.borderRadius ?? 24;
