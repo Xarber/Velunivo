@@ -16,31 +16,33 @@ const reasons={
   summary:'Missing ride details',missing:'Missing route sections',
   truncated:'Missing GPS samples',unreadable:'Unreadable route data',
 };
-export default function IncompleteRideReview({syncing,stamp}:{syncing:boolean;stamp?:number}){
+export default function IncompleteRideReview({syncing}:{syncing:boolean}){
   const p=usePalette();
   const [items,setItems]=useState<IncompleteRide[]>();
   const [progress,setProgress]=useState<number>();
   const [selected,select]=useState<IncompleteRide>();
   const [removing,setRemoving]=useState(false);
   const [error,setError]=useState(false);
-  const request=useRef(0);
-  useEffect(()=>{
-    request.current++;
-    setItems(undefined);select(undefined);setError(false);setProgress(undefined);
-    return ()=>{request.current++;};
-  },[stamp,syncing]);
+  // The account owner remounts this view on any sync or receipt change.
+  const scan=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{scan.current?.abort();},[]);
   const busy=syncing||removing||progress!==undefined;
   async function review(){
     if(busy)return;
     select(undefined);setError(false);
     if(items){setItems(undefined);return;}
-    const current=++request.current;
+    if(scan.current)return;
+    const controller=new AbortController();
+    scan.current=controller;
     setProgress(0);
     try{
-      const data=await reviewIncompleteRides(value=>{if(request.current===current)setProgress(value);});
-      if(request.current===current)setItems(data);
-    }catch{if(request.current===current)setError(true);}
-    finally{if(request.current===current)setProgress(undefined);}
+      const data=await reviewIncompleteRides(setProgress,controller.signal);
+      if(!controller.signal.aborted)setItems(data);
+    }catch{if(!controller.signal.aborted)setError(true);}
+    finally{
+      scan.current=null;
+      if(!controller.signal.aborted)setProgress(undefined);
+    }
   }
   async function remove(item:IncompleteRide){
     if(item!==selected||busy)return;

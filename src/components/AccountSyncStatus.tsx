@@ -49,6 +49,6 @@ export default function AccountSyncStatus({account}:{account:string}){
     </View>}
     <Button title={state.running?own&&state.progress!==undefined?t('Syncing…')+' '+Math.round(state.progress*100)+'%':'Syncing…':'Sync now'} icon="sync-outline" loading={state.running}
       progress={own?state.progress:undefined} disabled={active} onPress={()=>void runAccountSync(account)}/>
-    {!active&&<IncompleteRideReview key={account} syncing={state.running} stamp={date}/>}
+    {!active&&<IncompleteRideReview key={JSON.stringify([account,state.running,date])} syncing={state.running}/>}
   </View>;
 }

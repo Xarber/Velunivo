@@ -7,14 +7,14 @@ import {exclusiveEntityEdits} from './entityEdits';
 import {isRideLocked} from './rideLock';
 import {rideEditEpoch,refreshAppData} from './dataChange';
 
-function guard(){
+function guard(signal?:AbortSignal){
   const initial=rideEditEpoch();
   return ()=>{
-    if(isRideLocked()||initial!==rideEditEpoch())throw Error('changed');
+    if(signal?.aborted||isRideLocked()||initial!==rideEditEpoch())throw Error('changed');
   };
 }
-export function reviewIncompleteRides(progress:(value:number)=>void){
-  return inspectIncompleteRides(AsyncStorage,guard(),progress);
+export function reviewIncompleteRides(progress:(value:number)=>void,signal?:AbortSignal){
+  return inspectIncompleteRides(AsyncStorage,guard(signal),progress);
 }
 export async function removeLocalFragments(item:IncompleteRide){
   const check=guard();
