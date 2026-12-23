@@ -22,3 +22,7 @@ Check the live Explore screen with a test location. Confirm that no provider rec
 ## Scratch coverage
 
 Run `node --import tsx --test tests/scratch-map.test.ts tests/scratch-viewport.test.ts tests/map-overlays.test.ts`. Check with an isolated index on a pitched map, rotating the camera and opening and closing Your ride. The outer rectangle should stay outside the screen. Visited holes must remain aligned and the resolution should only change on real zoom changes. Repeat with the native Apple map, offline MapLibre and web.
+
+### Forecast browser regression
+
+With Python Playwright and an installed Chrome, run `python3 scripts/test-weather-browser.py http://127.0.0.1:8082` against a served export. This does not start a build. It opens isolated light/reduced-motion and dark/standard contexts, uses synthetic Rome coordinates, intercepts both providers, tests the single-source fallback and checks consent, end-of-strip selection, day bounds and Escape focus. Repeat on the real candidate with provider access for visual and multi-source checks. Test the iOS material and Android backdrop separately on device.
