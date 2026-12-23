@@ -1,0 +1,37 @@
+# Ride weather
+
+In Explore, tap the weather symbol beside the Velunivo logo. The first tap offers a device-specific choice. Turn forecasts on or off later in **Settings → Privacy & data → Ride weather**. The map and trip planner remain mounted underneath the glass panel. Dismiss it with Close, an outside tap, Escape or the system Back action.
+
+## Reading the forecast
+
+The icon combines a forecast symbol with a riding outlook for the next three hours. A check indicates favorable conditions, a dash indicates mixed conditions, an exclamation mark indicates poor conditions and a clock marks stale or insufficient data. These are estimated comfort indicators. They do not predict safe riding conditions, traffic or road surfaces.
+
+The top section covers every hourly interval overlapping the next three elapsed hours. This includes part of a fourth hour when a departure falls between hours. Wind, gusts, chance of precipitation and precipitation amount are **peaks for one interval**, never sums or cumulative probabilities. The temperature range spans the source air temperatures. The rating includes apparent temperature when available. One source may report higher wind than the other source's gust forecast.
+
+The strip covers the entire day in the device time zone. Swipe back to earlier hours or use the arrow controls. Hours overlapping the next morning are added for late departures and marked +1. The selected hour has separate details. Past forecast values are estimates, not readings. Missing history in a single-provider response remains blank. The app follows the distance unit setting for wind, temperature and precipitation units.
+
+## Data flow and privacy
+
+- `src/components/RideWeather.tsx` hosts the control and local opt-in. `WeatherOverview.tsx` renders the comparison, accessible hourly buttons and attribution. Native platforms and web share the panel. Reduced Motion suppresses the panel transition.
+- `src/services/useRideWeather.ts` gates activity on opt-in, focus and foreground state. It reuses Explore's GPS fix. There is no new background task, location watch or permission prompt. A missing fix, a fix older than ten minutes or an accuracy worse than 2 km suppresses requests. No default city or destination is substituted.
+- `ride-weather-opt-in-v1` is a local boolean outside backups, peer transfers and account sync. Turning it off aborts requests and clears the in-memory cache. Provider data is never saved as ride history. Sample mode uses isolated deterministic forecasts without contacting the services.
+- Each provider receives the same rounded coordinate pair, on a 0.05° grid (about 5.6 km north to south), and the client's IP address. This is still approximate location data. Permissions are separate from recording and account consent. The client does not log the request URL or response. The web service worker ignores these third-party requests.
+- `src/services/weatherClient.ts` fetches providers concurrently over HTTPS, publishes partial results as they arrive, times out after seven seconds and checks response sizes. An in-memory cache holds up to four areas for at least 30 minutes per service, respecting exposed expiry headers and adding up to one minute of jitter. Failed refreshes fall back to a labeled result for at most two hours from receipt. A fresh provider takes precedence over an expired one. Unavailable sources back off for five minutes and rate-limited or forbidden responses for an hour. No account, API key, paid service or server change is required.
+
+## Source and rating rules
+
+`src/core/weatherForecast.ts` validates units and ranges and aligns hourly slots by UTC timestamp. Open-Meteo reports hourly precipitation, probability and peak gusts for the preceding period. MET Norway reports forthcoming precipitation in `next_1_hours` and wind in m/s. The adapters preserve missing fields and convert m/s to km/h. The client does not interpret six-hour accumulations as hourly rain.
+
+`src/core/rideWeather.ts` chooses the worst rating from overlapping hourly conditions. These product thresholds are heuristic and can change with feedback. Any individual threshold can lower the rating.
+
+| Input | Mixed | Poor |
+| --- | --- | --- |
+| Scooter wind / gust, km/h | 19 / 32 | 30 / 47 |
+| Bike wind / gust, km/h | 23 / 38 | 35 / 54 |
+| Temperature or apparent temperature | ≤7°C or ≥30°C | ≤0°C or ≥36°C |
+| Hourly precipitation or probability | ≥0.1 mm or ≥30% | ≥1.5 mm or ≥70% |
+| Conditions | Rain, fog | Thunder, snow, sleet, freezing rain |
+
+Insufficient temperature, wind or precipitation coverage prevents a favorable label. An adverse forecast still shows its warning. Differences of at least 5°C, 12 km/h, 1 mm or a wet/dry disagreement are flagged. The displayed time is the earliest receipt of contributing forecasts. The rating never starts, prevents or modifies a ride.
+
+Forecasts are adapted from [Open-Meteo](https://open-meteo.com/en/docs) and [MET Norway](https://api.met.no/weatherapi/locationforecast/2.0/documentation) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use of the free Open-Meteo endpoint is limited to [non-commercial use within its quotas](https://open-meteo.com/en/terms). Reassess terms and capacity before commercial use or a large rollout. The native client identifies Velunivo and its project URL. Web uses its browser-supplied Origin under [MET Norway's terms](https://api.met.no/doc/TermsOfService).

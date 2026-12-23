@@ -2,6 +2,7 @@
 
 Start with [AGENTS.md](../AGENTS.md) and the [universal standards](standards/UNIVERSAL_APPLICATION_STANDARDS.md). The [adoption report](reports/STANDARDS_ADOPTION.md) records gaps and verification limits.
 
+- [Ride weather](features/RIDE_WEATHER.md) covers the optional Explore forecast, provider terms and local consent.
 - Architecture: [system overview](ARCHITECTURE.md), [telemetry](TELEMETRY_EXPANSION.md), [plugins](PLUGINS.md).
 - Data and privacy: [transfer](DATA_TRANSFER.md), [pairing/backups](PAIRING-AND-BACKUPS.md), [group riding](GROUP-RIDING.md), [debug logs](RUNTIME_LOGS_2.7.2.md).
 - Development: [setup](SETUP.md), [contributing](../CONTRIBUTING.md), [verification](VERIFICATION.md), [simulator evidence](SIMULATOR_TESTING_2.7.4.md).
