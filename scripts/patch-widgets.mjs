@@ -31,7 +31,7 @@ export function patchActivityPriority(source) {
 export function applyPatch(directory=root) {
  const folder=path.join(directory,'node_modules/expo-widgets');
  const version=JSON.parse(fs.readFileSync(path.join(folder,'package.json'),'utf8')).version;
- if(version!=='57.0.23')throw new Error(`Review native activity patch for Expo Widgets ${version}`);
+ if(version!=='57.0.28')throw new Error(`Review native activity patch for Expo Widgets ${version}`);
  for(const file of ['LiveActivityFactory.swift','LiveActivity.swift']){
   const target=path.join(folder,'ios',file);
   if(!fs.existsSync(target))continue;
