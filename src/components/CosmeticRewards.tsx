@@ -36,7 +36,9 @@ export function RewardRow({name,locked,selected,index,xp,onPress,children,requir
 }){
   const p=usePalette();
   const price=requirement??(xp>0?xp+' XP':'');
-  const label=[t(name),price,locked?t('Locked'):''].filter(Boolean).join(Platform.OS==='web'?' ':', ');
+  // Web buttons already expose their visible text and disabled state. An
+  // explicit label would override the native name derived from both lines.
+  const label=Platform.OS==='web'?undefined:[t(name),price,locked?t('Locked'):''].filter(Boolean).join(', ');
   return <Pressable {...motionProps('row')} accessibilityLabel={label} accessibilityRole="button"
     aria-pressed={selected} accessibilityState={{selected,disabled:locked}} disabled={locked}
     onPress={onPress} style={({pressed})=>[s.row,pressed&&{backgroundColor:p.line}]}>

@@ -240,6 +240,9 @@ async function check(theme, width, height, reducedMotion) {
     await go('settings/exploration');
     await button('Explorer rewards').click();
     await button('Classic arrow').waitFor();
+    const sky = button('Sky 3000 XP');
+    await sky.waitFor();
+    assert.ok(await sky.isDisabled(), 'visible reward cost and disabled state');
     await checkView('rewards');
     await go('scooter/default-scooter');
     await button('Vehicle performance').waitFor();
