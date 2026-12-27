@@ -71,3 +71,7 @@ The profile keeps the rider name and photo together. Photo actions sit below the
 The achievements page separates previously earned milestones from goals in progress. Progress uses actual values and a labeled progress bar. Already earned weekly goals stay in the earned group when a new week starts. The daily destination stops requesting a location when it is available or the page loses focus. No new location permission is requested. An unchanged award set does not cause a write or a second notification. A failed read cannot silently reset awards.
 
 Rewards share one group layout across the user's rewards and developer preview, with prices, locks, preview artwork and checkmarks. The selection rule for three badges and the two automatic milestones is unchanged. Preview mode never grants themes or avatars. The best day is computed only once the insight is unlocked and ignores approximate visits. A single date is formatted for display after the comparison in local calendar time.
+
+## Contextual help
+
+The native information panel accounts for safe areas and Reduce Motion. When closed it has no modal, animation subscription or window listener. Both clients use the same scrollable text and named close button. Web still opens a preview after a one-second hover. A press pins it until the reader closes it, presses Escape, moves outside or scrolls the surrounding view. The placement helper uses the side with room and falls back to a viewport inset in short landscape windows. Scrolls within the panel no longer count as page scrolling.
