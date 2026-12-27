@@ -4,6 +4,7 @@ import React from 'react';
 import {Pressable,StyleSheet,View} from 'react-native';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
+import {choiceInput} from './choiceInput';
 import {motionProps} from './WebMotion';
 import {usePalette} from './ui';
 
@@ -33,7 +34,7 @@ export function ActionRow({title,subtitle,icon,leading,separated=false,checked,o
   const inset=leading||icon?60:16;
   return <Pressable {...motionProps('row')} accessibilityRole={choice?'radio':'button'}
     accessibilityLabel={t(title)} accessibilityHint={subtitle?t(subtitle):undefined}
-    accessibilityState={choice?{checked,disabled}:{disabled}} disabled={disabled}
+    {...choiceInput(checked,disabled)} accessibilityState={choice?{checked,disabled}:{disabled}} disabled={disabled}
     onPress={onPress} style={({pressed})=>[s.row,{minHeight:subtitle?66:50,opacity:disabled?.5:1},pressed&&{backgroundColor:p.line}]}>
     {separated && <View pointerEvents="none" style={[s.divider,{start:inset,backgroundColor:p.line}]}/>}
     {leading || (icon && <View style={[s.symbol,{backgroundColor:p.accent+(p.dark?'20':'14')}]}>
@@ -63,7 +64,7 @@ export function InlineAction({title,icon,onPress,expanded,disabled=false}:{
 }) {
   const p=usePalette();
   return <Pressable {...motionProps('row')} accessibilityRole="button" accessibilityLabel={t(title)}
-    accessibilityState={{expanded,disabled}} disabled={disabled} onPress={onPress}
+    aria-expanded={expanded} accessibilityState={{expanded,disabled}} disabled={disabled} onPress={onPress}
     style={({pressed})=>[s.inline,{opacity:disabled?.45:pressed?.65:1},expanded!==undefined&&{justifyContent:'flex-start'}]}>
     <Ionicons name={icon} size={19} color={p.accent}/>
     <Text style={{flexShrink:1,color:p.accent,fontSize:15,fontWeight:'600'}}>{title}</Text>

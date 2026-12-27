@@ -64,9 +64,9 @@ export default function SettingsDirectory({showPlugins}:{showPlugins:boolean}) {
   const filtered=useMemo(()=>search(query),[query,search]);
   const clear=()=>{setQuery('');input.current?.focus();};
   return <>
-    <View style={[s.search,{backgroundColor:p.card,borderColor:focused?p.accent:'transparent'}]}>
+    <View {...motionProps('directory-field')} style={[s.search,{backgroundColor:p.card,borderColor:focused?p.accent:'transparent'}]}>
       <Ionicons name="search" size={20} color={p.muted}/>
-      <TextInput ref={input} role="searchbox" accessibilityLabel={t('Search settings')}
+      <TextInput {...motionProps('directory-search')} ref={input} role="searchbox" accessibilityLabel={t('Search settings')}
         placeholder={t('Search settings')} placeholderTextColor={p.muted} returnKeyType="search"
         autoCapitalize="none" autoCorrect={false} value={query} onChangeText={setQuery}
         onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onKeyPress={e=>{

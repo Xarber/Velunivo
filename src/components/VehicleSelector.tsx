@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{memo,useState} from 'react';
-import {Image,Pressable,StyleSheet,View} from 'react-native';
+import React,{memo,useRef,useState} from 'react';
+import {Image,Platform,Pressable,StyleSheet,View} from 'react-native';
 import {Ionicons,MaterialCommunityIcons} from '@expo/vector-icons';
 import {displaySpeed} from '../core/rideView';
 import type {Vehicle} from '../core/types';
@@ -10,6 +10,7 @@ import {photoUri} from '../services/vehiclePhotos';
 import {usePalette} from './ui';
 import Text from './LocalizedText';
 import VehicleBatterySummary from './VehicleBatterySummary';
+import {choiceInput} from './choiceInput';
 import {motionProps} from './WebMotion';
 import MotionView from './MotionView';
 
@@ -62,11 +63,12 @@ export const VehicleSummary=memo(function VehicleSummary({vehicle,unit,garage=fa
 
 export default function VehicleSelector({disabled=false,outlined=false}:{disabled?:boolean;outlined?:boolean}) {
   const [expanded,setExpanded]=useState(false);
+  const trigger=useRef<View>(null);
   const {profile,vehicles,chooseVehicle,vehicleLocked,navigationOptions}=useStore();
   const p=usePalette();
   const locked=disabled || vehicleLocked;
   return <View style={{gap:8}}>
-    <Pressable {...motionProps('row')} accessibilityRole="button" disabled={locked}
+    <Pressable ref={trigger} {...motionProps('row')} accessibilityRole="button" disabled={locked} aria-expanded={expanded}
       accessibilityLabel={t('Choose ride vehicle')} accessibilityValue={{text:t(profile.name)}}
       accessibilityState={{expanded,disabled:locked}} onPress={()=>setExpanded(v=>!v)}
       style={({pressed})=>[s.row,outlined&&{padding:12,borderColor:p.line,borderWidth:1},pressed&&{backgroundColor:p.line}]}>
@@ -77,9 +79,9 @@ export default function VehicleSelector({disabled=false,outlined=false}:{disable
         accessibilityLabel={t('Choose ride vehicle')}>
       {vehicles.map((v,index)=>{
         const selected=v.id===profile.id;
-        return <Pressable {...motionProps('row')} key={v.id} accessibilityRole="radio"
+        return <Pressable {...motionProps('row')} key={v.id} accessibilityRole="radio" {...choiceInput(selected,locked)}
           accessibilityLabel={t(`Use ${v.name}`)} accessibilityState={{checked:selected,disabled:locked}}
-          disabled={locked} onPress={()=>{chooseVehicle(v.id);setExpanded(false);}}
+          disabled={locked} onPress={()=>{chooseVehicle(v.id);setExpanded(false);if(Platform.OS==='web')trigger.current?.focus();}}
           style={({pressed})=>[s.row,s.option,pressed&&{backgroundColor:p.line}]}>
           {index>0&&<View style={[s.rule,{backgroundColor:p.line}]}/>}
           <VehicleSummary vehicle={v} unit={navigationOptions.unit}/>

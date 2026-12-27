@@ -36,10 +36,20 @@ async function check(theme,reducedMotion){
       box.x+box.width<=view.width+1 && box.y+box.height<=view.height+1,
       'Control bounds '+JSON.stringify({box,view,locator:String(locator)}));
   }
+  async function checkToolbar(){
+    const satellite=button('Use satellite map');
+    await fits(satellite);
+    // Hit testing also catches controls that exist under the open sheet.
+    for(const control of [satellite,button('Use 3D tilted map')]){
+      await control.click({trial:true});
+    }
+  }
   try{
     await page.goto(new URL('/?openApp=1',origin).href,{waitUntil:'domcontentloaded',timeout:45000});
     await button('Skip tour').click({timeout:20000});
-    await button('Plan a ride').waitFor();
+    // The map's search shortcut shares this accessible name with the labeled action.
+    const planRide=button('Plan a ride').filter({hasText:'Plan a ride'});
+    await fits(planRide);
     await fits(button('Record trip'));
     await capture('home');
     const handle=page.getByText('Your ride',{exact:true});
@@ -56,17 +66,28 @@ async function check(theme,reducedMotion){
     await swipe(0,-54);
     await button('Collapse ride controls').waitFor();
     await capture('expanded');
+    await checkToolbar();
     await button('Collapse ride controls').click();
-    await button('Plan a ride').click();
+    await planRide.click();
     await button('Close planner').waitFor();
     await capture('plan');
+    await checkToolbar();
+    await page.setViewportSize({width:320,height:568});
+    await checkToolbar();
+    await capture('small');
+    await page.setViewportSize({width:375,height:812});
     await button('Route information').click();
     await page.getByText(/Search an address or choose a point/).waitFor();
+    assert.equal(await button('Route information').getAttribute('aria-expanded'),'true');
     await button('Route information').click();
     await button('Choose ride vehicle').click();
-    await page.getByRole('radio',{checked:true}).first().waitFor();
+    const selectedVehicle=page.getByRole('radio',{checked:true});
+    await selectedVehicle.waitFor();
+    assert.equal(await button('Choose ride vehicle').getAttribute('aria-expanded'),'true');
     await capture('vehicles-picker');
-    await page.getByRole('radio',{checked:true}).first().click();
+    await selectedVehicle.press('Space');
+    await selectedVehicle.waitFor({state:'hidden'});
+    assert.equal(await button('Choose ride vehicle').getAttribute('aria-expanded'),'false');
     await button('Close planner').click();
 
     await tab('Library');
@@ -103,7 +124,11 @@ async function check(theme,reducedMotion){
     const miles=page.getByRole('radio',{name:'Miles · mph'});
     await miles.click();
     assert.equal(await miles.getAttribute('aria-checked'),'true');
-    await page.getByRole('radio',{name:'Kilometres · km/h'}).click();
+    await miles.press('ArrowUp');
+    const km=page.getByRole('radio',{name:'Kilometres · km/h',checked:true});
+    await km.waitFor();
+    assert.equal(await km.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await miles.getAttribute('aria-checked'),'false');
     await capture('units');
     await page.getByRole('radio',{name:'Italiano'}).click();
     await page.getByText('Lingua dell’app',{exact:true}).waitFor();

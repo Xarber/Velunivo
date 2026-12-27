@@ -33,6 +33,11 @@ export default function WebMotion() {
     [data-velunivo-motion="button"]:not([aria-disabled="true"]):active { transform: scale(.97); transition-duration: 90ms; }
     [data-velunivo-motion="field"] { transition: border-color 180ms ease, box-shadow 180ms ease; }
     [data-velunivo-motion="field"]:focus-visible { outline: 2px solid ${p.accent}; outline-offset: 2px; }
+    /* A single focus ring surrounds the full Settings search field, including its icon. */
+    @media (forced-colors: none) {
+      [data-velunivo-motion="directory-search"]:focus { outline: none; }
+      [data-velunivo-motion="directory-field"]:focus-within { box-shadow: 0 0 0 1px ${p.accent}; }
+    }
     [data-velunivo-motion="row"] { transition: background-color 130ms ease-out; }
     @media (hover: hover) and (pointer: fine) {
       [data-velunivo-motion="row"]:not([aria-disabled="true"]):hover { background-color: ${p.dark?'#FFFFFF0F':'#001E290B'}; }

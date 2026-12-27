@@ -20,7 +20,7 @@ export default function PlannerPanel({busy,close,measure,measureContent,dragging
   <View onLayout={e=>measure(e.nativeEvent.layout.height)} style={s.header}>
     <View style={s.row}>
       <Text accessibilityRole="header" style={[s.title,{color:p.text}]}>Where to?</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Route information')} accessibilityState={{expanded:details}}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Route information')} aria-expanded={details} accessibilityState={{expanded:details}}
         {...motionProps('button')} onPress={()=>{if(!details)scroller.current?.scrollTo({y:0,animated:false});setDetails(v=>!v);}} style={s.hit}>
         <Ionicons name={details?'information-circle':'information-circle-outline'} size={23} color={p.accent}/>
       </Pressable>
