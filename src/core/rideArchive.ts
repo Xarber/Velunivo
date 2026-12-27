@@ -16,7 +16,7 @@ export function checkpointSamples(s:{chunk:number;pending:Map<number,RideSample[
   return chunks;
 }
 
-export function createRideArchive(AsyncStorage: ArchiveStorage) {
+export function createRideArchive(AsyncStorage: ArchiveStorage, revision:()=>number=()=>0) {
 const indexKey = 'ride-history-ids-v1';
 const summaryKey = (id: string) => `ride-summary-v1:${id}`;
 const chunkKey = (id: string, n: number) => `ride-samples-v1:${id}:${n}`;
@@ -24,10 +24,25 @@ const summaries=new Map<string,{raw:string;live:boolean;value:RecordedRide}>();
 const liveSessions = new Set<string>();
 const listeners = new Set<() => void>();
 function subscribeRides(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
-function notify() { for (const listener of listeners) listener(); }
-function liveRecording(id: string, active: boolean) { if (active) liveSessions.add(id); else liveSessions.delete(id); }
+// Finished-ride consumers such as ETA and maintenance must not wake up for
+// every recorder checkpoint. Backup and active history still receive them all.
+const results=new Set<()=>void>();
+function subscribeRideResults(listener:()=>void){
+  results.add(listener);
+  return ()=>{results.delete(listener);};
+}
+function notify(completed=true){
+  for(const listener of listeners)listener();
+  if(completed)for(const listener of results)listener();
+}
+let shared:{job:Promise<RecordedRide[]>;revision:number}|undefined;
+function liveRecording(id:string,active:boolean){
+  if(active===liveSessions.has(id))return;
+  shared=undefined;
+  if(active)liveSessions.add(id);else liveSessions.delete(id);
+}
 let pending: Promise<unknown> = Promise.resolve();
-function queue<T>(task: () => Promise<T>): Promise<T> { const next = pending.then(task, task); pending = next.catch(() => {}); return next; }
+function queue<T>(task: () => Promise<T>): Promise<T> { shared=undefined; const next = pending.then(task, task); pending = next.catch(() => {}); return next; }
 async function readIds(): Promise<string[]> { const raw = await AsyncStorage.getItem(indexKey); return raw ? JSON.parse(raw) : []; }
 async function finishSummary(ride:RecordedRide){
   const keys=Array.from({length:ride.chunks},(_,i)=>chunkKey(ride.id,i));
@@ -56,7 +71,19 @@ async function finishSummary(ride:RecordedRide){
   for(let i=0;i<edits.length;i+=25)await AsyncStorage.multiSet(edits.slice(i,i+25));
   return {...analyzeRideEnergy(repaired.summary,repaired.samples),reliability:rideReliability(repaired.samples,ride.reliability?.peerReconnects)};
 }
-function recordedRides(): Promise<RecordedRide[]> { return queue(async () => {
+// Share only concurrent reads. A scheduled write, import barrier, live session
+// change or external revision invalidates the slot before the next reader.
+function recordedRides(): Promise<RecordedRide[]> {
+  const epoch=revision();
+  if(!shared||shared.revision!==epoch){
+    const job=queue(readSummaries);
+    shared={job,revision:epoch};
+    const clear=()=>{if(shared?.job===job)shared=undefined;};
+    void job.then(clear,clear);
+  }
+  return shared.job.then(rows=>rows.slice());
+}
+async function readSummaries():Promise<RecordedRide[]> {
   const ids = await readIds(), all: RecordedRide[] = [],known=new Set(ids);for(const id of summaries.keys())if(!known.has(id))summaries.delete(id);
   for (let offset = 0; offset < ids.length; offset += 50) {
     const values = await AsyncStorage.multiGet(ids.slice(offset, offset + 50).map(summaryKey));
@@ -76,7 +103,7 @@ function recordedRides(): Promise<RecordedRide[]> { return queue(async () => {
     }
   }
   return all;
-}); }
+}
 
 function persistRide(ride: RecordedRide, chunks: { index: number; samples: RideSample[] }[]) {
   const snapshot = { ...ride, preview: [...ride.preview] };
@@ -90,7 +117,7 @@ function persistRide(ride: RecordedRide, chunks: { index: number; samples: RideS
     }
     await AsyncStorage.setItem(summaryKey(ride.id), JSON.stringify(summary));
     const ids = await readIds(); if (!ids.includes(ride.id)) await AsyncStorage.setItem(indexKey, JSON.stringify([ride.id, ...ids]));
-    notify();
+    notify(summary.status!=='recording');
   });
 }
 function saveBatteryUsage(id: string, percent: number | null) { return queue(async () => {
@@ -117,5 +144,5 @@ function deleteRecordedRide(ride: RecordedRide) { return queue(async () => {
   notify();
 }); }
 
-return { exclusiveRideEdit:queue, liveRecording, recordedRides, persistRide, rideSamples, deleteRecordedRide, saveBatteryUsage, subscribeRides, updateRideLabels };
+return { exclusiveRideEdit:queue, subscribeRideResults, liveRecording, recordedRides, persistRide, rideSamples, deleteRecordedRide, saveBatteryUsage, subscribeRides, updateRideLabels };
 }

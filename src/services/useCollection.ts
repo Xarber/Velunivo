@@ -18,8 +18,8 @@ export function useCollection<T>(
   return data;
 }
 
-function watchHistory(refresh:()=>void){
-  const stop=subscribeRides(refresh);
+export function watchHistory(refresh:()=>void,subscribe=subscribeRides){
+  const stop=subscribe(refresh);
   const app=AppState.addEventListener('change',state=>{if(state==='active')refresh();});
   const changed=(event:StorageEvent)=>{if(event.key?.startsWith('ride-'))refresh();};
   if(Platform.OS==='web')window.addEventListener('storage',changed);

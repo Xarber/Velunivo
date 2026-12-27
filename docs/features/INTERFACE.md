@@ -49,3 +49,9 @@ On the browser's portrait Explore map, `browserToolbar` uses the sheet's measure
 `LibrarySection` windows saved places and trips. `LibraryTrip` keeps the preview, distance, duration and primary actions visible. The title’s ellipsis reveals endpoints, fixes and secondary actions inline, with the original delete confirmation. The GPX action for saved routes requires Developer Mode. Missing battery data stays absent and simulated telemetry remains labeled.
 
 `useCollection` refreshes a list only when its screen has focus and coalesces bursts per source. List errors and a successful empty result have distinct states. Memories use the same path and overlapping rider photos as the Library overview. Sample entries never borrow a real track. Opening a memory is still full replay, and backing out no longer reopens a link on the next recorder update. The recording setup keeps the Overpass location disclosure visible.
+
+### Reading ride history
+
+Concurrent readers of the same archive revision reuse a pending summary scan. Each gets its own array and the existing shared immutable records. Any queued write or exclusive edit, live-session change or external ride revision invalidates that in-flight read for later callers. There is no settled-result lifetime. Sync and live-history subscribers still receive every checkpoint. Result-only consumers such as maintenance, battery curves and pace estimates wake for completed rides and edits.
+
+The store waits for the selected vehicle and ETA preference before reading samples. In archive order it skips other vehicles and incompatible caps before opening tracks. It stops at 20 qualifying results, using the same speed tolerance as `learnedPace`. A weak cache keyed by the summary object keeps unchanged results while allowing a replacement with the same sample count. Missing or partial sample reads are skipped without being cached. No new fields, telemetry, retention or transfer behavior are required.

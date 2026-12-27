@@ -3,7 +3,7 @@ import Text from './LocalizedText';
 import React, { useEffect, useState, useRef } from 'react';
 import {AppState, Modal, View, KeyboardAvoidingView, Platform, ScrollView} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { recordedRides, subscribeRides, saveBatteryUsage } from '../services/rideHistory';
+import { recordedRides, subscribeRideResults, saveBatteryUsage } from '../services/rideHistory';
 import { pendingBatteryRide, validBatteryUsage } from '../core/batteryLearning';
 import { RecordedRide } from '../core/recordings';
 import { useStore } from '../services/store';
@@ -16,7 +16,7 @@ export default function BatteryUsagePrompt() {
   useEffect(()=>{ if (!ready || !n.askBatteryUsage || vehicleLocked || !foreground) return;
     let cancelled=false;
     const refresh=()=>void recordedRides().then(r=>{if(!cancelled){const next=pendingBatteryRide(r);if(currentId.current!==next?.id){currentId.current=next?.id;setValue('');setError('');}setRide(next);}}).catch(()=>{});
-    refresh(); const unsubscribe=subscribeRides(refresh); return()=>{cancelled=true;unsubscribe();};
+    refresh(); const unsubscribe=subscribeRideResults(refresh); return()=>{cancelled=true;unsubscribe();};
   },[ready,n.askBatteryUsage,vehicleLocked,foreground]);
   useEffect(()=>{const listener=AppState.addEventListener('change',state=>setForeground(state==='active'));return()=>listener.remove();},[]);
   const percent=Number(value.trim().replace(',','.')), valid=!!value.trim() && validBatteryUsage(percent);

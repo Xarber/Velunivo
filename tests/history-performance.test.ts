@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createRideArchive,type ArchiveStorage} from '../src/core/rideArchive';
+import {learnedPace,measuredPace,readPaceWindow,type RidePace} from '../src/core/learnedEta';
+import {sortVehicles,vehicleUsage} from '../src/core/vehicleUsage';
+import type {RecordedRide,RideSample} from '../src/core/recordings';
+import {rideReliability} from '../src/core/rideReliability';
+import {createVehicle,sharingVehicle} from '../src/core/vehicles';
+
+const vehicle={...createVehicle('ebike','commute'),maxSpeed:25,ridingLimit:25};
+const samples:RideSample[]=Array.from({length:11},(_,i)=>({
+  fix:{coordinate:[0,i*.00033],speed:3.6,accuracy:4,timestamp:i*10000},
+  gyroscope:null,accelerometer:null,compass:null,
+}));
+function row(id:string,patch:Partial<RecordedRide>={}):RecordedRide{
+  return {id,vehicle,startedAt:1,endedAt:100001,startLabel:'A',endLabel:'B',name:'Trip '+id,
+    status:'finished',chunks:1,meters:360,samples:samples.length,preview:[],reliability:rideReliability(samples),
+    pathCleanupVersion:2,energyAnalysisVersion:2,...patch};
+}
+function fixture(n=1){
+  const data=new Map<string,string>();
+  const ids=Array.from({length:n},(_,i)=>String(i));
+  for(const id of ids)data.set('ride-summary-v1:'+id,JSON.stringify(row(id)));
+  data.set('ride-history-ids-v1',JSON.stringify(ids));
+  const calls={index:0,batches:0};
+  const db:ArchiveStorage={
+    async getItem(key){if(key==='ride-history-ids-v1')calls.index++;return data.get(key)??null;},
+    async setItem(k,v){data.set(k,v);},
+    async multiGet(keys){calls.batches++;return keys.map(k=>[k,data.get(k)??null] as const);},
+    async multiSet(entries){for(const [k,v] of entries)data.set(k,v);},
+    async multiRemove(keys){for(const k of keys)data.delete(k);},
+  };
+  return {calls,db,data};
+}
+
+test('eight overlapping consumers read 1,000 summaries once and receive independent arrays',async()=>{
+  const {db,calls}=fixture(1000),archive=createRideArchive(db);
+  const copies=await Promise.all(Array.from({length:8},()=>archive.recordedRides()));
+  assert.deepEqual(calls,{index:1,batches:20});
+  copies[0].pop();
+  assert.equal(copies[1].length,1000);
+  assert.equal(copies[2][0],copies[3][0]);
+  await archive.recordedRides();
+  assert.equal(calls.index,2);
+});
+test('a queued edit, import, removal, live flag and revision each split snapshots',async()=>{
+  const {db,calls,data}=fixture();
+  let rev=0;
+  const a=createRideArchive(db,()=>rev);
+  const old=a.recordedRides(),write=a.updateRideLabels('0',{name:'New'}),next=a.recordedRides();
+  assert.equal((await old)[0].name,'Trip 0');
+  await write;
+  assert.equal((await next)[0].name,'New');
+  const before=a.recordedRides();
+  const imported=a.exclusiveRideEdit(async()=>{data.set('ride-summary-v1:0',JSON.stringify(row('0',{name:'Imported',status:'recording'})));});
+  a.liveRecording('0',true);
+  const after=a.recordedRides();
+  assert.equal((await before)[0].name,'New');
+  await imported;
+  assert.equal((await after)[0].status,'recording');
+  const read=a.recordedRides();
+  a.liveRecording('0',false);
+  const left=a.recordedRides();
+  rev++;
+  const latest=a.recordedRides();
+  await Promise.all([read,left,latest]);
+  assert.equal((await latest)[0].status,'interrupted');
+  assert.equal(calls.index,7);
+  const previous=a.recordedRides(),remove=a.deleteRecordedRide(row('0')),empty=a.recordedRides();
+  await remove;
+  assert.equal((await previous).length,1);
+  assert.deepEqual(await empty,[]);
+});
+test('failed shared read releases its slot and cannot poison the next scan',async()=>{
+  const {db}=fixture(),read=db.getItem;
+  db.getItem=async()=>{throw new Error('test read');};
+  const a=createRideArchive(db);
+  const outcomes=await Promise.allSettled([a.recordedRides(),a.recordedRides()]);
+  assert.deepEqual(outcomes.map(x=>x.status),['rejected','rejected']);
+  db.getItem=read;
+  assert.equal((await a.recordedRides()).length,1);
+});
+test('active checkpoints notify backup but spare completed history consumers',async()=>{
+  const {db}=fixture();
+  const a=createRideArchive(db);
+  let all=0,results=0;
+  a.subscribeRides(()=>all++);
+  const stop=a.subscribeRideResults(()=>results++);
+  a.liveRecording('0',true);
+  await a.persistRide(row('0',{status:'recording'}),[{index:0,samples}]);
+  assert.deepEqual([all,results],[1,0]);
+  await a.persistRide(row('0'),[]);
+  await a.saveBatteryUsage('0',5);
+  await a.updateRideLabels('0',{endLabel:'School'});
+  await a.deleteRecordedRide(row('0'));
+  assert.deepEqual([all,results],[5,4]);
+  stop();
+  await a.deleteRecordedRide(row('0'));
+  assert.equal(results,4);
+});
+test('the pace window matches a complete scan even with gaps and different vehicles',async()=>{
+  const rides=Array.from({length:600},(_,i)=>row(String(i),{
+    vehicle:{...vehicle,id:i%3===0?'other':vehicle.id,ridingLimit:i%5===0?24.5:25},
+    status:i%6===1?'interrupted':i%9===5?'arrived':'finished',
+  }));
+  function track(r:RecordedRide){
+    return +r.id%7===0?samples.map(s=>({...s,fix:{...s.fix,accuracy:80}})):samples;
+  }
+  const expected=rides.map(r=>measuredPace(r,track(r))).filter((r):r is RidePace=>!!r);
+  const reads:string[]=[];
+  const cache=new WeakMap<RecordedRide,RidePace|null>();
+  const run=()=>readPaceWindow(rides,vehicle.id,25,async r=>{reads.push(r.id);return track(r);},cache,()=>false);
+  const actual=await run();
+  assert.deepEqual(learnedPace(actual,vehicle),learnedPace(expected,vehicle));
+  assert.equal(actual.length,20);
+  assert.equal(actual.at(-1)?.id,reads.at(-1));
+  assert.ok(reads.length<30);
+  const count=reads.length;
+  assert.deepEqual(await run(),actual);
+  assert.equal(reads.length,count);
+  const garage=[createVehicle('ebike','other'),vehicle,sharingVehicle];
+  const sorted=[...garage].sort((a,b)=>a===sharingVehicle?-1:b===sharingVehicle?1:vehicleUsage(rides,b.id).rides-vehicleUsage(rides,a.id).rides);
+  assert.deepEqual(sortVehicles(garage,rides),sorted);
+});
+test('pace loading skips transient failures and stops when its vehicle changes',async()=>{
+  let reads=0;
+  const rows=[row('a'),row('b'),row('c')],cache=new WeakMap<RecordedRide,RidePace|null>();
+  const read=async()=>{if(++reads===1)throw new Error('failed');return reads===2?[]:samples;};
+  const partial=await readPaceWindow(rows,vehicle.id,25,read,cache,()=>false);
+  assert.deepEqual(partial.map(p=>p.id),['c']);
+  assert.deepEqual(await readPaceWindow(rows,vehicle.id,25,read,cache,()=>reads>=4),[]);
+  assert.equal(reads,4);
+  assert.equal((await readPaceWindow(rows,vehicle.id,25,read,cache,()=>false)).length,3);
+  assert.equal(reads,6);
+});
