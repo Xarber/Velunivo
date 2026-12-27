@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {Ionicons} from '@expo/vector-icons';
 import React from 'react';
-import {Pressable,StyleSheet,View} from 'react-native';
+import {Platform,Pressable,StyleSheet,View} from 'react-native';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
 import {choiceInput} from './choiceInput';
@@ -33,19 +33,20 @@ export function ActionRow({title,subtitle,icon,leading,separated=false,checked,o
   const marked=choice && checked;
   const inset=leading||icon?60:16;
   return <Pressable {...motionProps('row')} accessibilityRole={choice?'radio':'button'}
-    accessibilityLabel={t(title)} accessibilityHint={subtitle?t(subtitle):undefined}
+    accessibilityLabel={Platform.OS==='web'&&subtitle?t(title)+' '+t(subtitle):t(title)}
+    accessibilityHint={subtitle?t(subtitle):undefined}
     {...choiceInput(checked,disabled)} accessibilityState={choice?{checked,disabled}:{disabled}} disabled={disabled}
     onPress={onPress} style={({pressed})=>[s.row,{minHeight:subtitle?66:50,opacity:disabled?.5:1},pressed&&{backgroundColor:p.line}]}>
     {separated && <View pointerEvents="none" style={[s.divider,{start:inset,backgroundColor:p.line}]}/>}
     {leading || (icon && <View style={[s.symbol,{backgroundColor:p.accent+(p.dark?'20':'14')}]}>
-      <Ionicons name={icon} size={20} color={p.accent}/>
+      <Ionicons aria-hidden name={icon} size={20} color={p.accent}/>
     </View>)}
     <View style={s.labels}>
       <Text style={{color:p.text,fontSize:16,fontWeight:subtitle||marked?'600':'500'}}>{title}</Text>
       {!!subtitle && <Text style={{color:p.muted,fontSize:13,lineHeight:18}}>{subtitle}</Text>}
     </View>
     {choice ? <View style={s.check}>{marked && <Ionicons name="checkmark" size={23} color={p.accent}/>}</View>
-      : disclosure && <Ionicons name="chevron-forward" size={17} color={p.muted}/>}
+      : disclosure && <Ionicons aria-hidden name="chevron-forward" size={17} color={p.muted}/>}
   </Pressable>;
 }
 

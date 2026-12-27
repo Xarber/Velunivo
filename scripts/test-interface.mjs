@@ -22,6 +22,7 @@ async function check(theme,reducedMotion){
   page.setDefaultTimeout(9000);
   page.on('pageerror',err=>errors.push(err.message));
   const button=name=>page.getByRole('button',{name,exact:true});
+  const row=label=>page.getByRole('button',{name:new RegExp('^'+label+'(?: |$)')});
   const tab=name=>page.getByText(name,{exact:true}).last().click();
   async function capture(id){
     if(!output)return;
@@ -70,6 +71,9 @@ async function check(theme,reducedMotion){
     await button('Collapse ride controls').click();
     await planRide.click();
     await button('Close planner').waitFor();
+    const handles=page.getByRole('slider',{name:/^Reorder /});
+    assert.equal(await handles.count(),2);
+    assert.deepEqual(await handles.evaluateAll(rows=>rows.map(el=>el.getAttribute('aria-valuenow'))),['1','2']);
     await capture('plan');
     await checkToolbar();
     await page.setViewportSize({width:320,height:568});
@@ -80,22 +84,24 @@ async function check(theme,reducedMotion){
     await page.getByText(/Search an address or choose a point/).waitFor();
     assert.equal(await button('Route information').getAttribute('aria-expanded'),'true');
     await button('Route information').click();
-    await button('Choose ride vehicle').click();
+    await row('Choose ride vehicle').click();
     const selectedVehicle=page.getByRole('radio',{checked:true});
     await selectedVehicle.waitFor();
-    assert.equal(await button('Choose ride vehicle').getAttribute('aria-expanded'),'true');
+    assert.equal(await row('Choose ride vehicle').getAttribute('aria-expanded'),'true');
     await capture('vehicles-picker');
     await selectedVehicle.press('Space');
     await selectedVehicle.waitFor({state:'hidden'});
-    assert.equal(await button('Choose ride vehicle').getAttribute('aria-expanded'),'false');
+    assert.equal(await row('Choose ride vehicle').getAttribute('aria-expanded'),'false');
     await button('Close planner').click();
 
     await tab('Library');
-    await button('Downloaded Maps').waitFor();
+    await row('Downloaded Maps').waitFor();
+    assert.match(await row('Saved Places').getAttribute('aria-label'),/Save a favourite stop/);
     assert.equal(await page.getByText('Show All',{exact:true}).count(),0);
     await capture('library');
     await tab('Vehicles');
     await fits(button('Add vehicle'));
+    await page.getByRole('button',{name:/Edit.*E-scooter.*Top speed/i}).first().waitFor();
     await capture('garage');
     await page.setViewportSize({width:740,height:320});
     await button('Add vehicle').click();
@@ -111,8 +117,8 @@ async function check(theme,reducedMotion){
     await search.fill('nosuchsetting');
     await page.getByText('No settings found.').waitFor();
     await search.fill('dual');
-    await button('Displayed speed').waitFor();
-    assert.equal(await button('General').count(),0);
+    await row('Displayed speed').waitFor();
+    assert.equal(await row('General').count(),0);
     await capture('filter');
     await search.press('Enter');
     await page.getByText('Show both speeds side by side',{exact:true}).waitFor();
@@ -120,7 +126,7 @@ async function check(theme,reducedMotion){
     await button('Back to Settings').click();
     await search.waitFor();
     if(await search.inputValue())await button('Clear search').click();
-    await button('General').click();
+    await row('General').click();
     const miles=page.getByRole('radio',{name:'Miles · mph'});
     await miles.click();
     assert.equal(await miles.getAttribute('aria-checked'),'true');

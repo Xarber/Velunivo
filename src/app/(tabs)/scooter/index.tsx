@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useState} from 'react';
-import {ScrollView,StyleSheet,View} from 'react-native';
+import {Platform,ScrollView,StyleSheet,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {router} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import ActionMenu from '../../../components/ActionMenu';
 import Text from '../../../components/LocalizedText';
 import PressMotion from '../../../components/PressMotion';
-import {VehicleSummary,VehicleSymbol} from '../../../components/VehicleSelector';
+import {VehicleActionName,VehicleSummary,VehicleSymbol} from '../../../components/VehicleSelector';
 import {IconButton,styles,usePalette} from '../../../components/ui';
 import {t} from '../../../i18n/core';
 import {useStore} from '../../../services/store';
@@ -22,11 +22,12 @@ export default function Vehicles() {
         <Text accessibilityRole="header" style={[styles.title,{color:p.text,flexShrink:1}]}>Vehicles</Text>
         <IconButton label={t('Add vehicle')} icon="add" disabled={vehicleLocked} onPress={()=>setAdding(true)}/>
       </View>
-      {vehicles.map(v=><PressMotion key={v.id} accessibilityRole="button" accessibilityLabel={t(`Edit ${v.name}`)}
+      {vehicles.map(v=><PressMotion key={v.id} accessibilityRole="button" accessibilityLabel={Platform.OS==='web'?undefined:t(`Edit ${v.name}`)}
         accessibilityState={{selected:v.id===profile.id}} onPress={()=>router.push(`/scooter/${v.id}`)}
         style={({pressed})=>[s.card,{backgroundColor:pressed?p.line:p.card}]}>
+        {Platform.OS==='web'&&<VehicleActionName action={t('Edit')}/>}
         <VehicleSummary vehicle={v} unit={navigationOptions.unit} garage selected={v.id===profile.id}/>
-        <Ionicons name="chevron-forward" color={p.muted} size={18}/>
+        <Ionicons aria-hidden name="chevron-forward" color={p.muted} size={18}/>
       </PressMotion>)}
       <View style={s.footer}>
         <Ionicons name={vehicleLocked?'lock-closed-outline':'checkmark-circle'} color={vehicleLocked?p.muted:p.accent} size={17}/>

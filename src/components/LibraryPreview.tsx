@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {Ionicons} from '@expo/vector-icons';
 import React,{memo,useMemo} from 'react';
-import {Image,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {Image,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import type {RideMemory} from '../core/memories';
 import type {Coord,Route} from '../core/types';
 import {previewCardWidth,previewGap,previewCount} from '../core/libraryPreview';
@@ -48,7 +48,7 @@ const PreviewMap=memo(function PreviewMap({name,route,place,bounds,track}:Data){
 
 function Faces({riders}:{riders:RideMemory['riders']}){
   const p=usePalette();
-  return <View style={s.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+  return <View style={s.faces} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
     {riders.slice(0,5).map((r,i)=><View key={r.id} style={[s.face,{marginStart:i?-8:0,borderColor:p.card,backgroundColor:p.line}]}>
       {r.photo?<Image source={{uri:r.photo}} style={{width:26,height:26}}/>:
         <Text translate={false} style={{color:p.text,fontSize:10,fontWeight:'700'}} maxFontSizeMultiplier={1.2}>{riderInitials(r.name)}</Text>}
@@ -59,7 +59,7 @@ function Faces({riders}:{riders:RideMemory['riders']}){
 function Tile({item,width}:{item:PreviewItem;width:number}){
   const p=usePalette();
   return <PressMotion accessibilityRole="button" disabled={item.disabled}
-    accessibilityLabel={t(item.action)+' · '+item.name} accessibilityHint={item.detail}
+    accessibilityLabel={Platform.OS==='web'?[item.name,item.detail,t(item.action)].filter(Boolean).join(' '):t(item.action)+' · '+item.name} accessibilityHint={item.detail}
     accessibilityState={{disabled:!!item.disabled}} onPress={item.onPress}
     style={({pressed})=>[s.tile,{width,backgroundColor:pressed?p.line:p.card}]}>
     <PreviewMap name={item.name} track={item.track} route={item.route} place={item.place} bounds={item.bounds}/>
@@ -82,7 +82,7 @@ export function LibraryPreview({title,count,open,items,width,fontScale,icon}:{
   const cardWidth=previewCardWidth(width,count,fontScale);
   const all=count>previewCount;
   return <View style={{gap:6}}>
-    <Pressable {...motionProps('row')} accessibilityRole="button" accessibilityLabel={t(title)} onPress={open}
+    <Pressable {...motionProps('row')} accessibilityRole="button" accessibilityLabel={Platform.OS==='web'&&all?t(title)+' '+t('Show All'):t(title)} onPress={open}
       style={({pressed})=>[s.heading,pressed&&{backgroundColor:p.line}]}>
       <Ionicons name={icon} color={p.accent} size={22}/>
       <Text style={{flex:1,color:p.text,fontSize:18,fontWeight:'700'}}>{title}</Text>

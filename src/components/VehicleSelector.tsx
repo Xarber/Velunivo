@@ -14,6 +14,13 @@ import {choiceInput} from './choiceInput';
 import {motionProps} from './WebMotion';
 import MotionView from './MotionView';
 
+// Web computes the rest of each label from the rendered name, speed limits
+// and battery status. This keeps it accurate as fresh readings come in.
+export function VehicleActionName({action}:{action:string}) {
+  if(Platform.OS!=='web')return null;
+  return <span style={{position:'absolute',height:1,width:1,overflow:'hidden',clipPath:'inset(50%)'}}>{action} </span>;
+}
+
 export function VehicleSymbol({kind,size=32}:{kind:Vehicle['kind'];size?:number}){
   const p=usePalette();
   return <MaterialCommunityIcons name={kind==='ebike'?'bicycle-electric':'scooter-electric'} size={size} color={p.accent}/>;
@@ -24,12 +31,12 @@ export const VehicleIcon=memo(function VehicleIcon({vehicle,size=38}:{vehicle:Ve
   const [failed,setFailed]=useState<string|null>(null);
   const frame={width:size,height:size,borderRadius:Math.min(18,size*.28)};
   if(vehicle.photo && failed!==vehicle.photo){
-    return <Image accessibilityLabel={t(`${vehicle.name} photo`)} source={{uri:photoUri(vehicle.photo)}}
+    return <Image aria-hidden={Platform.OS==='web'} accessibilityLabel={t(`${vehicle.name} photo`)} source={{uri:photoUri(vehicle.photo)}}
       onError={()=>setFailed(vehicle.photo)} style={frame} resizeMode="cover"/>;
   }
   const fallback=!vehicle.icon || vehicle.icon==='sharing-scooter'
     || vehicle.icon===(vehicle.kind==='ebike'?'🚲':'🛴');
-  return <View style={[frame,s.center,{backgroundColor:p.accent+(p.dark?'1A':'12')}]}
+  return <View aria-hidden={Platform.OS==='web'} style={[frame,s.center,{backgroundColor:p.accent+(p.dark?'1A':'12')}]}
     accessibilityLabel={t(vehicle.kind==='ebike'?'E-bike icon':'E-scooter icon')}>
     {fallback?<VehicleSymbol kind={vehicle.kind} size={size*.71}/>:
       <Text translate={false} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}
@@ -69,23 +76,24 @@ export default function VehicleSelector({disabled=false,outlined=false}:{disable
   const locked=disabled || vehicleLocked;
   return <View style={{gap:8}}>
     <Pressable ref={trigger} {...motionProps('row')} accessibilityRole="button" disabled={locked} aria-expanded={expanded}
-      accessibilityLabel={t('Choose ride vehicle')} accessibilityValue={{text:t(profile.name)}}
+      accessibilityLabel={Platform.OS==='web'?undefined:t('Choose ride vehicle')} accessibilityValue={{text:t(profile.name)}}
       accessibilityState={{expanded,disabled:locked}} onPress={()=>setExpanded(v=>!v)}
       style={({pressed})=>[s.row,outlined&&{padding:12,borderColor:p.line,borderWidth:1},pressed&&{backgroundColor:p.line}]}>
+      {Platform.OS==='web'&&<VehicleActionName action={t('Choose ride vehicle')}/>}
       <VehicleSummary vehicle={profile} unit={navigationOptions.unit}/>
-      {!locked&&<Ionicons name={expanded?'chevron-up':'chevron-down'} size={19} color={p.accent}/>}
+      {!locked&&<Ionicons aria-hidden name={expanded?'chevron-up':'chevron-down'} size={19} color={p.accent}/>}
     </Pressable>
     {expanded && <MotionView style={[s.options,{backgroundColor:p.card}]} accessibilityRole="radiogroup"
         accessibilityLabel={t('Choose ride vehicle')}>
       {vehicles.map((v,index)=>{
         const selected=v.id===profile.id;
         return <Pressable {...motionProps('row')} key={v.id} accessibilityRole="radio" {...choiceInput(selected,locked)}
-          accessibilityLabel={t(`Use ${v.name}`)} accessibilityState={{checked:selected,disabled:locked}}
+          accessibilityLabel={Platform.OS==='web'?undefined:t(`Use ${v.name}`)} accessibilityState={{checked:selected,disabled:locked}}
           disabled={locked} onPress={()=>{chooseVehicle(v.id);setExpanded(false);if(Platform.OS==='web')trigger.current?.focus();}}
           style={({pressed})=>[s.row,s.option,pressed&&{backgroundColor:p.line}]}>
           {index>0&&<View style={[s.rule,{backgroundColor:p.line}]}/>}
           <VehicleSummary vehicle={v} unit={navigationOptions.unit}/>
-          <View style={{width:22}}>{selected&&<Ionicons name="checkmark" size={22} color={p.accent}/>}</View>
+          <View style={{width:22}}>{selected&&<Ionicons aria-hidden name="checkmark" size={22} color={p.accent}/>}</View>
         </Pressable>;
       })}
     </MotionView>}

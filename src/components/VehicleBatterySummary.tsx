@@ -19,7 +19,7 @@ function Label({percent,charging=false,label,live=false}:{
   const p=usePalette();
   const color=charging?(p.dark?'#65DB96':'#176C3A'):live?p.accent:p.muted;
   return <View style={s.line}>
-    <Ionicons name={batterySymbol(percent,charging)} size={17} color={color}/>
+    <Ionicons aria-hidden name={batterySymbol(percent,charging)} size={17} color={color}/>
     <Text translate={false} style={[s.text,{color}]}>{t(label)} · {Math.round(percent)}%</Text>
   </View>;
 }
