@@ -63,3 +63,11 @@ The profile statistics and Library insights screens share a compact selection st
 Insights use completed rides with at least two fixes, positive distance and valid duration. The Library entry needs three qualifying rides. Each trend view needs two, and each vehicle pace row needs three. Pace includes stops. The active vehicle filter is local to this screen.
 
 `core/telemetryPlot.ts` prepares the line used by insights, vehicle trends and per-ride analysis. It keeps first, last, lowest and highest samples per pixel without changing the saved data. Invalid observations and gaps larger than the chart’s continuity window break the stroke. Taps resolve to the closest actual reading and move the cursor in all charts. A missing measurement at the selected time remains missing. Arrow keys, Home and End on web and native adjustable actions select readings. Changing the cursor does not regenerate the line or recompute the trip totals.
+
+## Profile, challenges and the garage
+
+The profile keeps the rider name and photo together. Photo actions sit below them. The ride statistics and exploration controls lead to their own pages. Group preferences and memory permissions keep their settings search anchors. The vehicle summary shows the existing charge and its source above the relevant controls. Only vehicle detail mounts the Bluetooth signal indicator, which observes the selected vehicle's signal and expires stale readings.
+
+The achievements page separates previously earned milestones from goals in progress. Progress uses actual values and a labeled progress bar. Already earned weekly goals stay in the earned group when a new week starts. The daily destination stops requesting a location when it is available or the page loses focus. No new location permission is requested. An unchanged award set does not cause a write or a second notification. A failed read cannot silently reset awards.
+
+Rewards share one group layout across the user's rewards and developer preview, with prices, locks, preview artwork and checkmarks. The selection rule for three badges and the two automatic milestones is unchanged. Preview mode never grants themes or avatars. The best day is computed only once the insight is unlocked and ignores approximate visits. A single date is formatted for display after the comparison in local calendar time.

@@ -1,3 +1,52 @@
-import React,{useEffect,useMemo,useState} from 'react';
-import {ScrollView,View,Pressable} from 'react-native';import {SafeAreaView} from 'react-native-safe-area-context';import {useStore} from '../../../services/store';import {readExplorationProgress} from '../../../services/explorationProgress';import {cosmeticThemes} from '../../../core/explorationChallenges';import CosmeticRewards from '../../../components/CosmeticRewards';import {goBack} from '../../../services/navigation';import {IconButton,usePalette,styles} from '../../../components/ui';import Text from '../../../components/LocalizedText';import {t} from '../../../i18n/core';import {useScratchIndex} from '../../../services/scratchMap';
-export default function Rewards(){const {index}=useScratchIndex(),bestDay=useMemo(()=>{const days:Record<string,number>={};for(const v of Object.values(index.tiles)){if(v.approximate)continue;const d=new Date(v.firstVisited).toLocaleDateString();days[d]=(days[d]??0)+1;}return Object.entries(days).sort((a,b)=>b[1]-a[1])[0];},[index]);const p=usePalette(),{navigationOptions:n,updateNavigationOptions:update}=useStore(),[xp,setXP]=useState(0);useEffect(()=>{void readExplorationProgress().then(v=>setXP(v.xp));},[]);return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}><ScrollView contentContainerStyle={{padding:16,gap:14,maxWidth:720,width:'100%',alignSelf:'center'}}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><IconButton icon="chevron-back" label={t('Back')} onPress={()=>goBack('/settings/exploration')}/><Text style={[styles.title,{color:p.text,flex:1}]}>Explorer rewards</Text></View><Text translate={false} style={{color:p.muted}}>{xp} XP</Text><Text style={{color:p.text,fontWeight:'700'}}>Themes</Text>{cosmeticThemes.map(theme=><Pressable key={theme.id} accessibilityRole="button" accessibilityState={{disabled:xp<theme.xp,selected:n.cosmeticTheme===theme.id}} disabled={xp<theme.xp} onPress={()=>update({cosmeticTheme:theme.id})} style={{padding:14,gap:12,flexDirection:'row',alignItems:'center',backgroundColor:p.card,borderRadius:16,borderWidth:1,borderColor:n.cosmeticTheme===theme.id?p.accent:p.line,opacity:xp<theme.xp?.5:1}}><View style={{width:24,height:24,borderRadius:12,backgroundColor:p.dark?theme.dark:theme.light}}/><Text style={{flex:1,color:p.text}}>{theme.name}</Text><Text translate={false} style={{color:p.muted}}>{theme.xp} XP</Text></Pressable>)}<CosmeticRewards xp={xp}/><View style={{padding:14,gap:8,borderRadius:16,backgroundColor:p.card}}><Text style={{color:p.text,fontWeight:'700'}}>Best exploration day</Text><Text translate={false} style={{color:p.muted}}>{xp<150?'150 XP':bestDay?bestDay[0]+' · '+bestDay[1]+' '+t('new tiles'):t('No discoveries yet')}</Text></View></ScrollView></SafeAreaView>;}
+// SPDX-License-Identifier: AGPL-3.0-only
+import {Ionicons} from '@expo/vector-icons';
+import React,{useMemo} from 'react';
+import {ScrollView,View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import CosmeticRewards,{RewardGroup,RewardRow} from '../../../components/CosmeticRewards';
+import Text from '../../../components/LocalizedText';
+import {IconButton,usePalette,styles} from '../../../components/ui';
+import {cosmeticThemes} from '../../../core/explorationChallenges';
+import {bestExplorationDay} from '../../../core/explorationProgress';
+import {languageTag,t} from '../../../i18n/core';
+import {goBack} from '../../../services/navigation';
+import {useScratchIndex} from '../../../services/scratchMap';
+import {useStore} from '../../../services/store';
+import {useExplorerAwards} from '../../../services/useExplorerAwards';
+
+function BestDay(){
+  const {index}=useScratchIndex();
+  const best=useMemo(()=>bestExplorationDay(index),[index]);
+  return <>{best?best.date.toLocaleDateString(languageTag())+' · '+best.count+' '+t('new tiles'):t('No discoveries yet')}</>;
+}
+
+export default function Rewards(){
+  const p=usePalette(),awards=useExplorerAwards();
+  const {navigationOptions,updateNavigationOptions}=useStore();
+  return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
+    <ScrollView contentContainerStyle={{padding:18,gap:20,paddingBottom:110,maxWidth:720,width:'100%',alignSelf:'center'}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+        <IconButton icon="chevron-back" label={t('Back')} onPress={()=>goBack('/settings/exploration')}/>
+        <View style={{flex:1,gap:3}}>
+          <Text accessibilityRole="header" style={[styles.title,{color:p.text}]}>Explorer rewards</Text>
+          <Text translate={false} style={{color:p.accent,fontWeight:'700'}}>{awards.xp} XP</Text>
+        </View>
+      </View>
+      <RewardGroup title="Themes">
+        {cosmeticThemes.map(({id,name,xp,light,dark},i)=><RewardRow key={id} index={i} name={name} xp={xp}
+          locked={awards.xp<xp} selected={(navigationOptions.cosmeticTheme??'default')===id}
+          onPress={()=>updateNavigationOptions({cosmeticTheme:id})}>
+          <View style={{width:28,height:28,borderRadius:14,backgroundColor:p.dark?dark:light}}/>
+        </RewardRow>)}
+      </RewardGroup>
+      <CosmeticRewards awards={awards}/>
+      <View style={{padding:16,gap:12,borderRadius:18,backgroundColor:p.card,flexDirection:'row',alignItems:'center'}}>
+        <Ionicons aria-hidden name={awards.xp<150?'lock-closed-outline':'calendar-outline'} color={p.accent} size={22}/>
+        <View style={{flex:1,gap:4}}>
+          <Text style={{color:p.text,fontWeight:'700'}}>Best exploration day</Text>
+          <Text translate={false} style={{color:p.muted}}>{awards.xp<150?'150 XP':<BestDay/>}</Text>
+        </View>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
+}

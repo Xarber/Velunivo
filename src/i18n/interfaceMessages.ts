@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Order matches languages in core.ts (excluding English, the lookup key).
 const phrases:Record<string,[string,string,string,string,string]>={
+  "Vehicle settings":["Impostazioni veicolo","Ajustes del vehículo","Réglages du véhicule","Fahrzeugeinstellungen","Configurações do veículo"],
+  "Allow notifications in system settings.":["Consenti le notifiche nelle impostazioni di sistema.","Permite las notificaciones en los ajustes del sistema.","Autorisez les notifications dans les réglages système.","Erlaube Mitteilungen in den Systemeinstellungen.","Permita notificações nas configurações do sistema."],
+  "Available in the mobile app.":["Disponibile nell’app mobile.","Disponible en la app móvil.","Disponible dans l’app mobile.","In der mobilen App verfügbar.","Disponível no app móvel."],
+  "Requires voice chat and map pins.":["Richiede chat vocale e segnaposto sulla mappa.","Requiere chat de voz y marcadores en el mapa.","Activez le chat vocal et les repères sur la carte.","Erfordert Sprachchat und Kartenmarkierungen.","Requer chat de voz e marcadores no mapa."],
+  "Could not read explorer progress.":["Impossibile caricare i progressi.","No se pudo cargar el progreso.","Impossible de charger la progression.","Fortschritt konnte nicht geladen werden.","Não foi possível carregar o progresso."],
+  "Could not save explorer progress.":["Impossibile salvare i progressi.","No se pudo guardar el progreso.","Impossible d’enregistrer la progression.","Fortschritt konnte nicht gespeichert werden.","Não foi possível salvar o progresso."],
+  "Challenge data is unavailable.":["Dati della sfida non disponibili.","Los datos del desafío no están disponibles.","Données du défi indisponibles.","Daten zur Herausforderung nicht verfügbar.","Dados do desafio indisponíveis."],
+  "Group riding":["Viaggi di gruppo","Viajes en grupo","Trajets en groupe","Gruppenfahrten","Viagens em grupo"],
   "No reading":["Nessuna lettura","Sin lectura","Aucune mesure","Kein Messwert","Sem leitura"],
   "1 ride":["1 viaggio","1 viaje","1 trajet","1 Fahrt","1 viagem"],
   "{count} rides":["{count} viaggi","{count} viajes","{count} trajets","{count} Fahrten","{count} viagens"],

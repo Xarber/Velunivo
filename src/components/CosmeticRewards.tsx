@@ -1,6 +1,114 @@
-import RiderBadges from './RiderBadges';
+// SPDX-License-Identifier: AGPL-3.0-only
+import {Ionicons} from '@expo/vector-icons';
+import React from 'react';
+import {View,Pressable,Image,StyleSheet} from 'react-native';
+import {type ProfileBadge,profileBadges,navigationArrows,locationPins,scratchStyles} from '../core/cosmeticRewards';
+import type {ExplorationProgress} from '../core/explorationProgress';
+import {rewardAvatars} from '../core/rewardAvatars';
+import {readBadges,milestoneBadges} from '../core/riderBadges';
+import {t} from '../i18n/core';
 import {useRewardTesting,useDisplayCosmetics,selectTestReward} from '../services/rewardTesting';
-import {readBadges,milestoneBadges} from '../core/riderBadges';import {useExplorerAwards} from '../services/useExplorerAwards';
-import React from 'react';import {rewardAvatars} from '../core/rewardAvatars';import {View,Pressable,Image} from 'react-native';import {Ionicons} from '@expo/vector-icons';import {ProfileBadge,profileBadges,navigationArrows,locationPins,scratchStyles} from '../core/cosmeticRewards';import {useStore} from '../services/store';import {usePalette} from './ui';import Text from './LocalizedText';import {t} from '../i18n/core';
-const arrowPreviews={classic:require('../../assets/navigation/classic.png'),chevron:require('../../assets/navigation/chevron.png'),compass:require('../../assets/navigation/compass.png')};
-export default function CosmeticRewards({xp}:{xp:number}){const awards=useExplorerAwards();const p=usePalette(),{navigationOptions:saved,updateNavigationOptions:save}=useStore(),test=useRewardTesting(),n=useDisplayCosmetics(saved),testing=saved.developerMode&&test.enabled;const update=(patch:Parameters<typeof save>[0])=>testing?selectTestReward(patch):save(patch);return <>{[{title:'Profile badges',items:profileBadges,selected:n.profileBadge,choose:(id:string)=>{const chosen=readBadges(n.profileBadges,n.profileBadge),next=id==='none'?[]:chosen.includes(id as ProfileBadge)?chosen.filter(b=>b!==id):[...chosen,id as ProfileBadge].slice(-3);update({profileBadges:next.join(','),profileBadge:next[0]??'none'});}},{title:'Navigation arrows',items:navigationArrows,selected:n.navigationArrow,choose:(id:string)=>update({navigationArrow:id as typeof n.navigationArrow})},{title:'Location pins',items:locationPins,selected:n.locationPin??'classic',choose:(id:string)=>update({locationPin:id as typeof n.locationPin})},{title:'Scratch map style',items:scratchStyles,selected:n.scratchStyle??'soft',choose:(id:string)=>update({scratchStyle:id as typeof n.scratchStyle})}].map(group=><View key={group.title} style={{gap:8}}><Text style={{color:p.text,fontWeight:'700'}}>{group.title}</Text>{group.items.map(item=><Pressable key={item.id} accessibilityRole="button" accessibilityLabel={t(item.name)} accessibilityState={{disabled:!testing&&(xp<item.xp||item.id==='completion'&&!milestoneBadges(awards).includes('completion')),selected:(group.title==='Profile badges'?(item.id==='none'?readBadges(n.profileBadges,n.profileBadge).length===0:readBadges(n.profileBadges,n.profileBadge).includes(item.id as ProfileBadge)):group.selected===item.id)}} disabled={!testing&&(xp<item.xp||item.id==='completion'&&!milestoneBadges(awards).includes('completion'))} onPress={()=>group.choose(item.id)} style={{padding:12,borderRadius:14,backgroundColor:p.card,borderWidth:1,borderColor:(group.title==='Profile badges'?(item.id==='none'?readBadges(n.profileBadges,n.profileBadge).length===0:readBadges(n.profileBadges,n.profileBadge).includes(item.id as ProfileBadge)):group.selected===item.id)?p.accent:p.line,flexDirection:'row',gap:10,alignItems:'center',opacity:!testing&&(xp<item.xp||item.id==='completion'&&!milestoneBadges(awards).includes('completion'))?.5:1}}>{group.title==='Navigation arrows'?<Image source={arrowPreviews[item.id as keyof typeof arrowPreviews]} style={{width:28,height:28}} resizeMode="contain"/>:group.title==='Location pins'?<View style={{width:24,height:24,borderRadius:item.id==='diamond'?5:12,backgroundColor:p.accent,borderWidth:item.id==='halo'?5:2,borderColor:p.line}}/>:group.title==='Scratch map style'?<View style={{width:28,height:28,borderRadius:item.id==='crisp'?3:10,backgroundColor:p.accent+'44',borderColor:p.accent,borderWidth:2}}/>:group.title==='Profile badges'&&item.id!=='none'?<View style={{width:28,height:28}}><RiderBadges badges={[item.id as ProfileBadge]}/></View>:<Ionicons name={'icon' in item?item.icon:'color-palette-outline'} size={20} color={p.accent}/>}<Text style={{flex:1,color:p.text}}>{item.name}</Text><Text translate={false} style={{color:p.muted,fontSize:12}}>{item.id==='completion'?t('All achievements'):item.id==='level50'?'LVL 50':item.xp+' XP'}</Text></Pressable>)}</View>)}<Text style={{color:p.muted,fontSize:12}}>Choose up to three badges. Milestone badges appear automatically.</Text>{profileBadges.filter(b=>b.id==='completion'||b.id==='level50').map(b=><Text key={b.id} style={{color:milestoneBadges(awards).includes(b.id)?p.accent:p.muted,fontSize:12}}>{t(b.name)} · {milestoneBadges(awards).includes(b.id)?t('Unlocked'):t('Locked')}</Text>)}<Text style={{color:p.text,fontWeight:'700'}}>Profile avatars</Text>{rewardAvatars.map(a=><Pressable key={a.id} accessibilityRole="button" accessibilityLabel={t(a.name)} disabled={xp<a.xp} onPress={()=>save({groupPhoto:a.uri})} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:14,backgroundColor:p.card,opacity:xp<a.xp?.5:1}}><Image source={{uri:a.uri}} style={{width:44,height:44,borderRadius:22}}/><Text style={{flex:1,color:p.text}}>{a.name}</Text><Text translate={false} style={{color:p.muted}}>{a.xp} XP</Text></Pressable>)}</>;}
+import {useStore} from '../services/store';
+import {RowGroup} from './InsetRows';
+import Text from './LocalizedText';
+import RiderBadges from './RiderBadges';
+import {usePalette} from './ui';
+import {motionProps} from './WebMotion';
+
+const arrows={
+  classic:require('../../assets/navigation/classic.png'),
+  chevron:require('../../assets/navigation/chevron.png'),
+  compass:require('../../assets/navigation/compass.png'),
+};
+
+export function RewardGroup({title,children,hint}:{title:string;children:React.ReactNode;hint?:string}){
+  const p=usePalette();
+  return <View style={{gap:8}}>
+    <Text accessibilityRole="header" style={[s.heading,{color:p.text}]}>{title}</Text>
+    <RowGroup>{children}</RowGroup>
+    {hint&&<Text style={[s.hint,{color:p.muted}]}>{hint}</Text>}
+  </View>;
+}
+
+export function RewardRow({name,locked,selected,index,xp,onPress,children,requirement}:{
+  name:string;locked:boolean;selected:boolean;index:number;xp:number;onPress:()=>void;
+  children:React.ReactNode;requirement?:string;
+}){
+  const p=usePalette();
+  const price=requirement??(xp>0?xp+' XP':'');
+  const label=[t(name),price,locked?t('Locked'):''].filter(Boolean).join(', ');
+  return <Pressable {...motionProps('row')} accessibilityLabel={label} accessibilityRole="button"
+    aria-pressed={selected} accessibilityState={{selected,disabled:locked}} disabled={locked}
+    onPress={onPress} style={({pressed})=>[s.row,pressed&&{backgroundColor:p.line}]}>
+    {index>0&&<View pointerEvents="none" style={[s.divider,{backgroundColor:p.line}]}/>}
+    <View aria-hidden style={s.preview}>{children}</View>
+    <View style={{flex:1,minWidth:0,gap:2}}>
+      <Text style={{color:p.text,fontSize:16,fontWeight:selected?'600':'500'}}>{name}</Text>
+      {!!price&&<Text translate={false} style={{color:p.muted,fontSize:13}}>{price}</Text>}
+    </View>
+    {locked?<Ionicons aria-hidden name="lock-closed-outline" color={p.muted} size={18}/>:
+      selected?<Ionicons aria-hidden name="checkmark" color={p.accent} size={23}/>:null}
+  </Pressable>;
+}
+
+export default function CosmeticRewards({awards}:{awards:ExplorationProgress}){
+  const p=usePalette();
+  const {navigationOptions:saved,updateNavigationOptions:save}=useStore();
+  const test=useRewardTesting(),n=useDisplayCosmetics(saved),testing=saved.developerMode&&test.enabled;
+  const update=(patch:Parameters<typeof save>[0])=>testing?selectTestReward(patch):save(patch);
+  const chosen=readBadges(n.profileBadges,n.profileBadge),earned=milestoneBadges(awards);
+  const toggle=(id:ProfileBadge)=>{
+    const next=id==='none'?[]:chosen.includes(id)?chosen.filter(b=>b!==id):[...chosen,id].slice(-3);
+    update({profileBadges:next.join(','),profileBadge:next[0]??'none'});
+  };
+  const locked=(price:number)=>!testing&&awards.xp<price;
+  return <>
+    <RewardGroup title="Profile badges" hint="Choose up to three badges. Milestone badges appear automatically.">
+      {profileBadges.map(({id,name,xp},i)=>{
+        const milestone=id==='completion'||id==='level50';
+        const automatic=earned.includes(id);
+        return <RewardRow key={id} index={i} name={name} xp={xp} onPress={()=>toggle(id)}
+          selected={id==='none'?chosen.length===0:chosen.includes(id)}
+          requirement={milestone?(automatic?t('Unlocked'):id==='completion'?t('All achievements'):'LVL 50'):undefined}
+          locked={milestone?!testing&&!automatic:locked(xp)}>
+          {id==='none'?<Ionicons name="person-outline" size={22} color={p.muted}/>:
+            <View style={{width:16,height:16}}><RiderBadges size={26} badges={[id]}/></View>}
+        </RewardRow>;
+      })}
+    </RewardGroup>
+    <RewardGroup title="Navigation arrows">
+      {navigationArrows.map(({id,name,xp},i)=><RewardRow key={id} index={i} name={name} xp={xp}
+        locked={locked(xp)} selected={(n.navigationArrow??'classic')===id} onPress={()=>update({navigationArrow:id})}>
+        <Image source={arrows[id]} style={{width:32,height:32}} resizeMode="contain"/>
+      </RewardRow>)}
+    </RewardGroup>
+    <RewardGroup title="Location pins">
+      {locationPins.map(({id,name,xp},i)=><RewardRow key={id} index={i} name={name} xp={xp}
+        locked={locked(xp)} selected={(n.locationPin??'classic')===id} onPress={()=>update({locationPin:id})}>
+        <View style={{width:26,height:26,borderRadius:id==='diamond'?6:13,backgroundColor:p.accent,
+          borderWidth:id==='halo'?5:1,borderColor:p.line}}/>
+      </RewardRow>)}
+    </RewardGroup>
+    <RewardGroup title="Scratch map style">
+      {scratchStyles.map(({id,name,xp},i)=><RewardRow key={id} index={i} name={name} xp={xp}
+        locked={locked(xp)} selected={(n.scratchStyle??'soft')===id} onPress={()=>update({scratchStyle:id})}>
+        <View style={{width:26,height:26,borderRadius:id==='crisp'?3:10,backgroundColor:p.accent+'24',
+          borderColor:p.accent,borderWidth:2}}/>
+      </RewardRow>)}
+    </RewardGroup>
+    <RewardGroup title="Profile avatars">
+      {rewardAvatars.map(({id,name,xp,uri},i)=><RewardRow key={id} index={i} name={name} xp={xp}
+        locked={awards.xp<xp} selected={saved.groupPhoto===uri} onPress={()=>save({groupPhoto:uri})}>
+        <Image source={{uri}} style={{width:38,height:38,borderRadius:19}}/>
+      </RewardRow>)}
+    </RewardGroup>
+  </>;
+}
+
+const s=StyleSheet.create({
+  heading:{fontSize:17,fontWeight:'700',marginHorizontal:6},
+  hint:{fontSize:13,lineHeight:18,marginHorizontal:10},
+  row:{flexDirection:'row',alignItems:'center',gap:12,minHeight:56,paddingVertical:9,paddingHorizontal:14},
+  preview:{width:38,alignItems:'center',justifyContent:'center'},
+  divider:{position:'absolute',top:0,start:64,end:0,height:StyleSheet.hairlineWidth},
+});

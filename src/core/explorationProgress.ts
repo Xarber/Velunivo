@@ -29,8 +29,59 @@ export function parseExplorationProgress(raw:unknown):ExplorationProgress{const 
 export function mergeExplorationProgress(a:ExplorationProgress,b:ExplorationProgress):ExplorationProgress{const quests={...a.quests};for(const [id,q] of Object.entries(b.quests||{})){const old=quests[id];if(!old||q.xp>old.xp||q.xp===old.xp&&q.completedAt<old.completedAt)quests[id]=q;}return {schema:1,xp:Math.max(a.xp,b.xp),achievements:[...new Set([...a.achievements,...b.achievements])].sort(),quests};}
 export function explorationProgress(index:ScratchIndex,rides:RecordedRide[],previous=emptyExplorationProgress(),now=Date.now()){
  const start=new Date(now);start.setHours(0,0,0,0);start.setDate(start.getDate()-(start.getDay()+6)%7);
- const valid=rides.filter(r=>r.status!=='recording'),values={tiles:Object.keys(index.tiles).length,rides:valid.length,km:valid.reduce((n,r)=>n+r.meters,0)/1000,week:Object.values(index.tiles).filter(t=>t.firstVisited>=start.getTime()&&t.firstVisited<=now&&!t.approximate).length};
+ const values={tiles:0,rides:0,km:0,week:0},since=start.getTime();
+ for(const id in index.tiles){
+   if(!Object.prototype.hasOwnProperty.call(index.tiles,id))continue;
+   const tile=index.tiles[id];
+   values.tiles++;
+   if(!tile.approximate&&tile.firstVisited>=since&&tile.firstVisited<=now)values.week++;
+ }
+ let meters=0;
+ for(const ride of rides){
+   if(ride.status==='recording')continue;
+   values.rides++;
+   if(Number.isFinite(ride.meters)&&ride.meters>0)meters+=ride.meters;
+ }
+ values.km=meters/1000;
  const earned=explorationAchievements.filter(a=>values[a.kind]>=a.goal).map(a=>a.id),progress=mergeExplorationProgress(previous,{schema:1,xp:values.tiles*5+Math.floor(values.km)*2+values.rides*10+Object.values(previous.quests||{}).reduce((n,q)=>n+q.xp,0),achievements:earned});
  const level=1+Math.floor(Math.sqrt(progress.xp/100)),base=100*(level-1)**2,next=100*level**2;
  return {progress,level,nextXP:next,levelFraction:(progress.xp-base)/(next-base),weeklyTiles:values.week,weeklyGoal:70,values};
+}
+
+/** Return a write candidate only if it adds durable progress. Account imports
+ * and locally earned rewards use the same max/earliest-timestamp rules. */
+export function mergeProgressChange(current:ExplorationProgress,incoming:ExplorationProgress){
+  if(incoming.xp<=current.xp &&
+     incoming.achievements.every(id=>current.achievements.includes(id)) &&
+     Object.entries(incoming.quests??{}).every(([id,q])=>{
+       const old=current.quests?.[id];
+       return !!old&&(old.xp>q.xp||old.xp===q.xp&&old.completedAt<=q.completedAt);
+     }))return null;
+  return mergeExplorationProgress(current,incoming);
+}
+
+export function achievementGroups({values,progress}:ReturnType<typeof explorationProgress>){
+  const earned=new Set(progress.achievements);
+  const pending=explorationAchievements.filter(a=>!earned.has(a.id));
+  const complete=explorationAchievements.filter(a=>earned.has(a.id));
+  pending.sort((a,b)=>values[b.kind]/b.goal-values[a.kind]/a.goal);
+  return {pending,complete};
+}
+
+// Keep the first encountered day on ties, like the previous stable sort.
+// Local calendar dates matter here, including days that cross a DST change.
+export function bestExplorationDay({tiles}:ScratchIndex){
+  const days=new Map<number,{date:Date;count:number}>();
+  const d=new Date(0);
+  for(const id in tiles){
+    const tile=tiles[id];
+    if(tile.approximate||!Number.isFinite(d.setTime(tile.firstVisited)))continue;
+    const day=(d.getFullYear()*12+d.getMonth())*32+d.getDate();
+    const found=days.get(day);
+    if(found)found.count++;
+    else days.set(day,{date:new Date(d.getTime()),count:1});
+  }
+  let best:{date:Date;count:number}|undefined;
+  for(const day of days.values())if(!best||best.count<day.count)best=day;
+  return best;
 }

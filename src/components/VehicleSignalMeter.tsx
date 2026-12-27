@@ -1,18 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {Ionicons} from '@expo/vector-icons';
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import {View} from 'react-native';
-import type {BridgeSnapshot} from '../bluetooth/types';
+import {bluetoothBridge} from '../bluetooth/service';
 import {NEAR_DBM,signalReading} from '../bluetooth/plugins/proximityPolicy';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
 import {usePalette} from './ui';
 
+function signalSelector(id:string){
+  let previous:ReturnType<typeof signalReading>;
+  return ()=>{
+    const signal=signalReading(bluetoothBridge.getSnapshot(),id);
+    if(previous?.timestamp!==signal?.timestamp||previous?.value!==signal?.value)previous=signal;
+    return previous;
+  };
+}
+
 /** Intentionally only mounted on the selected vehicle's settings screen. */
-export default function VehicleSignalMeter({snapshot,id}:{snapshot:BridgeSnapshot;id:string}){
+export default function VehicleSignalMeter({id}:{id:string}){
   const p=usePalette();
   const [,refresh]=useState(0);
-  const reading=signalReading(snapshot,id);
+  const select=useMemo(()=>signalSelector(id),[id]);
+  const reading=useSyncExternalStore(bluetoothBridge.subscribe,select,()=>undefined);
   const at=reading?.timestamp;
   useEffect(()=>{
     if(!at)return;
