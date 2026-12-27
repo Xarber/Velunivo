@@ -26,3 +26,9 @@ Garage cards and the in-ride picker share one icon and summary. The selected gar
 `src/bluetooth/batteryDisplay.ts` selects rounded percentage, charging and simulation state from fresh dashboard readings. The UI can reuse the same result for unrelated packets. Private vehicles fall back to their own dated reading and an explicitly separate manual estimate. The rental and hidden telemetry preferences are respected. This does not change logging, pairing, the sensor stream, or charge estimation.
 
 Vehicle creation and sharing use the same bottom action list with safe-area padding, a scrolling body and a separate Cancel action. Check the short landscape layout with large text as well as keyboard and screen-reader access.
+
+## Library
+
+The main Library keeps its section order even when empty. An empty row opens the place editor, route list and GPX importer, recordings, memories or offline options. A section header always opens its collection. Only collections with more than three entries show “Show All” and the fourth action card. Card width uses measured content space (including the current safe area) and font scaling. Whole cards act as buttons.
+
+Ride, memory and download changes refresh independent readers. Multiple events during a read invalidate that result and request just one fresh read. Blur unsubscribes and ignores late completions. A failure keeps other collections and the previous visible data usable. Sample memories never borrow a real trip at the same time. Web previews reserve their final dimensions, then use an intersection observer to mount the map close to the visible area. Leaving a screen releases preview maps on all platforms.

@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {Ionicons} from '@expo/vector-icons';
+import React,{memo,useMemo} from 'react';
+import {Image,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import type {RideMemory} from '../core/memories';
+import type {Coord,Route} from '../core/types';
+import {previewCardWidth,previewGap,previewCount} from '../core/libraryPreview';
+import {riderInitials} from '../groups/model';
+import {t} from '../i18n/core';
+import Text from './LocalizedText';
+import MapPreviewFrame from './MapPreviewFrame';
+import RideMap from './RideMap';
+import RoutePreview from './RoutePreview';
+import PressMotion from './PressMotion';
+import {motionProps} from './WebMotion';
+import {usePalette} from './ui';
+
+const previewHeight=124;
+const noRoutes:Route[]=[];
+const padding={left:12,right:12,top:12,bottom:12};
+type Icon=keyof typeof Ionicons.glyphMap;
+type Data={
+  name:string;
+  route?:Route;
+  track?:Coord[];
+  place?:Coord;
+  bounds?:[number,number,number,number];
+};
+export type PreviewItem=Data&{
+  id:string;detail:string;action:string;icon:Icon;disabled?:boolean;onPress():void;
+  riders?:RideMemory['riders'];
+};
+
+const PreviewMap=memo(function PreviewMap({name,route,place,bounds,track}:Data){
+  const p=usePalette();
+  const path=useMemo<Route|undefined>(()=>route??(track && track.length>1 ? {
+    id:name,name,kind:'track',source:'gpx',coordinates:track,steps:[],details:{},warnings:[],
+  }:undefined),[name,route,track]);
+  if(path)return <RoutePreview route={path} height={previewHeight}/>;
+  if(!place&&!bounds)return <View style={[s.placeholder,{backgroundColor:p.line}]}>
+    <Ionicons name="map-outline" size={30} color={p.muted}/>
+  </View>;
+  return <MapPreviewFrame label={name} height={previewHeight}>
+    <RideMap tools="preview" routes={noRoutes} selected={null} startPoint={place} mapBounds={bounds}
+      fitPadding={padding} follow={false}/>
+  </MapPreviewFrame>;
+});
+
+function Faces({riders}:{riders:RideMemory['riders']}){
+  const p=usePalette();
+  return <View style={s.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    {riders.slice(0,5).map((r,i)=><View key={r.id} style={[s.face,{marginStart:i?-8:0,borderColor:p.card,backgroundColor:p.line}]}>
+      {r.photo?<Image source={{uri:r.photo}} style={{width:26,height:26}}/>:
+        <Text translate={false} style={{color:p.text,fontSize:10,fontWeight:'700'}} maxFontSizeMultiplier={1.2}>{riderInitials(r.name)}</Text>}
+    </View>)}
+  </View>;
+}
+
+function Tile({item,width}:{item:PreviewItem;width:number}){
+  const p=usePalette();
+  return <PressMotion accessibilityRole="button" disabled={item.disabled}
+    accessibilityLabel={t(item.action)+' · '+item.name} accessibilityHint={item.detail}
+    accessibilityState={{disabled:!!item.disabled}} onPress={item.onPress}
+    style={({pressed})=>[s.tile,{width,backgroundColor:pressed?p.line:p.card}]}>
+    <PreviewMap name={item.name} track={item.track} route={item.route} place={item.place} bounds={item.bounds}/>
+    <View style={s.labels}>
+      {!!item.riders?.length&&<Faces riders={item.riders}/>}
+      <Text translate={false} numberOfLines={2} style={[s.name,{color:p.text}]}>{item.name}</Text>
+      {!!item.detail&&<Text translate={false} numberOfLines={2} style={[s.detail,{color:p.muted}]}>{item.detail}</Text>}
+    </View>
+    <View style={[s.action,{borderTopColor:p.line}]}>
+      <Ionicons name={item.icon} size={17} color={item.disabled?p.muted:p.accent}/>
+      <Text style={{flexShrink:1,fontSize:15,fontWeight:'600',color:item.disabled?p.muted:p.accent}}>{item.action}</Text>
+    </View>
+  </PressMotion>;
+}
+
+export function LibraryPreview({title,count,open,items,width,fontScale,icon}:{
+  title:string;count:number;open():void;items:PreviewItem[];width:number;fontScale:number;icon:Icon;
+}){
+  const p=usePalette();
+  const cardWidth=previewCardWidth(width,count,fontScale);
+  const all=count>previewCount;
+  return <View style={{gap:6}}>
+    <Pressable {...motionProps('row')} accessibilityRole="button" accessibilityLabel={t(title)} onPress={open}
+      style={({pressed})=>[s.heading,pressed&&{backgroundColor:p.line}]}>
+      <Ionicons name={icon} color={p.accent} size={22}/>
+      <Text style={{flex:1,color:p.text,fontSize:18,fontWeight:'700'}}>{title}</Text>
+      {all&&<Text style={{color:p.accent,fontWeight:'600'}}>Show All</Text>}
+      <Ionicons name="chevron-forward" size={17} color={all?p.accent:p.muted}/>
+    </Pressable>
+    {cardWidth>0&&<ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled
+      snapToInterval={cardWidth+previewGap} decelerationRate="fast" contentContainerStyle={s.cards}>
+      {items.map(item=><Tile key={item.id} width={cardWidth} item={item}/>)}
+      {all&&<PressMotion accessibilityRole="button" accessibilityLabel={t('Show All')+' · '+t(title)} onPress={open}
+          style={({pressed})=>[s.tile,s.more,{width:cardWidth,backgroundColor:pressed?p.line:p.card}]}>
+        <Ionicons name="arrow-forward" size={32} color={p.accent}/>
+        <Text style={{color:p.accent,fontWeight:'600'}}>Show All</Text>
+      </PressMotion>}
+    </ScrollView>}
+  </View>;
+}
+
+const s=StyleSheet.create({
+  heading:{flexDirection:'row',alignItems:'center',gap:8,minHeight:44,paddingHorizontal:5,borderRadius:12},
+  cards:{gap:previewGap,alignItems:'stretch'},
+  tile:{paddingTop:9,paddingHorizontal:9,borderRadius:21,borderCurve:'continuous'},
+  labels:{paddingHorizontal:6,paddingVertical:12,gap:5},
+  name:{fontSize:16,fontWeight:'700'},
+  detail:{fontSize:13,lineHeight:18,fontVariant:['tabular-nums']},
+  action:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:46,marginTop:'auto',borderTopWidth:StyleSheet.hairlineWidth,paddingVertical:10},
+  more:{minHeight:180,alignItems:'center',justifyContent:'center',gap:8},
+  placeholder:{height:previewHeight,borderRadius:15,alignItems:'center',justifyContent:'center'},
+  faces:{flexDirection:'row',marginBottom:2},
+  face:{width:30,height:30,borderRadius:15,borderWidth:2,alignItems:'center',justifyContent:'center',overflow:'hidden'},
+});
