@@ -21,7 +21,7 @@ export function routeBounds(points: Coord[]): [number, number, number, number] {
   for (const [lon, lat] of points) { west = Math.min(west, lon); south = Math.min(south, lat); east = Math.max(east, lon); north = Math.max(north, lat); }
   return [west, south, east, north];
 }
-function firstAtOrAfter(lengths: number[], meters: number) {
+export function firstAtOrAfter(lengths: readonly number[], meters: number) {
   let left = 0, right = lengths.length;
   while (left < right) { const middle = (left + right) >>> 1; if (lengths[middle] < meters) left = middle + 1; else right = middle; }
   return left;

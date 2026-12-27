@@ -14,8 +14,9 @@ export function useCameraTarget(position: Coord | undefined, heading: number, en
   },[position,heading,mode,reduced,recording,enabled]);
   const latest = useRef({ position, heading, enabled, mode });
   useEffect(() => { latest.current = { position, heading, enabled, mode }; }, [position, heading, enabled, mode]);
+  const tracking = enabled && !recording && !!position;
   useEffect(() => {
-    if(!enabled||recording)return;
+    if(!tracking)return;
     const tracker = new CameraTracker();
     const tick = () => {
       const input = latest.current;
@@ -25,6 +26,6 @@ export function useCameraTarget(position: Coord | undefined, heading: number, en
     };
     tick();const timer = setInterval(tick, 100);
     return () => clearInterval(timer);
-  }, [reduced,enabled,recording]);
+  }, [reduced,tracking]);
   return enabled?target:null;
 }

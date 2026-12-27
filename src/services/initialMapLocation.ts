@@ -1,6 +1,20 @@
-import {useEffect,useSyncExternalStore} from 'react';import AsyncStorage from '@react-native-async-storage/async-storage';import type {Coord} from '../core/types';
-let state:{ready:boolean;coordinate?:Coord}={ready:false},pending:Promise<void>|undefined,lastSaved=0;const listeners=new Set<()=>void>();
-const valid=(p:unknown):p is Coord=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=85;
-const load=()=>pending??=AsyncStorage.getItem('last-map-position-v1').then(raw=>{let coordinate:unknown;try{coordinate=JSON.parse(raw||'null');}catch{}state={ready:true,coordinate:valid(coordinate)?coordinate:undefined};for(const fn of listeners)fn();}).catch(()=>{state={ready:true};for(const fn of listeners)fn();});
-/** Viewport hint only; never treated as a GPS fix or used for scratching/recording. */
-export function useInitialMapLocation(position?:Coord){useEffect(()=>{void load();},[]);useEffect(()=>{if(!valid(position)||Date.now()-lastSaved<15000)return;lastSaved=Date.now();state={ready:true,coordinate:[...position]};void AsyncStorage.setItem('last-map-position-v1',JSON.stringify(position)).catch(()=>{});},[position]);return useSyncExternalStore(fn=>{listeners.add(fn);return()=>{listeners.delete(fn);};},()=>state,()=>state);}
+// SPDX-License-Identifier: AGPL-3.0-only
+import {useEffect,useSyncExternalStore} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type {Coord} from '../core/types';
+import {viewportHint} from '../core/viewportHint';
+
+const key='last-map-position-v1';
+const hint=viewportHint(()=>AsyncStorage.getItem(key), json=>AsyncStorage.setItem(key,json));
+
+/** Write only from local GPS screens. Playback, shared riders and previews
+ * render other people's or historical positions, never the next cold start. */
+export function useRememberMapPosition(position?:Coord) {
+  useEffect(()=>{
+    if (process.env.EXPO_PUBLIC_CAPTURE_FIXTURES!=='1') hint.remember(position);
+  },[position]);
+}
+
+export function useInitialMapLocation() {
+  return useSyncExternalStore(hint.subscribe, hint.snapshot, hint.snapshot);
+}
