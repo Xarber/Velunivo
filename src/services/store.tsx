@@ -51,18 +51,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (ready && writable.current.garage) AsyncStorage.setItem('vehicles-v1', JSON.stringify(garage)).catch(console.warn); }, [garage, ready]);
   useEffect(() => { if (ready && writable.current.navigation) AsyncStorage.setItem('navigation-v1', JSON.stringify(navigationOptions)).catch(console.warn); }, [navigationOptions, ready]);
   useEffect(() => { if (ready && writable.current.places) AsyncStorage.setItem('places-v1', JSON.stringify(places)).catch(console.warn); }, [places, ready]);
-  useEffect(()=>observeCollection(recordedRides,notify=>watchHistory(notify,subscribeRideResults),rows=>{
+  // Restore the persisted garage before applying estimates. Update both values
+  // in the same archive callback, avoiding a second provider render per scan.
+  useEffect(()=>ready?observeCollection(recordedRides,notify=>watchHistory(notify,subscribeRideResults),rows=>{
     const rides=rows.filter(ride=>ride.status!=='recording');
     setBatteryRides(previous=>previous.length===rides.length&&previous.every((r,i)=>r===rides[i])?previous:rides);
-  },()=>{/* Keep the last complete readings on a failed scan. */}),[]);
-
-  // The initial history scan may finish before the persisted garage is ready.
-  useEffect(()=>{
-    if(!ready||batteryRides.length===0)return;
+    if(!rides.length)return;
     setGarage(current=>{
       let changed=false;
       const vehicles=current.vehicles.map(vehicle=>{
-        const estimate=confidentBluetoothRange(batteryRides,vehicle);
+        const estimate=confidentBluetoothRange(rides,vehicle);
         if(!estimate)return vehicle;
         const range=Math.round(estimate.rangeKm*10)/10;
         if(!Number.isFinite(range)||range<=0||range>10000||vehicle.rangeKm===range)return vehicle;
@@ -71,7 +69,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       return changed?{...current,vehicles}:current;
     });
-  },[batteryRides,ready]);
+  },()=>{/* Keep the last complete readings on a failed scan. */}):undefined,[ready]);
   async function save(route: Route) { setSaved(await saveRoute(route)); }
   async function remove(id: string) { setSaved(await removeRoute(id)); }
   // lockVehicle is the single writer; a state-effect cleanup would reset the ride owner on every lock change.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {useLocalSearchParams} from 'expo-router';
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useMemo,useState} from 'react';
 import {ActivityIndicator,FlatList,StyleSheet,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Faces,PreviewMap} from '../../../components/LibraryPreview';
@@ -20,6 +20,10 @@ import {useCollection,useRideSummaries} from '../../../services/useCollection';
 
 export default function Memories(){
   const {id}=useLocalSearchParams<{id?:string}>();
+  return <MemoryCollection key={id} id={id}/>;
+}
+
+function MemoryCollection({id}:{id?:string}){
   const sample=useSampleData(),p=usePalette();
   const [selected,setSelected]=useState<string|undefined>(id);
   const [deleting,setDeleting]=useState<string>();
@@ -28,7 +32,6 @@ export default function Memories(){
   const items=useMemo(()=>sample.enabled?[...memories.items,...sampleMemories]:memories.items,
     [memories.items,sample.enabled]);
   const rides=useRideSummaries(memories.items.length>0&&!items.some(item=>item.id===selected));
-  useEffect(()=>{setSelected(id);},[id]);
   const current=items.find(item=>item.id===selected);
 
   async function erase(item:RideMemory){
