@@ -6,3 +6,9 @@ Velunivo retains the system tab bar, native map controls and existing accent rew
 - Reduced Motion and Reduce Transparency share one native observer per preference while in use. Late reads cannot undo newer events. Reduced motion keeps direct highlighting and removes scale, sweep and entry displacement. Native glass uses regular material where available and opaque surfaces for reduced transparency. Web has focus-visible outlines, pointer-specific hover, reduced motion and solid fallbacks under increased contrast or reduced transparency.
 - Automatic language resolution reads the device once per language change or foreground notification. Explicit choices avoid the native locale reader. Labels stay readable in the selected system or app language.
 - The [map guide](MAPS.md) covers rendering costs, viewport hints and ETA updates. For validation, exercise narrow screens, large text, light and dark themes, keyboard-only navigation, changed accessibility settings, and returning from a backgrounded ride. Browser checks do not replace UIKit, MapKit or Android verification.
+
+## Explore
+
+The small sheet gives both planning and recording a visible text label when no route is selected. The planner keeps its title and close action above the scrollable form. The information button reveals optional help inside that form, leaving safety messages and the route choices visible. Departure scheduling and map or address selection share the same stop list. Keyboard insets belong to the form on iPhone, never the tab navigator.
+
+The drag area uses `src/core/sheetGesture.ts` on native and web. Direct manipulation moves the header by at most 16 points with progressive resistance. A significant vertical release commits once, while a tap, cancellation or predominantly horizontal movement leaves the panel alone. Reordering works with a drag or the keyboard. Reduced Motion suppresses displacement and retains the same actions.
