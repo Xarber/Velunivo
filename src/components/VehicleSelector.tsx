@@ -1,22 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import React,{memo,useState} from 'react';
+import {Image,Pressable,StyleSheet,View} from 'react-native';
+import {Ionicons,MaterialCommunityIcons} from '@expo/vector-icons';
+import {displaySpeed} from '../core/rideView';
+import type {Vehicle} from '../core/types';
 import {t} from '../i18n/core';
+import {useStore} from '../services/store';
+import {photoUri} from '../services/vehiclePhotos';
+import {usePalette} from './ui';
 import Text from './LocalizedText';
-import React, { useState } from 'react';
-import {Image, Pressable, View} from 'react-native';
-import { useStore } from '../services/store';
-import { usePalette } from './ui';
-import { Vehicle } from '../core/types';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { photoUri } from '../services/vehiclePhotos';
 import VehicleBatterySummary from './VehicleBatterySummary';
-import { motionProps } from './WebMotion';
-export function VehicleIcon({ vehicle, size = 38 }: { vehicle: Vehicle; size?: number }) {
-  const p = usePalette();
-  const [failed, setFailed] = useState<string | null>(null);
-  return vehicle.photo && failed !== vehicle.photo ? <Image accessibilityLabel={t(`${vehicle.name} photo`)} source={{ uri: photoUri(vehicle.photo) }} onError={() => setFailed(vehicle.photo)} style={{ width: size, height: size, borderRadius: 10 }} resizeMode="cover" /> : vehicle.id === 'sharing-scooter' && (!vehicle.icon || vehicle.icon === '🛴' || vehicle.icon === 'sharing-scooter') ? <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: p.card }}><MaterialCommunityIcons name="scooter-electric" size={size * .75} color={p.accent} accessibilityLabel={t('Sharing E-Scooter')} /></View> : <Text accessibilityLabel={t(vehicle.kind === 'ebike' ? 'E-bike icon' : 'E-scooter icon')} style={{ fontSize: size * .7 }}>{vehicle.icon}</Text>;
+import {motionProps} from './WebMotion';
+import MotionView from './MotionView';
+
+export function VehicleSymbol({kind,size=32}:{kind:Vehicle['kind'];size?:number}){
+  const p=usePalette();
+  return <MaterialCommunityIcons name={kind==='ebike'?'bicycle-electric':'scooter-electric'} size={size} color={p.accent}/>;
 }
-export default function VehicleSelector({ disabled = false,outlined = false }: { disabled?: boolean;outlined?:boolean }) {
-  const [expanded, setExpanded] = useState(false);
-  const { profile, vehicles, chooseVehicle, vehicleLocked, navigationOptions } = useStore(), p = usePalette();
-  disabled = disabled || vehicleLocked;
-  return <View style={{ gap: 10 }}><View style={{flexDirection:'row',alignItems:'center',gap:8,...(outlined?{borderWidth:1,borderColor:p.line,borderRadius:18,padding:12}:{})}}><Pressable accessibilityRole="button" accessibilityLabel={t("Choose ride vehicle")} accessibilityState={{ expanded }} onPress={() => setExpanded(v => !v)} style={{ flex:1,flexDirection: 'row', alignItems: 'center', gap: 10 }}><VehicleIcon vehicle={profile} /><View style={{ flex: 1, minWidth: 0 }}><Text style={{ color: p.text, fontWeight: '700' }}>{profile.name}</Text><VehicleBatterySummary vehicleId={profile.id}/><Text style={{ color: p.muted, fontSize: 12 }}>Hardware {(profile.maxSpeed / (navigationOptions.unit === 'mi' ? 1.609344 : 1)).toFixed(0)} · Riding {(profile.ridingLimit / (navigationOptions.unit === 'mi' ? 1.609344 : 1)).toFixed(0)} {navigationOptions.unit === 'mi' ? 'mph' : 'km/h'}</Text></View>{!outlined&&<Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={p.accent} />}</Pressable>{outlined&&<Pressable accessibilityRole="button" accessibilityLabel={t('Change ride vehicle')} disabled={disabled} onPress={()=>setExpanded(v=>!v)} style={{minHeight:44,justifyContent:'center',paddingHorizontal:8}}><Text style={{color:p.accent,fontWeight:'800',fontSize:13,letterSpacing:.6}}>EDIT</Text></Pressable>}</View>{expanded && <View style={{ gap: 8 }}>{vehicles.map(v => <Pressable {...motionProps('button')} key={v.id} accessibilityRole="button" accessibilityLabel={t(`Use ${v.name}`)} accessibilityState={{ selected: v.id === profile.id, disabled }} disabled={disabled} onPress={() => { chooseVehicle(v.id); setExpanded(false); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, padding: 10, borderRadius: 16, backgroundColor: p.card, borderWidth: 2, borderColor: v.id === profile.id ? p.accent : p.line }}><VehicleIcon vehicle={v} /><View style={{ flex: 1, minWidth: 0 }}><Text style={{ color: p.text, fontWeight: '700' }}>{v.name || 'Unnamed vehicle'}</Text><VehicleBatterySummary vehicleId={v.id}/><Text style={{ color: p.muted, fontSize: 11 }}>{v.kind === 'ebike' ? 'E-bike' : 'E-scooter'} · {(Math.min(v.maxSpeed, v.ridingLimit) / (navigationOptions.unit === 'mi' ? 1.609344 : 1)).toFixed(0)} {navigationOptions.unit === 'mi' ? 'mph' : 'km/h'}</Text></View></Pressable>)}</View>}</View>;
+
+export const VehicleIcon=memo(function VehicleIcon({vehicle,size=38}:{vehicle:Vehicle;size?:number}) {
+  const p=usePalette();
+  const [failed,setFailed]=useState<string|null>(null);
+  const frame={width:size,height:size,borderRadius:Math.min(18,size*.28)};
+  if(vehicle.photo && failed!==vehicle.photo){
+    return <Image accessibilityLabel={t(`${vehicle.name} photo`)} source={{uri:photoUri(vehicle.photo)}}
+      onError={()=>setFailed(vehicle.photo)} style={frame} resizeMode="cover"/>;
+  }
+  const fallback=!vehicle.icon || vehicle.icon==='sharing-scooter'
+    || vehicle.icon===(vehicle.kind==='ebike'?'🚲':'🛴');
+  return <View style={[frame,s.center,{backgroundColor:p.accent+(p.dark?'1A':'12')}]}
+    accessibilityLabel={t(vehicle.kind==='ebike'?'E-bike icon':'E-scooter icon')}>
+    {fallback?<VehicleSymbol kind={vehicle.kind} size={size*.71}/>:
+      <Text translate={false} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}
+        style={{fontSize:size*.65}}>{vehicle.icon}</Text>}
+  </View>;
+});
+
+export const VehicleSummary=memo(function VehicleSummary({vehicle,unit,garage=false,selected=false}:{
+  vehicle:Vehicle;unit:'km'|'mi';garage?:boolean;selected?:boolean;
+}){
+  const p=usePalette();
+  const type=vehicle.kind==='ebike'?'E-bike':'E-scooter';
+  const name=vehicle.name||'Unnamed vehicle';
+  const suffix=unit==='mi'?'mph':'km/h';
+  return <>
+    <VehicleIcon vehicle={vehicle} size={garage?54:42}/>
+    <View style={s.details}>
+      <View style={s.name}>
+        <Text numberOfLines={2} style={{flexShrink:1,color:p.text,fontSize:garage?17:16,fontWeight:'700'}}>{name}</Text>
+        {garage&&selected&&<Ionicons name="checkmark-circle" size={18} color={p.accent} accessibilityLabel={t('Current vehicle')}/>}
+      </View>
+      {garage && name!==type && vehicle.id!=='sharing-scooter' && <Text style={{color:p.muted,fontSize:13}}>{type}</Text>}
+      <View style={s.limits}>
+        <Text translate={false} style={[s.limit,{color:p.muted}]}>{t('Top speed')} {displaySpeed(vehicle.maxSpeed,unit).toFixed(0)} {suffix}</Text>
+        <Text translate={false} style={[s.limit,{color:p.muted}]}>{t('Ride limit')} {displaySpeed(vehicle.ridingLimit,unit).toFixed(0)} {suffix}</Text>
+      </View>
+      <VehicleBatterySummary vehicleId={vehicle.id}/>
+    </View>
+  </>;
+});
+
+export default function VehicleSelector({disabled=false,outlined=false}:{disabled?:boolean;outlined?:boolean}) {
+  const [expanded,setExpanded]=useState(false);
+  const {profile,vehicles,chooseVehicle,vehicleLocked,navigationOptions}=useStore();
+  const p=usePalette();
+  const locked=disabled || vehicleLocked;
+  return <View style={{gap:8}}>
+    <Pressable {...motionProps('row')} accessibilityRole="button" disabled={locked}
+      accessibilityLabel={t('Choose ride vehicle')} accessibilityValue={{text:t(profile.name)}}
+      accessibilityState={{expanded,disabled:locked}} onPress={()=>setExpanded(v=>!v)}
+      style={({pressed})=>[s.row,outlined&&{padding:12,borderColor:p.line,borderWidth:1},pressed&&{backgroundColor:p.line}]}>
+      <VehicleSummary vehicle={profile} unit={navigationOptions.unit}/>
+      {!locked&&<Ionicons name={expanded?'chevron-up':'chevron-down'} size={19} color={p.accent}/>}
+    </Pressable>
+    {expanded && <MotionView style={[s.options,{backgroundColor:p.card}]} accessibilityRole="radiogroup"
+        accessibilityLabel={t('Choose ride vehicle')}>
+      {vehicles.map((v,index)=>{
+        const selected=v.id===profile.id;
+        return <Pressable {...motionProps('row')} key={v.id} accessibilityRole="radio"
+          accessibilityLabel={t(`Use ${v.name}`)} accessibilityState={{checked:selected,disabled:locked}}
+          disabled={locked} onPress={()=>{chooseVehicle(v.id);setExpanded(false);}}
+          style={({pressed})=>[s.row,s.option,pressed&&{backgroundColor:p.line}]}>
+          {index>0&&<View style={[s.rule,{backgroundColor:p.line}]}/>}
+          <VehicleSummary vehicle={v} unit={navigationOptions.unit}/>
+          <View style={{width:22}}>{selected&&<Ionicons name="checkmark" size={22} color={p.accent}/>}</View>
+        </Pressable>;
+      })}
+    </MotionView>}
+  </View>;
 }
+const s=StyleSheet.create({
+  row:{flexDirection:'row',alignItems:'center',gap:11,minHeight:48,borderRadius:16},
+  center:{alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  details:{flex:1,minWidth:0,gap:4},
+  name:{flexDirection:'row',gap:6,alignItems:'center'},
+  limits:{flexDirection:'row',flexWrap:'wrap',columnGap:12,rowGap:1},
+  limit:{fontSize:13,lineHeight:18,fontVariant:['tabular-nums']},
+  options:{borderRadius:18,overflow:'hidden'},
+  rule:{position:'absolute',top:0,start:65,end:0,height:StyleSheet.hairlineWidth},
+  option:{padding:12,borderRadius:0},
+});

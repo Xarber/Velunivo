@@ -1,7 +1,16 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';import {useEffect,useState} from 'react';import {LastBattery,manualBatteryReading} from '../core/lastBattery';import {bluetoothBridge} from '../bluetooth/service';
+import AsyncStorage from '@react-native-async-storage/async-storage';import {useSyncExternalStore} from 'react';import {LastBattery,manualBatteryReading} from '../core/lastBattery';import {bluetoothBridge} from '../bluetooth/service';
 const values=new Map<string,LastBattery>();const listeners=new Set<()=>void>();let initialized=false;let ready:Promise<unknown>=Promise.resolve();
 export function startBatteryMemory(){if(initialized)return;initialized=true;ready=AsyncStorage.getItem('last-vehicle-battery-v1').then(raw=>{try{for(const [id,v] of Object.entries(JSON.parse(raw||'{}'))){const r=v as LastBattery;if(Number.isFinite(r.percent)&&r.percent>=0&&r.percent<=100&&Number.isFinite(r.timestamp)&&!values.has(id))values.set(id,r);}for(const fn of listeners)fn();}catch{}if(!values.size)return recoverBatteryReadings();}).catch(()=>{});let savedAt=0;bluetoothBridge.subscribe(()=>{const s=bluetoothBridge.getSnapshot(),r=s.fields.batteryPercent;if(s.simulated||s.state!=='connected'||!s.vehicleId||r?.source!=='vehicle'||typeof r.value!=='number'||Date.now()-r.timestamp>30000)return;const old=values.get(s.vehicleId);if(old&&r.timestamp<=old.timestamp)return;values.set(s.vehicleId,{percent:r.value,timestamp:r.timestamp});for(const fn of listeners)fn();if(Date.now()-savedAt>10000||old?.percent!==r.value){savedAt=Date.now();void AsyncStorage.setItem('last-vehicle-battery-v1',JSON.stringify(Object.fromEntries(values))).catch(()=>{});}});}
-export function useLastBattery(id:string){const [value,setValue]=useState<LastBattery|undefined>(()=>values.get(id));useEffect(()=>{startBatteryMemory();const update=()=>setValue(values.get(id));update();listeners.add(update);return()=>{listeners.delete(update);};},[id]);return value;}
+function subscribeBattery(update:()=>void) {
+  startBatteryMemory();
+  listeners.add(update);
+  return ()=>{listeners.delete(update);};
+}
+// Read by key during render. Waiting for an effect would briefly display the
+// previous vehicle's charge when switching the active vehicle.
+export function useLastBattery(id:string) {
+  return useSyncExternalStore(subscribeBattery,()=>values.get(id),()=>undefined);
+}
 
 async function recoverBatteryReadings(){try{const ids=JSON.parse(await AsyncStorage.getItem('ride-history-ids-v1')||'[]');if(!Array.isArray(ids))return;const summaries=await AsyncStorage.multiGet(ids.slice(0,10000).map(id=>'ride-summary-v1:'+id));for(const [,text] of summaries){try{const r=JSON.parse(text||'null'),b=r?.bluetooth;if(!r?.vehicle?.id||!b||b.simulated||!Number.isFinite(b.endBattery)||b.endBattery<0||b.endBattery>100||!Number.isFinite(b.endAt))continue;const old=values.get(r.vehicle.id);if(!old||b.endAt>old.timestamp)values.set(r.vehicle.id,{percent:b.endBattery,timestamp:b.endAt});}catch{}}if(values.size)await AsyncStorage.setItem('last-vehicle-battery-v1',JSON.stringify(Object.fromEntries(values)));for(const fn of listeners)fn();}catch{}}
 

@@ -18,3 +18,11 @@ The drag area uses `src/core/sheetGesture.ts` on native and web. Direct manipula
 X-Center ID is the first entry. The search field filters the directory in place and shows a labeled destination for individual settings. Search indexing runs on the first non-empty query per language or plugin visibility change, retaining the existing aliases and adding section titles. Hidden plugins stay out of both the index and navigation. The directory never owns account or recording state.
 
 The General page presents units and language as single-selection rows. Deep links carry the same section and optional anchor identifiers. Initial positioning respects Reduce Motion and does not scroll again each time a setting changes size. The version entry and its Developer Options gesture remain separate from search.
+
+## Vehicles and menus
+
+Garage cards and the in-ride picker share one icon and summary. The selected garage entry has a checkmark. The expandable picker displays a radio list with the current vehicle checked. Vehicle photos, the two stock transport symbols, and custom icons have the same bounded footprint. The two speed limits wrap with their units.
+
+`src/bluetooth/batteryDisplay.ts` selects rounded percentage, charging and simulation state from fresh dashboard readings. The UI can reuse the same result for unrelated packets. Private vehicles fall back to their own dated reading and an explicitly separate manual estimate. The rental and hidden telemetry preferences are respected. This does not change logging, pairing, the sensor stream, or charge estimation.
+
+Vehicle creation and sharing use the same bottom action list with safe-area padding, a scrolling body and a separate Cancel action. Check the short landscape layout with large text as well as keyboard and screen-reader access.

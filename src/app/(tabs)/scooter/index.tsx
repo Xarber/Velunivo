@@ -1,16 +1,53 @@
-import VehicleBatterySummary from '../../../components/VehicleBatterySummary';
-import {t} from '../../../i18n/core';
+// SPDX-License-Identifier: AGPL-3.0-only
+import React,{useState} from 'react';
+import {ScrollView,StyleSheet,View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {router} from 'expo-router';
+import {Ionicons} from '@expo/vector-icons';
+import ActionMenu from '../../../components/ActionMenu';
 import Text from '../../../components/LocalizedText';
-import React, { useState } from 'react';
-import {Modal, Pressable, ScrollView, View} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useStore } from '../../../services/store';
-import { VehicleIcon } from '../../../components/VehicleSelector';
-import { Button, IconButton, styles, usePalette } from '../../../components/ui';
+import PressMotion from '../../../components/PressMotion';
+import {VehicleSummary,VehicleSymbol} from '../../../components/VehicleSelector';
+import {IconButton,styles,usePalette} from '../../../components/ui';
+import {t} from '../../../i18n/core';
+import {useStore} from '../../../services/store';
+
 export default function Vehicles() {
-  const p = usePalette(), { vehicles, addVehicle, vehicleLocked, navigationOptions } = useStore();
-  const [adding, setAdding] = useState(false);
-  return <SafeAreaView style={{ flex: 1, backgroundColor: p.bg }}><ScrollView contentContainerStyle={{ padding: 24, gap: 16, width: '100%', maxWidth: 700, alignSelf: 'center', paddingBottom: 90 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={[styles.title, { color: p.text }]}>Vehicles</Text><IconButton label={t("Add vehicle")} icon="add" disabled={vehicleLocked} onPress={() => setAdding(true)} /></View><Text style={{ color: p.muted }}>Your garage. Choose which vehicle to ride in Where to.</Text>{vehicles.map(v => <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={t(`Edit ${v.name}`)} onPress={() => router.push(`/scooter/${v.id}`)} style={[styles.card, { backgroundColor: p.card, flexDirection: 'row', alignItems: 'center' }]}><VehicleIcon vehicle={v} size={64} /><View style={{ flex: 1, minWidth: 0, gap: 6 }}><Text numberOfLines={2} style={{ color: p.text, fontWeight: '700', fontSize: 18 }}>{v.name}</Text><Text style={{ color: p.muted, fontSize: 12 }}>{v.kind === 'ebike' ? 'E-bike' : 'E-scooter'} · Hardware {(v.maxSpeed / (navigationOptions.unit === 'mi' ? 1.609344 : 1)).toFixed(0)} · Riding {(v.ridingLimit / (navigationOptions.unit === 'mi' ? 1.609344 : 1)).toFixed(0)} {navigationOptions.unit === 'mi' ? 'mph' : 'km/h'}</Text><VehicleBatterySummary vehicleId={v.id}/></View><Ionicons name="chevron-forward" color={p.muted} size={22} /></Pressable>)}{vehicleLocked && <Text style={{ color: p.muted }}>Finish your current ride before editing vehicles.</Text>}</ScrollView><Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={adding} transparent animationType="fade" onRequestClose={() => setAdding(false)}><View style={{ flex: 1, backgroundColor: '#0007', justifyContent: 'center', padding: 24 }}><View style={[styles.card, { backgroundColor: p.bg, width: '100%', maxWidth: 420, alignSelf: 'center' }]}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: p.text, fontSize: 22, fontWeight: '700' }}>Add a vehicle</Text><IconButton label={t("Close vehicle type chooser")} icon="close" onPress={() => setAdding(false)} /></View>{(['escooter', 'ebike'] as const).map(kind => <Button key={kind} title={t(kind === 'ebike' ? 'E-bike' : 'E-scooter')} icon={kind === 'ebike' ? 'bicycle' : 'flash-outline'} disabled={vehicleLocked} onPress={() => { const id = addVehicle(kind); setAdding(false); if (id) router.push(`/scooter/${id}`); }} />)}</View></View></Modal></SafeAreaView>;
+  const p=usePalette();
+  const {vehicles,profile,addVehicle,vehicleLocked,navigationOptions}=useStore();
+  const [adding,setAdding]=useState(false);
+  return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
+    <ScrollView contentContainerStyle={s.list}>
+      <View style={s.heading}>
+        <Text accessibilityRole="header" style={[styles.title,{color:p.text,flexShrink:1}]}>Vehicles</Text>
+        <IconButton label={t('Add vehicle')} icon="add" disabled={vehicleLocked} onPress={()=>setAdding(true)}/>
+      </View>
+      {vehicles.map(v=><PressMotion key={v.id} accessibilityRole="button" accessibilityLabel={t(`Edit ${v.name}`)}
+        accessibilityState={{selected:v.id===profile.id}} onPress={()=>router.push(`/scooter/${v.id}`)}
+        style={({pressed})=>[s.card,{backgroundColor:pressed?p.line:p.card}]}>
+        <VehicleSummary vehicle={v} unit={navigationOptions.unit} garage selected={v.id===profile.id}/>
+        <Ionicons name="chevron-forward" color={p.muted} size={18}/>
+      </PressMotion>)}
+      <View style={s.footer}>
+        <Ionicons name={vehicleLocked?'lock-closed-outline':'checkmark-circle'} color={vehicleLocked?p.muted:p.accent} size={17}/>
+        <Text style={{flex:1,color:p.muted,fontSize:13,lineHeight:18}}>
+          {vehicleLocked?'Finish your current ride before editing vehicles.':'Change your ride vehicle in Where to.'}
+        </Text>
+      </View>
+    </ScrollView>
+    <ActionMenu title={t('Add a vehicle')} onClose={()=>setAdding(false)}
+      actions={!adding?null:(['escooter','ebike'] as const).map(kind=>({
+        title:kind==='ebike'?'E-bike':'E-scooter',
+        leading:<VehicleSymbol kind={kind} size={32}/>,
+        disabled:vehicleLocked,
+        onPress:()=>{const id=addVehicle(kind);if(id)router.push(`/scooter/${id}`);},
+      }))}/>
+  </SafeAreaView>;
 }
+
+const s=StyleSheet.create({
+  list:{padding:20,gap:12,width:'100%',maxWidth:700,alignSelf:'center',paddingBottom:90},
+  heading:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:12,marginBottom:6},
+  card:{padding:16,borderRadius:21,borderCurve:'continuous',gap:13,flexDirection:'row',alignItems:'center'},
+  footer:{flexDirection:'row',gap:6,alignItems:'flex-start',paddingHorizontal:8,paddingTop:3},
+});
