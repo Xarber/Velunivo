@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Order matches languages in core.ts (excluding English, the lookup key).
 const phrases:Record<string,[string,string,string,string,string]>={
+  "Last reading":["Ultima lettura","Última lectura","Dernier relevé","Letzter Wert","Última leitura"],
+  "Some comparison rides could not be loaded.":["Impossibile caricare alcuni viaggi per il confronto.","No se pudieron cargar algunos viajes para la comparación.","Certains trajets n’ont pas pu être chargés pour la comparaison.","Einige Vergleichsfahrten konnten nicht geladen werden.","Não foi possível carregar algumas viagens para comparação."],
+  "Trends need two rides with matching readings.":["Per vedere un andamento, servono due viaggi con lo stesso tipo di dati.","Las tendencias requieren dos viajes con el mismo tipo de datos.","Les tendances nécessitent deux trajets avec le même type de mesures.","Trends erfordern zwei Fahrten mit vergleichbaren Messwerten.","As tendências exigem duas viagens com o mesmo tipo de dados."],
+  "Speed comparisons":["Confronto delle velocità","Comparación de velocidades","Comparaison des vitesses","Geschwindigkeitsvergleich","Comparação de velocidades"],
+  "Time by speed":["Tempo per fascia di velocità","Tiempo por rango de velocidad","Temps par plage de vitesse","Zeit nach Geschwindigkeitsbereich","Tempo por intervalo de velocidade"],
+  "No electrical readings for this ride.":["Nessun dato elettrico per questo viaggio.","No hay mediciones eléctricas para este viaje.","Aucune mesure électrique pour ce trajet.","Keine elektrischen Messwerte für diese Fahrt.","Não há medições elétricas nesta viagem."],
+  "No battery readings for this ride.":["Nessun dato sulla batteria per questo viaggio.","No hay datos de batería para este viaje.","Aucune mesure de batterie pour ce trajet.","Keine Akkudaten für diese Fahrt.","Não há dados de bateria nesta viagem."],
+  "No other rides on this vehicle.":["Nessun altro viaggio con questo veicolo.","No hay más viajes con este vehículo.","Aucun autre trajet avec ce véhicule.","Keine weiteren Fahrten mit diesem Fahrzeug.","Não há outras viagens com este veículo."],
+  "How to read these numbers":["Come leggere i dati","Cómo interpretar los datos","Comment lire ces chiffres","Hinweise zu den Werten","Como interpretar os dados"],
+  "Stale samples":["Campioni con dati non aggiornati","Muestras con datos desactualizados","Échantillons périmés","Veraltete Messwerte","Amostras desatualizadas"],
   "Distance":["Distanza","Distancia","Distance","Strecke","Distância"],
   "Duration":["Durata","Duración","Durée","Dauer","Duração"],
   "Recording":["Registrazione in corso","Grabando","Enregistrement en cours","Aufzeichnung läuft","A gravar"],

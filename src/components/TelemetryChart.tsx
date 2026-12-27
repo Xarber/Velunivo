@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useMemo,useState} from 'react';
-import {Platform,Pressable,StyleSheet,View} from 'react-native';
+import {chartAdjustments} from './chartAdjustments';
+import {Pressable,StyleSheet,View} from 'react-native';
 import Svg,{Circle,Line,Path} from 'react-native-svg';
 import {plotHeight,plotInset,telemetryPlot,type ChartField,type ChartPoint} from '../core/telemetryPlot';
 import {languageTag,t} from '../i18n/core';
@@ -54,31 +55,12 @@ export default function TelemetryChart({title,points,field,unit,selected,onSelec
     }
     select(current+delta);
   }
-  const web=Platform.OS==='web'?{
-    tabIndex:0 as const,'aria-valuemin':1,'aria-valuemax':last+1,'aria-valuenow':current+1,
-    'aria-valuetext':date?date+' · '+value:value,
-    onKeyDown:(event:React.KeyboardEvent)=>{
-      if(event.metaKey||event.ctrlKey||event.altKey)return;
-      switch(event.key){
-        case 'ArrowRight':case 'ArrowUp':step(1);break;
-        case 'ArrowLeft':case 'ArrowDown':step(-1);break;
-        case 'Home':select(0);break;
-        case 'End':select(last);break;
-        default:return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-    },
-  }:{};
   return <View style={[s.card,{backgroundColor:p.card}]}>
     <View style={s.heading}>
       <Text style={{color:p.text,fontSize:16,fontWeight:'600',flexShrink:1}}>{title}</Text>
       <Text translate={false} style={[s.value,{color:p.accent}]}>{value}</Text>
     </View>
-    <Pressable {...web} accessible accessibilityRole="adjustable" accessibilityLabel={t(title)}
-      accessibilityValue={{min:1,max:last+1,now:current+1,text:date?date+' · '+value:value}}
-      accessibilityActions={[{name:'increment'},{name:'decrement'}]}
-      onAccessibilityAction={({nativeEvent})=>step(nativeEvent.actionName==='increment'?1:-1)}
+    <Pressable {...chartAdjustments(t(title),date?date+' · '+value:value,current,last,step,select)}
       onLayout={({nativeEvent})=>{if(nativeEvent.layout.width>plotInset*2)setWidth(nativeEvent.layout.width);}}
       onPress={({nativeEvent})=>{if(data&&Number.isFinite(nativeEvent.locationX))onSelect(data.pick(nativeEvent.locationX));}}
       style={s.graph}>

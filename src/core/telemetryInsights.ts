@@ -18,14 +18,27 @@ export function sensorReliability(ride:RecordedRide,samples:readonly RideSample[
 export interface RideEvidence {ride:RecordedRide;analytics:AdvancedAnalytics;}
 /** Match observed conditions; no regression pretends unknown wind/load is controlled. */
 export function matchedRides(current:RideEvidence,others:RideEvidence[]){const a=current.analytics,r=current.ride,speed=a.averageMovingKmh;if(!speed||a.quality.gps<80)return [];
+ // Do not repeatedly sort the current trip for each comparison. Sensors may
+ // be absent, so cache the result separately from the value itself.
+ let reference:{temperature?:number;battery?:number}|undefined;
+ const medians=(v:AdvancedAnalytics)=>{
+   const temps:number[]=[],charge:number[]=[];
+   for(const point of v.series){
+     if(point.temperature!==undefined)temps.push(point.temperature);
+     if(point.battery!==undefined)charge.push(point.battery);
+   }
+   return {temperature:percentile(temps,.5),battery:percentile(charge,.5)};
+ };
  const terrain=(v:RecordedRide)=>v.energy?.ascentMeters===undefined||v.meters<500?undefined:v.energy.ascentMeters/(v.meters/1000);
  return others.filter(({ride,analytics:b})=>{if(ride.id===r.id||ride.vehicle.id!==r.vehicle.id||b.quality.gps<80||!b.averageMovingKmh||Math.abs(b.averageMovingKmh/speed-1)>.15||Math.abs(ride.meters/r.meters-1)>.5)return false;
   if(Math.abs(Math.min(ride.vehicle.maxSpeed,ride.vehicle.ridingLimit)-Math.min(r.vehicle.maxSpeed,r.vehicle.ridingLimit))>1)return false;
   const mode=(v:AdvancedAnalytics)=>Object.entries(v.modes).filter(([,m])=>m.seconds>v.movingSeconds*.1).map(([k])=>k).sort().join(',');if(mode(a)!==mode(b))return false;
   const t=terrain(r),u=terrain(ride);if((t===undefined)!==(u===undefined)||t!==undefined&&u!==undefined&&Math.abs(t-u)>15)return false;
   const mass=r.vehicle.totalMassKg,otherMass=ride.vehicle.totalMassKg;if(mass!==undefined&&otherMass!==undefined&&Math.abs(mass-otherMass)>10)return false;
-  const temp=(v:AdvancedAnalytics)=>percentile(v.series.flatMap(p=>p.temperature===undefined?[]:[p.temperature]),.5),x=temp(a),y=temp(b);if(x!==undefined&&y!==undefined&&Math.abs(x-y)>8)return false;
-  const charge=(v:AdvancedAnalytics)=>percentile(v.series.flatMap(p=>p.battery===undefined?[]:[p.battery]),.5),c=charge(a),d=charge(b);return !(c!==undefined&&d!==undefined&&Math.abs(c-d)>15);
+  reference??=medians(a);
+  const x=reference.temperature,c=reference.battery,{temperature:y,battery:d}=medians(b);
+  if(x!==undefined&&y!==undefined&&Math.abs(x-y)>8)return false;
+  return !(c!==undefined&&d!==undefined&&Math.abs(c-d)>15);
  });
 }
 export interface TelemetryInsight {id:string;message:string;detail:string;confidence:'moderate'|'high';metric:Metric;value?:number;unit?:string;}

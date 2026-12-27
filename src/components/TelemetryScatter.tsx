@@ -1,4 +1,78 @@
-import {useBluetoothPreferences} from '../bluetooth/react';import {metricVisible} from '../bluetooth/preferences';
-import React,{useMemo,useState} from 'react';import {View} from 'react-native';import Svg,{Circle} from 'react-native-svg';import {AnalyticsPoint} from '../core/advancedTelemetry';import Text from './LocalizedText';import {usePalette} from './ui';import {t} from '../i18n/core';
-type Field='speedKmh'|'battery'|'voltage'|'power'|'current'|'temperature';
-export default function TelemetryScatter({title,points,xField,yField,xUnit,yUnit,selected,onSelect,yScale=1}:{title:string;points:AnalyticsPoint[];xField:Field;yField:Field;xUnit:string;yUnit:string;selected:number|null;onSelect(index:number):void;yScale?:number}){const {preferences}=useBluetoothPreferences();const visible=metricVisible(preferences,xField==='battery'?'batteryPercent':xField==='temperature'?'batteryTemperature':xField==='speedKmh'?'speed':xField)&&metricVisible(preferences,yField==='battery'?'batteryPercent':yField==='temperature'?'batteryTemperature':yField==='speedKmh'?'speed':yField);const p=usePalette(),[width,setWidth]=useState(300),data=useMemo(()=>{const pairs=points.flatMap((point,index)=>{const x=point[xField],y=point[yField];return x!==undefined&&y!==undefined&&Number.isFinite(x)&&Number.isFinite(y)?[{index,x,y:y*yScale}]:[];});if(pairs.length<3)return null;const xs=pairs.map(v=>v.x),ys=pairs.map(v=>v.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);return{pairs:pairs.map(v=>({...v,px:8+(v.x-minX)/Math.max(.01,maxX-minX)*(width-16),py:140-(v.y-minY)/Math.max(.01,maxY-minY)*120})),minX,maxX,minY,maxY};},[points,xField,yField,yScale,width]);if(!data||!visible)return null;const value=data.pairs.find(v=>v.index===selected);return <View style={{padding:14,borderRadius:18,backgroundColor:p.card,gap:6}}><Text style={{color:p.text,fontWeight:'700'}}>{title}</Text><Text translate={false} style={{color:p.muted,fontSize:12}}>{value?`${value.x.toFixed(1)} ${xUnit} · ${value.y.toFixed(1)} ${yUnit}`:`${data.minX.toFixed(0)}–${data.maxX.toFixed(0)} ${xUnit} · ${data.minY.toFixed(0)}–${data.maxY.toFixed(0)} ${yUnit}`}</Text><View onLayout={e=>setWidth(e.nativeEvent.layout.width)} accessibilityRole="adjustable" accessibilityLabel={t(title)} onStartShouldSetResponder={()=>true} onResponderRelease={event=>{const x=event.nativeEvent.locationX,y=event.nativeEvent.locationY;let best=data.pairs[0];for(const v of data.pairs)if((v.px-x)**2+(v.py-y)**2<(best.px-x)**2+(best.py-y)**2)best=v;onSelect(best.index);}}><Svg height={160} width="100%">{data.pairs.map(v=><Circle key={v.index} cx={v.px} cy={v.py} r={v.index===selected?5:2.5} fill={p.accent} opacity={v.index===selected?1:.5}/>)}</Svg></View></View>;}
+// SPDX-License-Identifier: AGPL-3.0-only
+import React,{useMemo,useState} from 'react';
+import {Pressable,StyleSheet,View} from 'react-native';
+import Svg,{Circle,Line,Path} from 'react-native-svg';
+import {useBluetoothPreferences} from '../bluetooth/react';
+import {metricVisible} from '../bluetooth/preferences';
+import type {AnalyticsPoint} from '../core/advancedTelemetry';
+import {scatterPlot,type ScatterField} from '../core/scatterPlot';
+import {plotHeight,plotInset} from '../core/telemetryPlot';
+import {languageTag,t} from '../i18n/core';
+import {chartAdjustments} from './chartAdjustments';
+import Text from './LocalizedText';
+import {usePalette} from './ui';
+
+type Props={
+  title:string;points:AnalyticsPoint[];xField:ScatterField;yField:ScatterField;
+  xUnit:string;yUnit:string;selected:number|null;onSelect(index:number):void;yScale?:number;
+};
+const fieldFor=(f:ScatterField)=>f==='battery'?'batteryPercent':f==='temperature'?'batteryTemperature':f==='speedKmh'?'speed':f;
+
+export default function TelemetryScatter(props:Props){
+  const {preferences}=useBluetoothPreferences();
+  if(!metricVisible(preferences,fieldFor(props.xField))||!metricVisible(preferences,fieldFor(props.yField)))return null;
+  return <VisiblePlot {...props}/>;
+}
+
+function VisiblePlot({title,points,xField,yField,xUnit,yUnit,selected,onSelect,yScale=1}:Props){
+  const p=usePalette(),[width,setWidth]=useState(0),locale=languageTag();
+  const data=useMemo(()=>{
+    const plot=scatterPlot(points,xField,yField,width,yScale);
+    if(!plot)return null;
+    const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
+    const range=(min:number,max:number,unit:string)=>number.format(min)+(min===max?'':'–'+number.format(max))+' '+unit;
+    const summary=range(plot.minX,plot.maxX,xUnit)+' · '+range(plot.minY,plot.maxY,yUnit);
+    const time=new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    return {...plot,number,time,summary};
+  },[points,xField,yField,width,yScale,xUnit,yUnit,locale]);
+  if(!data&&width)return null;
+  const point=data?.cursor(selected);
+  const last=(data?.valid.length??1)-1;
+  const position=data&&selected!==null?data.position(selected):0;
+  const value=point&&data?data.number.format(point.x)+' '+xUnit+' · '+data.number.format(point.y)+' '+yUnit:
+    selected!==null?t('No reading'):data?.summary??'';
+  const date=point?data!.time.format(point.at):'';
+  function select(index:number){
+    if(data)onSelect(data.valid[Math.max(0,Math.min(last,index))]);
+  }
+  function step(delta:number){
+    if(selected===null){select(delta>0?0:last);return;}
+    select(position+(!point&&delta>0?0:delta));
+  }
+  return <View style={[s.card,{backgroundColor:p.card}]}>
+    <Text style={{color:p.text,fontSize:16,fontWeight:'600'}}>{title}</Text>
+    <View style={s.labels}>
+      <Text translate={false} style={[s.value,{color:p.accent}]}>{value}</Text>
+      {!!date&&<Text translate={false} style={{color:p.muted}}>{date}</Text>}
+    </View>
+    <Pressable {...chartAdjustments(t(title),date?date+' · '+value:value,Math.min(position,last),last,step,select)}
+      onLayout={({nativeEvent})=>{if(nativeEvent.layout.width>2*plotInset)setWidth(nativeEvent.layout.width);}}
+      onPress={({nativeEvent:{locationX:x,locationY:y}})=>{
+        if(data&&Number.isFinite(x)&&Number.isFinite(y))onSelect(data.pick(x,y));
+      }} style={{height:plotHeight}}>
+      {data&&<View pointerEvents="none" aria-hidden>
+        <Svg height={plotHeight} width="100%">
+          {[plotInset,plotHeight/2,plotHeight-plotInset].map(y=>
+            <Line key={y} x1={plotInset} x2={width-plotInset} y1={y} y2={y} stroke={p.line}/>)}
+          <Path d={data.path} fill="none" stroke={p.accent} strokeWidth={4.5} strokeLinecap="round" opacity={0.65}/>
+          {point&&<Circle cx={point.px} cy={point.py} r={5} fill={p.card} stroke={p.accent} strokeWidth={3}/>}
+        </Svg>
+      </View>}
+    </Pressable>
+  </View>;
+}
+const s=StyleSheet.create({
+  card:{padding:16,borderRadius:20,gap:9},
+  labels:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:6},
+  value:{fontWeight:'600',fontSize:15,fontVariant:['tabular-nums']},
+});
