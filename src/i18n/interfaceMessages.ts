@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Order matches languages in core.ts (excluding English, the lookup key).
 const phrases:Record<string,[string,string,string,string,string]>={
+  "No reading":["Nessuna lettura","Sin lectura","Aucune mesure","Kein Messwert","Sem leitura"],
+  "1 ride":["1 viaggio","1 viaje","1 trajet","1 Fahrt","1 viagem"],
+  "{count} rides":["{count} viaggi","{count} viajes","{count} trajets","{count} Fahrten","{count} viagens"],
+  "Pace by vehicle":["Velocità per veicolo","Velocidad por vehículo","Vitesse par véhicule","Tempo nach Fahrzeug","Velocidade por veículo"],
+  "Complete three rides on one vehicle to compare pace.":["Completa tre viaggi con lo stesso veicolo per confrontare la velocità.","Completa tres viajes con el mismo vehículo para comparar la velocidad.","Effectuez trois trajets avec le même véhicule pour comparer les vitesses.","Fahre dreimal mit demselben Fahrzeug, um das Tempo zu vergleichen.","Conclua três viagens com o mesmo veículo para comparar a velocidade."],
+  "Choose a ride on any chart to see its values. Pace includes stops.":["Tocca un grafico per vedere i dati del viaggio. La media include le soste.","Toca un gráfico para ver los datos del viaje. La media incluye las paradas.","Touchez un graphique pour voir les données du trajet. La moyenne inclut les arrêts.","Tippe auf ein Diagramm für die Fahrtdaten. Stopps zählen zum Durchschnitt.","Toque em um gráfico para ver os dados da viagem. A média inclui as paradas."],
+  "Distance by vehicle":["Distanza per veicolo","Distancia por vehículo","Distance par véhicule","Strecke je Fahrzeug","Distância por veículo"],
+  "No saved rides in this period.":["Nessun viaggio salvato in questo periodo.","No hay viajes guardados en este periodo.","Aucun trajet enregistré sur cette période.","Keine gespeicherten Fahrten in diesem Zeitraum.","Nenhuma viagem salva neste período."],
+  "Typical trip":["Distanza media","Distancia media","Distance moyenne","Mittlere Strecke","Distância média"],
+  "Longest trip":["Viaggio più lungo","Viaje más largo","Trajet le plus long","Längste Fahrt","Viagem mais longa"],
   "Unable to delete memory.":["Impossibile eliminare il ricordo.","No se pudo eliminar el recuerdo.","Impossible de supprimer le souvenir.","Erinnerung konnte nicht gelöscht werden.","Não foi possível excluir a lembrança."],
   "GPS and sensor data are saved even when auto-recording is off.":["GPS e dati dei sensori vengono salvati anche con la registrazione automatica disattivata.","Los datos del GPS y los sensores se guardan aunque la grabación automática esté desactivada.","Les données GPS et des capteurs sont enregistrées même si l’enregistrement automatique est désactivé.","GPS- und Sensordaten werden auch ohne automatische Aufzeichnung gespeichert.","O GPS e os dados dos sensores são salvos mesmo com a gravação automática desativada."],
   "Overpass receives your location to look up speed limits.":["Overpass riceve la tua posizione per cercare i limiti di velocità.","Overpass recibe tu ubicación para consultar los límites de velocidad.","Overpass reçoit votre position pour rechercher les limitations de vitesse.","Overpass erhält deinen Standort, um Tempolimits abzurufen.","O Overpass recebe sua localização para consultar os limites de velocidade."],

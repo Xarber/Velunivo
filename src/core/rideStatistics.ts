@@ -1,3 +1,31 @@
-import {RecordedRide} from './recordings';
+// SPDX-License-Identifier: AGPL-3.0-only
+import type {RecordedRide} from './recordings';
+
 export type StatsPeriod='all'|'month'|'year';
-export function rideStatistics(rides:readonly RecordedRide[],period:StatsPeriod='all',now=Date.now()){const date=new Date(now),since=period==='month'?new Date(date.getFullYear(),date.getMonth(),1).getTime():period==='year'?new Date(date.getFullYear(),0,1).getTime():0,finished=rides.filter(r=>r.status!=='recording'&&r.startedAt>=since&&r.startedAt<=now);const vehicles=new Map<string,{id:string;name:string;rides:number;meters:number}>();let seconds=0,meters=0,longest=0,bluetooth=0;for(const r of finished){meters+=Math.max(0,r.meters);seconds+=Math.max(0,((r.endedAt??r.lastFixAt??r.startedAt)-r.startedAt)/1000);longest=Math.max(longest,r.meters);if(r.bluetoothConnected||r.bluetooth?.connected)bluetooth++;const row=vehicles.get(r.vehicle.id)||{id:r.vehicle.id,name:r.vehicle.name,rides:0,meters:0};row.rides++;row.meters+=r.meters;vehicles.set(row.id,row);}return {count:finished.length,meters,seconds,longest,averageKmh:seconds?meters/seconds*3.6:null,bluetooth,vehicles:[...vehicles.values()].sort((a,b)=>b.meters-a.meters)};}
+
+export function rideStatistics(rides:readonly RecordedRide[],period:StatsPeriod='all',now=Date.now()){
+  const date=new Date(now);
+  const since=period==='all'?0:new Date(date.getFullYear(),period==='month'?date.getMonth():0,1).getTime();
+  const vehicles=new Map<string,{id:string;name:string;rides:number;meters:number}>();
+  let count=0,seconds=0,meters=0,longest=0,bluetooth=0,timedMeters=0;
+  for(const ride of rides){
+    if(ride.status==='recording'||!Number.isFinite(ride.startedAt)||ride.startedAt<since||
+       ride.startedAt>now||!Number.isFinite(ride.meters)||ride.meters<0)continue;
+    count++;
+    meters+=ride.meters;
+    const end=ride.endedAt??ride.lastFixAt;
+    if(end!==undefined&&Number.isFinite(end)&&end>ride.startedAt){
+      seconds+=(end-ride.startedAt)/1000;
+      timedMeters+=ride.meters;
+    }
+    longest=Math.max(longest,ride.meters);
+    if(ride.bluetoothConnected||ride.bluetooth?.connected)bluetooth++;
+    const id=ride.vehicle.id;
+    const row=vehicles.get(id)??{id,name:ride.vehicle.name,rides:0,meters:0};
+    row.rides++;
+    row.meters+=ride.meters;
+    vehicles.set(id,row);
+  }
+  return {count,meters,seconds,longest,averageKmh:seconds?timedMeters/seconds*3.6:null,
+    bluetooth,vehicles:[...vehicles.values()].sort((a,b)=>b.meters-a.meters)};
+}
