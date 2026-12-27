@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {Ionicons} from '@expo/vector-icons';
 import React from 'react';
-import {View,Pressable,Image,StyleSheet} from 'react-native';
+import {View,Pressable,Image,StyleSheet,Platform} from 'react-native';
 import {type ProfileBadge,profileBadges,navigationArrows,locationPins,scratchStyles} from '../core/cosmeticRewards';
 import type {ExplorationProgress} from '../core/explorationProgress';
 import {rewardAvatars} from '../core/rewardAvatars';
@@ -36,7 +36,7 @@ export function RewardRow({name,locked,selected,index,xp,onPress,children,requir
 }){
   const p=usePalette();
   const price=requirement??(xp>0?xp+' XP':'');
-  const label=[t(name),price,locked?t('Locked'):''].filter(Boolean).join(', ');
+  const label=[t(name),price,locked?t('Locked'):''].filter(Boolean).join(Platform.OS==='web'?' ':', ');
   return <Pressable {...motionProps('row')} accessibilityLabel={label} accessibilityRole="button"
     aria-pressed={selected} accessibilityState={{selected,disabled:locked}} disabled={locked}
     onPress={onPress} style={({pressed})=>[s.row,pressed&&{backgroundColor:p.line}]}>

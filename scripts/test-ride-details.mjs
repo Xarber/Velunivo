@@ -32,7 +32,6 @@ async function check(theme, width, height, reducedMotion) {
     await context.addInitScript(
       ({count, lang}) => {
         if (sessionStorage.seeded) return;
-        return;
         sessionStorage.seeded = 'yes';
         localStorage.setItem(
           'navigation-v1',
@@ -179,6 +178,9 @@ async function check(theme, width, height, reducedMotion) {
     const bounds = await start.boundingBox();
     assert.ok(bounds.width > 105 && bounds.height > 42 && bounds.height < 98, JSON.stringify(bounds));
     await checkView('ride-cards');
+    const preview = page.getByRole('group', {name: /Map preview of/}).first();
+    await preview.waitFor();
+    assert.equal(await preview.evaluate((el) => !!el.closest('button')), false);
     await expand.click();
     await button('Delete recorded ride').first().waitFor();
     assert.equal(await expand.getAttribute('aria-expanded'), 'true');
@@ -223,6 +225,7 @@ async function check(theme, width, height, reducedMotion) {
     const panel = page.getByRole('dialog', {name: 'Group voice chat'});
     await panel.waitFor();
     await checkView('help');
+    assert.ok(await panel.isVisible(), 'focus-induced scrolling keeps help open');
     await page.keyboard.press('Escape');
     await panel.waitFor({state: 'hidden'});
     assert.ok(await more.evaluate((el) => document.activeElement === el), 'reader focus returned');
@@ -248,6 +251,11 @@ async function check(theme, width, height, reducedMotion) {
     await checkView('trends');
     assert.deepEqual(errors, []);
     console.log(theme, 'row actions, chart selection, help, time filters and focus passed');
+  } catch (error) {
+    const current = context.pages()[0];
+    if (output && current && !current.isClosed())
+      await current.screenshot({path: join(output, theme + '-failed.png')}).catch(() => undefined);
+    throw error;
   } finally {
     await context.close();
   }

@@ -188,5 +188,9 @@ function BrowserMap({ tools, routes, selected, position, follow, onPick, traffic
       .velunivo-map .maplibregl-ctrl-attrib-button:after { content: ''; position: absolute; inset: -9px; }
       @media (orientation: landscape) {
         .velunivo-map .maplibregl-ctrl-top-right { top: 4px; right: 8px; left: min(45%, 360px); }
-      }`}</style><div ref={div} className="velunivo-map" style={{ position: 'absolute', inset: 0 }} />{error && <Text style={{ position: 'absolute', top: 8, left: 8, right: 8, padding: 8, backgroundColor: '#fff', color: '#536671', fontSize: 12 }}>Map resources unavailable. Route geometry and ETA remain available.</Text>}</View>;
+      }
+      .velunivo-map.velunivo-preview .maplibregl-ctrl-top-right { top: 0; right: 0; left: 0; }
+      .velunivo-map.velunivo-preview .maplibregl-ctrl-attrib { pointer-events: auto; margin: 8px; max-width: calc(100% - 16px); }
+      .velunivo-map.velunivo-preview .maplibregl-ctrl-attrib-inner { max-height: 84px; }
+      `}</style><div ref={div} className={preview?'velunivo-map velunivo-preview':'velunivo-map'} style={{ position: 'absolute', inset: 0 }} />{error && <Text style={{ position: 'absolute', top: 8, left: 8, right: 8, padding: 8, backgroundColor: '#fff', color: '#536671', fontSize: 12 }}>Map resources unavailable. Route geometry and ETA remain available.</Text>}</View>;
 }

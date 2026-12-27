@@ -41,9 +41,10 @@ export default function InfoButton({title='More information',children}:Informati
     setPanel(null);
     trigger.current?.focus();
   },[]);
+  const pinned=panel?.pinned;
   useLayoutEffect(()=>{
-    if(!panel)return;
-    if(panel.pinned)popup.current?.focus({preventScroll:true});
+    if(pinned===undefined)return;
+    if(pinned)popup.current?.focus({preventScroll:true});
     const inside=(event:Event)=>event.target instanceof Node&&popup.current?.contains(event.target);
     const dismiss=()=>setPanel(null);
     const outside=(event:Event)=>{
@@ -53,22 +54,41 @@ export default function InfoButton({title='More information',children}:Informati
       if(event.key!=='Escape')return;
       event.preventDefault();
       event.stopPropagation();
-      if(panel.pinned)closePanel();else dismiss();
+      if(pinned)closePanel();else dismiss();
     };
-    const scroll=(event:Event)=>{if(!inside(event))dismiss();};
+    // Focusing a trigger can enqueue a scroll event that arrives *after*
+    // opening. Keep an explicit request anchored while its button is visible.
+    let frame:number|undefined;
+    const reposition=()=>{
+      if(!pinned){dismiss();return;}
+      if(frame!==undefined)return;
+      frame=requestAnimationFrame(()=>{
+        frame=undefined;
+        const rect=(trigger.current as unknown as HTMLElement|null)?.getBoundingClientRect();
+        const width=document.documentElement.clientWidth,height=window.innerHeight;
+        if(!rect||rect.bottom<=0||rect.top>=height||rect.right<=0||rect.left>=width){
+          dismiss();
+          return;
+        }
+        const position=helpPlacement(rect,width,height);
+        setPanel(value=>value?.pinned?{pinned:true,position}:value);
+      });
+    };
+    const scroll=(event:Event)=>{if(!inside(event))reposition();};
     window.addEventListener('keydown',escape,true);
     window.addEventListener('pointerdown',outside,true);
     window.addEventListener('focusin',outside,true);
-    window.addEventListener('resize',dismiss);
+    window.addEventListener('resize',reposition);
     window.addEventListener('scroll',scroll,true);
     return ()=>{
       window.removeEventListener('keydown',escape,true);
       window.removeEventListener('pointerdown',outside,true);
       window.removeEventListener('focusin',outside,true);
-      window.removeEventListener('resize',dismiss);
+      window.removeEventListener('resize',reposition);
+      if(frame!==undefined)cancelAnimationFrame(frame);
       window.removeEventListener('scroll',scroll,true);
     };
-  },[panel,closePanel]);
+  },[pinned,closePanel]);
 
   return <>
     <Pressable ref={trigger} {...motionProps('button')} accessibilityRole="button"

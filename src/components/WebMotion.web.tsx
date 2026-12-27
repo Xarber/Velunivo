@@ -41,6 +41,9 @@ export default function WebMotion() {
     [data-velunivo-motion="row"] { transition: background-color 130ms ease-out; }
     @media (hover: hover) and (pointer: fine) {
       [data-velunivo-motion="row"]:not([aria-disabled="true"]):hover { background-color: ${p.dark?'#FFFFFF0F':'#001E290B'}; }
+      /* Segments already sit on a contrasting track. Darkening/lightening
+         it again makes secondary labels illegible in both appearances. */
+      [data-velunivo-motion="row"][role="radio"][aria-checked="false"]:hover { background-color: ${p.bg}; }
     }
     :is([role="button"], [role="radio"], [role="link"], [role="switch"], [role="tab"]):focus-visible {
       outline: 2px solid ${p.accent}; outline-offset: -3px;

@@ -21,7 +21,7 @@ export default function MapPreviewFrame({height,label,children}:PreviewProps){
     observer.observe(target);
     return ()=>observer.disconnect();
   },[]);
-  return <div ref={element} role="img" aria-label={label}
+  return <div ref={element} role="group" aria-label={label}
     style={{height,display:'flex',position:'relative',overflow:'hidden',borderRadius:15,backgroundColor:p.line,pointerEvents:'none'}}>
     {focused && visible && children}
   </div>;

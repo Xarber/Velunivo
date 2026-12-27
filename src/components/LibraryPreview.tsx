@@ -58,11 +58,12 @@ export function Faces({riders}:{riders:RideMemory['riders']}){
 
 function Tile({item,width}:{item:PreviewItem;width:number}){
   const p=usePalette();
-  return <PressMotion accessibilityRole="button" disabled={item.disabled}
+  const preview=<PreviewMap name={item.name} track={item.track} route={item.route} place={item.place} bounds={item.bounds}/>;
+  const card=<PressMotion accessibilityRole="button" disabled={item.disabled}
     accessibilityLabel={Platform.OS==='web'?[item.name,item.detail,t(item.action)].filter(Boolean).join(' '):t(item.action)+' · '+item.name} accessibilityHint={item.detail}
     accessibilityState={{disabled:!!item.disabled}} onPress={item.onPress}
-    style={({pressed})=>[s.tile,{width,backgroundColor:pressed?p.line:p.card}]}>
-    <PreviewMap name={item.name} track={item.track} route={item.route} place={item.place} bounds={item.bounds}/>
+    style={({pressed})=>[s.tile,{width,backgroundColor:pressed?p.line:p.card},Platform.OS==='web'&&{flex:1}]}>
+    {Platform.OS==='web'?<View style={{height:previewHeight}}/>:preview}
     <View style={s.labels}>
       {!!item.riders?.length&&<Faces riders={item.riders}/>}
       <Text translate={false} numberOfLines={2} style={[s.name,{color:p.text}]}>{item.name}</Text>
@@ -73,6 +74,13 @@ function Tile({item,width}:{item:PreviewItem;width:number}){
       <Text style={{flexShrink:1,fontSize:15,fontWeight:'600',color:item.disabled?p.muted:p.accent}}>{item.action}</Text>
     </View>
   </PressMotion>;
+  // A web preview has its own interactive map credits. Keep them outside
+  // the card button, letting all other taps through to the underlying card.
+  if(Platform.OS!=='web')return card;
+  return <View style={{width}}>
+    {card}
+    <View pointerEvents="box-none" style={{position:'absolute',top:9,left:9,right:9}}>{preview}</View>
+  </View>;
 }
 
 export function LibraryPreview({title,count,open,items,width,fontScale,icon}:{
