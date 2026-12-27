@@ -1,0 +1,8 @@
+# Everyday interaction patterns
+
+Velunivo retains the system tab bar, native map controls and existing accent rewards. Shared presentation lives in `src/components/ui.tsx`, `PressMotion`, `MotionView`, `GlassSurface` and `WebMotion`. Keep geometry on the parent and animate content or press feedback. Never key a map, focused field or scroll container by a clock value, focus transition or sensor reading.
+
+- Taps commit on release. Native press styles resolve before entering Reanimated, including the primary button fill. Labels can wrap and icon controls have a 44-point minimum target. Determinate progress updates only the fill and accessible value. Indeterminate loading suspends its sweep outside the foreground.
+- Reduced Motion and Reduce Transparency share one native observer per preference while in use. Late reads cannot undo newer events. Reduced motion keeps direct highlighting and removes scale, sweep and entry displacement. Native glass uses regular material where available and opaque surfaces for reduced transparency. Web has focus-visible outlines, pointer-specific hover, reduced motion and solid fallbacks under increased contrast or reduced transparency.
+- Automatic language resolution reads the device once per language change or foreground notification. Explicit choices avoid the native locale reader. Labels stay readable in the selected system or app language.
+- The [map guide](MAPS.md) covers rendering costs, viewport hints and ETA updates. For validation, exercise narrow screens, large text, light and dark themes, keyboard-only navigation, changed accessibility settings, and returning from a backgrounded ride. Browser checks do not replace UIKit, MapKit or Android verification.
