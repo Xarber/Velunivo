@@ -33,7 +33,7 @@ export function ActionRow({title,subtitle,icon,leading,separated=false,checked,o
   const marked=choice && checked;
   const inset=leading||icon?60:16;
   return <Pressable {...motionProps('row')} accessibilityRole={choice?'radio':'button'}
-    accessibilityLabel={Platform.OS==='web'&&subtitle?t(title)+' '+t(subtitle):t(title)}
+    accessibilityLabel={Platform.OS==='web'&&subtitle?undefined:t(title)}
     accessibilityHint={subtitle?t(subtitle):undefined}
     {...choiceInput(checked,disabled)} accessibilityState={choice?{checked,disabled}:{disabled}} disabled={disabled}
     onPress={onPress} style={({pressed})=>[s.row,{minHeight:subtitle?66:50,opacity:disabled?.5:1},pressed&&{backgroundColor:p.line}]}>
@@ -45,7 +45,7 @@ export function ActionRow({title,subtitle,icon,leading,separated=false,checked,o
       <Text style={{color:p.text,fontSize:16,fontWeight:subtitle||marked?'600':'500'}}>{title}</Text>
       {!!subtitle && <Text style={{color:p.muted,fontSize:13,lineHeight:18}}>{subtitle}</Text>}
     </View>
-    {choice ? <View style={s.check}>{marked && <Ionicons name="checkmark" size={23} color={p.accent}/>}</View>
+    {choice ? <View style={s.check}>{marked && <Ionicons aria-hidden name="checkmark" size={23} color={p.accent}/>}</View>
       : disclosure && <Ionicons aria-hidden name="chevron-forward" size={17} color={p.muted}/>}
   </Pressable>;
 }

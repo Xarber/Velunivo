@@ -96,7 +96,7 @@ async function check(theme,reducedMotion){
 
     await tab('Library');
     await row('Downloaded Maps').waitFor();
-    assert.match(await row('Saved Places').getAttribute('aria-label'),/Save a favourite stop/);
+    await button('Saved Places Save a favourite stop').waitFor();
     assert.equal(await page.getByText('Show All',{exact:true}).count(),0);
     await capture('library');
     await tab('Vehicles');
@@ -126,7 +126,7 @@ async function check(theme,reducedMotion){
     await button('Back to Settings').click();
     await search.waitFor();
     if(await search.inputValue())await button('Clear search').click();
-    await row('General').click();
+    await button('General Language, units and Sharing E-Scooter visibility').click();
     const miles=page.getByRole('radio',{name:'Miles · mph'});
     await miles.click();
     assert.equal(await miles.getAttribute('aria-checked'),'true');
