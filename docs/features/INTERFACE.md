@@ -12,3 +12,9 @@ Velunivo retains the system tab bar, native map controls and existing accent rew
 The small sheet gives both planning and recording a visible text label when no route is selected. The planner keeps its title and close action above the scrollable form. The information button reveals optional help inside that form, leaving safety messages and the route choices visible. Departure scheduling and map or address selection share the same stop list. Keyboard insets belong to the form on iPhone, never the tab navigator.
 
 The drag area uses `src/core/sheetGesture.ts` on native and web. Direct manipulation moves the header by at most 16 points with progressive resistance. A significant vertical release commits once, while a tap, cancellation or predominantly horizontal movement leaves the panel alone. Reordering works with a drag or the keyboard. Reduced Motion suppresses displacement and retains the same actions.
+
+## Settings directory
+
+X-Center ID is the first entry. The search field filters the directory in place and shows a labeled destination for individual settings. Search indexing runs on the first non-empty query per language or plugin visibility change, retaining the existing aliases and adding section titles. Hidden plugins stay out of both the index and navigation. The directory never owns account or recording state.
+
+The General page presents units and language as single-selection rows. Deep links carry the same section and optional anchor identifiers. Initial positioning respects Reduce Motion and does not scroll again each time a setting changes size. The version entry and its Developer Options gesture remain separate from search.

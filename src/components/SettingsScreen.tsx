@@ -10,7 +10,9 @@ import RewardTesting from './RewardTesting';
 import StorageSettings from './StorageSettings';
 import {exportDiagnostics} from '../services/diagnostics';
 import SettingsAnchor,{SettingsAnchorContext} from './SettingsAnchor';
-import {searchSettings} from '../core/settingsSearch';
+import SettingsDirectory from './SettingsDirectory';
+import {ActionRow,ChoiceGroup,RowGroup} from './InsetRows';
+import {useReducedMotion} from './WebMotion';
 import BatteryPlanningSettings from './BatteryPlanningSettings';
 import NativeUpdateBanner from './NativeUpdateBanner';
 import ScratchSettings from './ScratchSettings';
@@ -43,7 +45,7 @@ import ActivityDiagnostics from './ActivityDiagnostics';
 import PwaInstallBanner from './PwaInstallBanner';
 export default function SettingsScreen({section}:{section?:string}) {
   const plugins=usePlugins(),showPlugins=plugins.installed.some(p=>!p.bundled)||(plugins.showMenu);
-  const {setting}=useLocalSearchParams<{setting?:string}>(),scroll=useRef<ScrollView>(null),content=useRef<View>(null),targetNodes=useRef(new Map<string,View>());const [query,setQuery]=useState('');
+  const {setting}=useLocalSearchParams<{setting?:string}>(),scroll=useRef<ScrollView>(null),content=useRef<View>(null),targetNodes=useRef(new Map<string,View>());
   const p=usePalette(),{navigationOptions:n,updateNavigationOptions,vehicleLocked}=useStore();
   const [revealed,setRevealed]=useState(false),taps=useRef<number[]>([]),[mapKey,setKey]=useState(''),[mapStatus,setMapStatus]=useState('');
   useFocusEffect(useCallback(()=>()=>{setRevealed(false);taps.current=[];},[]));
@@ -54,24 +56,57 @@ export default function SettingsScreen({section}:{section?:string}) {
   const devTitles:Record<string,string>={'developer-ideas':'Ideas','developer-rewards':'Reward previews','developer':'Developer Options','developer-simulation':'Ride simulation','developer-telemetry':'Developer telemetry','developer-activities':'Live Activity tests','developer-records':'Recorded ride diagnostics','developer-analytics':'Developer analytics','developer-storage':'Storage & reset','developer-logs':'Debug Logs'};
   const options=[...settingOptions.map(option=>option.key==='liveActivities'&&Platform.OS==='android'?{...option,title:'Live Updates'}:option),{key:'askBatteryUsage',title:'Ask for battery usage',icon:'battery-half-outline',detail:'After a saved GPS ride, ask how many percentage points of vehicle battery were used. Optional; skip if you charged en route. Three reports of at least 500 m and 1% used refine that vehicle’s future estimates.'}] as const;
   const card=(children:React.ReactNode,id?:string)=>{const body=<View style={[styles.card,{backgroundColor:p.card}]}>{children}</View>;return id?<SettingsAnchor id={id}>{body}</SettingsAnchor>:body;};
-  const report=useCallback((id:string,node:View|null)=>{if(node)targetNodes.current.set(id,node);if(id===setting&&node&&content.current)node.measureLayout(content.current,(_x,y)=>scroll.current?.scrollTo({y:Math.max(0,y-20),animated:true}),()=>{});},[setting]);
-  useEffect(()=>{const timer=setTimeout(()=>{const node=setting?targetNodes.current.get(setting):undefined;if(node)report(setting!,node);},250);return()=>clearTimeout(timer);},[setting,section,report]);
+  const reduced=useReducedMotion();
+  const positioned=useRef<View|null>(null);
+  const report=useCallback((id:string,node:View|null)=>{
+    if(!node)return;
+    targetNodes.current.set(id,node);
+    if(id!==setting || positioned.current===node || !content.current)return;
+    node.measureLayout(content.current,(_x,y)=>{
+      if(positioned.current===node || !scroll.current || targetNodes.current.get(id)!==node)return;
+      positioned.current=node;
+      scroll.current.scrollTo({y:Math.max(0,y-20),animated:!reduced});
+    },()=>{});
+  },[setting,reduced]);
+  useEffect(()=>{
+    if(!setting)return;
+    // Layout can precede the scroll view ref during a cold deep link.
+    const timer=setTimeout(()=>{const node=targetNodes.current.get(setting);if(node)report(setting,node);},250);
+    return ()=>{clearTimeout(timer);positioned.current=null;};
+  },[setting,section,report]);
   return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}><ScrollView {...phoneForm} ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:24,gap:20,width:'100%',maxWidth:700,alignSelf:'center',paddingBottom:36}}><SettingsAnchorContext.Provider value={report}><View ref={content} collapsable={false} style={{gap:20}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:14}}>{section && <IconButton label={t("Back to Settings")} icon="chevron-back" onPress={()=>goBack('/settings')} />}<Text style={[styles.title,{color:p.text,flex:1}]}>{group?.title || (section==='plugins'&&showPlugins?'Plugins':developer?devTitles[section!]||'Developer Options':section?'Settings options':'Settings')}</Text></View>
-    {!section && <><AccountSync mode="entry"/><Field label={t('Search settings')} placeholder={t('Search settings')} value={query} onChangeText={setQuery} autoCorrect={false}/>{!!query.trim()&&card(<>{searchSettings(query,t).filter(entry=>entry.section!=='plugins'||showPlugins).map(entry=><Button key={entry.id} title={t(entry.title)} icon="search-outline" secondary onPress={()=>router.push({pathname:'/settings/[section]',params:{section:entry.section,setting:entry.anchor}})}/>)}{!searchSettings(query,t).filter(entry=>entry.section!=='plugins'||showPlugins).length&&<Text style={{color:p.muted}}>No settings found.</Text>}</>)}{card([...settingsGroups,...(showPlugins?[{id:'plugins',title:'Plugins',icon:'extension-puzzle-outline' as const,description:'Installed app extensions',keys:[]}]:[])].map(g=><Pressable key={g.id} accessibilityRole="button" accessibilityLabel={t(g.title)} onPress={()=>router.push({pathname:'/settings/[section]',params:{section:g.id}})} style={{flexDirection:'row',gap:14,alignItems:'center',paddingVertical:12,minHeight:60}}><Ionicons name={g.icon} size={25} color={p.accent} /><View style={{flex:1,gap:4}}><Text style={{color:p.text,fontWeight:'700',fontSize:17}}>{g.title}</Text><Text style={{color:p.muted,fontSize:12,lineHeight:18}}>{g.description}</Text></View><Ionicons name="chevron-forward" size={20} color={p.muted} /></Pressable>))}<PwaInstallBanner /><NativeUpdateBanner/>
+    {!section && <><AccountSync mode="entry"/><SettingsDirectory showPlugins={showPlugins}/><PwaInstallBanner /><NativeUpdateBanner/>
     <Pressable accessibilityRole="button" accessibilityLabel={t("App version")} onPress={()=>{const next=versionTap(taps.current,Date.now());taps.current=next.taps;if(next.revealed)setRevealed(true);}} style={{alignItems:'center',padding:18,...(Platform.OS==='web'?{cursor:'auto' as const}:{})}}><Text style={{color:p.muted}}>Velunivo {APP_VERSION}</Text></Pressable>
     {revealed && card(<><View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{flex:1}}><Text style={{color:p.text,fontWeight:'700'}}>Developer Mode</Text><Text style={{color:p.muted,fontSize:12}}>Show simulation and full sensor JSON export.</Text></View><Switch accessibilityLabel={t("Developer Mode")} value={n.developerMode} onValueChange={developerMode=>updateNavigationOptions({developerMode})} /></View>{n.developerMode && <Button title={t("Developer Options")} icon="code-slash-outline" secondary onPress={()=>router.push('/settings/developer')} />}</>)}</>}
     {(section==='bluetooth'||section==='navigation'||section==='recording')&&<SpeedDisplaySettings/>}
     {section==='recording'&&card(<AutomaticRecordingSettings/>)}
     {group && group.keys.length>0 && card(options.filter(option=>(group.keys as readonly string[]).includes(option.key)).map(option=><SettingsAnchor key={option.key} id={option.key}><View style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:6}}><Ionicons name={option.icon} size={22} color={p.accent} /><View style={{flex:1,gap:4}}><View style={{flexDirection:'row',alignItems:'center'}}><Text style={{color:p.text,fontWeight:'700',flex:1}}>{option.title}</Text>{(['backgroundNavigation','liveActivities','transit','recordRides','downloadedMaps','askBatteryUsage'] as readonly string[]).includes(option.key) && <InfoButton title={t(option.title)}>{option.detail}</InfoButton>}</View>{!(['backgroundNavigation','liveActivities','transit','recordRides','downloadedMaps','askBatteryUsage'] as readonly string[]).includes(option.key) && <Text style={{color:p.muted,lineHeight:20,fontSize:13}}>{option.detail}</Text>}</View><Switch disabled={option.key==='backgroundNavigation' && (vehicleLocked || Platform.OS==='web')} accessibilityLabel={t(option.title)} value={n[option.key]} onValueChange={value=>updateNavigationOptions({[option.key]:value})} trackColor={{true:p.accent}} /></View></SettingsAnchor>))}
     {section==='navigation' && <SettingsAnchor id="view">{card(<><Text style={{color:p.text,fontSize:18,fontWeight:'700'}}>Navigation view</Text><Button title={t(n.tilted?'3D perspective on':'2D flat map')} icon="layers-outline" secondary onPress={()=>updateNavigationOptions({tilted:!n.tilted})} /><Button title={t(n.compass?'Use device compass when available':'Use travel direction')} icon="compass-outline" secondary onPress={()=>updateNavigationOptions({compass:!n.compass})} /><Text style={{color:p.muted}}>Web follows GPS course or route direction. Device compass needs a native build and good calibration.</Text></>)}</SettingsAnchor>}
-    {section==='general' && <SettingsAnchor id="units">{card(<><Text style={{color:p.text,fontSize:18,fontWeight:'700'}}>Distance & speed units</Text><Button title={t("Kilometres · km/h")} secondary={n.unit!=='km'} onPress={()=>updateNavigationOptions({unit:'km'})} /><Button title={t("Miles · mph")} secondary={n.unit!=='mi'} onPress={()=>updateNavigationOptions({unit:'mi'})} /><Text style={{color:p.muted}}>Applies throughout the app. Vehicle range and speed inputs follow these units too.</Text></>)}</SettingsAnchor>}
+    {section==='general' && <SettingsAnchor id="units">
+      <ChoiceGroup title="Distance & speed units" footer="Applies throughout the app. Vehicle range and speed inputs follow these units too.">
+        <ActionRow title="Kilometres · km/h" checked={n.unit==='km'} onPress={()=>updateNavigationOptions({unit:'km'})}/>
+        <ActionRow separated title="Miles · mph" checked={n.unit==='mi'} onPress={()=>updateNavigationOptions({unit:'mi'})}/>
+      </ChoiceGroup>
+    </SettingsAnchor>}
     {section==='maps' && <SettingsAnchor id="downloads">{card(<><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text style={{color:p.text,fontSize:18,fontWeight:'700',flex:1}}>Download maps setup</Text><InfoButton title={t("Download maps setup")}>Stadia Maps supports mobile offline caching with an active account and key. Its free plan may suit personal use; account terms apply. Cached maps are limited to 100 MB per device. Online maps stay key-free. Download a road network separately in Library for offline route calculation.</InfoButton></View><Button title={t("Manage downloaded maps")} icon="download-outline" secondary onPress={()=>router.push('/offline/maps')} /><Button title={t("Get a Stadia Maps key")} icon="globe-outline" secondary onPress={()=>void Linking.openURL('https://stadiamaps.com/').catch(()=>setMapStatus('Could not open provider website.'))} /><Field label={t("Stadia Maps API key")} secureTextEntry autoCapitalize="none" value={mapKey} onChangeText={setKey} placeholder={t(hasMapKey()?'Key saved on device':'Paste your account key')} editable={Platform.OS!=='web'} /><Button title={t("Save map key")} icon="key-outline" disabled={Platform.OS==='web' || !mapKey.trim()} onPress={()=>void setMapKey(mapKey).then(()=>{setKey('');setMapStatus('Key saved. Download your selected route region from Library → Downloaded Maps.');}).catch(e=>setMapStatus(e.message))} />{hasMapKey() && <Button title={t("Remove map key")} icon="close" secondary onPress={()=>void setMapKey('').then(()=>setMapStatus('Key removed. Existing regions are kept.'))} />}<Text style={{color:p.muted}}>{mapStatus || (Platform.OS==='web'?'Set up downloads on iPhone or Android.':'The key is kept in device secure storage.')}</Text></>)}</SettingsAnchor>}
     {section==='privacy' && card(<WeatherPreference/>,'rideWeather')}
     {section==='privacy' && <SettingsAnchor id="privacy"> <>{card(<><Text style={{color:p.text,fontSize:18,fontWeight:'700'}}>Your ride data</Text><Text style={{color:p.muted,lineHeight:22}}>Recorded GPS, sensor readings and battery feedback stay on your device until you share them. Manage exports and deletion in Library → Recorded Rides. Battery feedback is used only for the same vehicle, and never reads your phone’s battery.</Text><Text style={{color:p.muted,lineHeight:22}}>Address search and route planning use Photon and Valhalla public services unless a GraphHopper server key is configured. Searches and endpoints are sent to these providers. Imported GPX stays on your device unless you explicitly plan a new route from its endpoints. Scheduled ETA never predicts traffic.</Text><Button title={t("Recorded Rides")} icon="recording-outline" secondary onPress={()=>router.push('/offline/rides')} /></>)}<PrivacyDetails/></></SettingsAnchor>}
-    {section==='general' && <SettingsAnchor id="language">{card(<><Text style={{color:p.text,fontWeight:'700',fontSize:18}}>App language</Text>{(['system',...languages] as const).map(value=><Button key={value} title={t(value==='system'?'System':languageNames[value])} icon={language.choice===value?'checkmark-circle':'ellipse-outline'} secondary={language.choice!==value} onPress={()=>language.choose(value)} />)}<Text style={{color:p.muted}}>Follow your device language.</Text></>)}</SettingsAnchor>}
+    {section==='general' && <SettingsAnchor id="language">
+      <ChoiceGroup title="App language" footer="Follow your device language.">
+        {(['system',...languages] as const).map((value,index)=>
+          <ActionRow key={value} separated={index>0} title={value==='system'?'System':languageNames[value]}
+            checked={language.choice===value} onPress={()=>language.choose(value)}/>)}
+      </ChoiceGroup>
+    </SettingsAnchor>}
     {section==='navigation' && <SettingsAnchor id="voices"> <VoiceSettings /></SettingsAnchor>}
-    {section==='general'&& <SettingsAnchor id="help">{card(<><Button title={t('Show welcome tour')} icon="sparkles-outline" secondary onPress={()=>showIntroduction('welcome')}/><Button title={t('What’s new')} icon="gift-outline" secondary onPress={()=>router.push('/settings/whats-new')}/><Button title={t('Data transfer')} icon="swap-horizontal-outline" secondary disabled={vehicleLocked} onPress={()=>router.push('/settings/data')}/></>)}</SettingsAnchor>}
+    {section==='general'&& <SettingsAnchor id="help">
+      <RowGroup>
+        <ActionRow title="Show welcome tour" icon="sparkles-outline" onPress={()=>showIntroduction('welcome')}/>
+        <ActionRow separated title="What’s new" icon="gift-outline" onPress={()=>router.push('/settings/whats-new')}/>
+        <ActionRow separated title="Data transfer" icon="swap-horizontal-outline" disabled={vehicleLocked} onPress={()=>router.push('/settings/data')}/>
+      </RowGroup>
+    </SettingsAnchor>}
     {section==='recording'&& <SettingsAnchor id="battery"><BatteryPlanningSettings/></SettingsAnchor>}
     {section==='group-riding'&& <SettingsAnchor id="profile"><GroupProfileSettings/></SettingsAnchor>}
     {section==='scratch'&& <SettingsAnchor id="scratch"><ScratchSettings/></SettingsAnchor>}
