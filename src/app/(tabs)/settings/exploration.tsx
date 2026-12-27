@@ -13,7 +13,7 @@ export default function Exploration(){
     <ScrollView contentContainerStyle={{padding:18,gap:16,paddingBottom:110,maxWidth:720,width:'100%',alignSelf:'center'}}>
       <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
         <IconButton label={t('Back')} icon="chevron-back" onPress={()=>goBack('/settings/group-riding')}/>
-        <Text accessibilityRole="header" style={[styles.title,{color:p.text,flex:1}]}>Achievements &amp; challenges</Text>
+        <Text accessibilityRole="header" style={[styles.title,{color:p.text,flex:1}]}>{t('Achievements & challenges')}</Text>
       </View>
       <ExplorationProfile details/>
     </ScrollView>

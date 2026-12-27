@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Order matches languages in core.ts (excluding English, the lookup key).
 const phrases:Record<string,[string,string,string,string,string]>={
+  "Distance":["Distanza","Distancia","Distance","Strecke","Distância"],
+  "Duration":["Durata","Duración","Durée","Dauer","Duração"],
+  "Recording":["Registrazione in corso","Grabando","Enregistrement en cours","Aufzeichnung läuft","A gravar"],
+  "Delete vehicle?":["Eliminare il veicolo?","¿Eliminar el vehículo?","Supprimer le véhicule ?","Fahrzeug löschen?","Eliminar o veículo?"],
+  "Saved routes and recorded rides will remain.":["I percorsi salvati e i viaggi registrati verranno conservati.","Se conservarán las rutas guardadas y los viajes grabados.","Les itinéraires enregistrés et les trajets seront conservés.","Gespeicherte Routen und aufgezeichnete Fahrten bleiben erhalten.","Os percursos guardados e as viagens gravadas serão mantidos."],
+  "1 instruction":["1 indicazione","1 indicación","1 instruction","1 Anweisung","1 indicação"],
+  "{count} instructions":["{count} indicazioni","{count} indicaciones","{count} instructions","{count} Anweisungen","{count} indicações"],
   "Vehicle settings":["Impostazioni veicolo","Ajustes del vehículo","Réglages du véhicule","Fahrzeugeinstellungen","Configurações do veículo"],
   "Allow notifications in system settings.":["Consenti le notifiche nelle impostazioni di sistema.","Permite las notificaciones en los ajustes del sistema.","Autorisez les notifications dans les réglages système.","Erlaube Mitteilungen in den Systemeinstellungen.","Permita notificações nas configurações do sistema."],
   "Available in the mobile app.":["Disponibile nell’app mobile.","Disponible en la app móvil.","Disponible dans l’app mobile.","In der mobilen App verfügbar.","Disponível no app móvel."],

@@ -9,7 +9,7 @@ import type {RecordedRide} from '../core/recordings';
 import {distanceLeft} from '../core/rideView';
 import type {Coord,Route,Vehicle} from '../core/types';
 import {batteryLabel} from '../core/vehicles';
-import {languageTag,t} from '../i18n/core';
+import {countText,languageTag,t} from '../i18n/core';
 import Text from './LocalizedText';
 import MotionView from './MotionView';
 import PressMotion from './PressMotion';
@@ -84,7 +84,7 @@ export default memo(function LibraryTrip({trip,vehicle,unit,showBattery,locked,o
       <Stop label="Arrival" name={trip.endLabel} point={ride?.end??route?.coordinates.at(-1)}/>
       {ride && <Text style={{color:p.muted}}>{ride.samples} timestamped fixes · {ride.status}</Text>}
       {battery!==undefined && <Text style={{color:p.muted}}>Battery used · {battery}%{ride?.batteryUsageSource==='bluetooth'?' · vehicle telemetry':''}</Text>}
-      {route && <Text style={{color:p.muted}}>{route.steps.length?route.steps.length+' instructions':'Track only'}</Text>}
+      {route && <Text style={{color:p.muted}}>{route.steps.length===1?t('1 instruction'):route.steps.length?countText('{count} instructions',route.steps.length):t('Track only')}</Text>}
       <View style={s.actions}>
         {!!onShare && <View style={s.primary}>
           <Button title={t(ride?'Share recorded ride':'Export route as GPX')} icon="share-outline" secondary
