@@ -7,6 +7,15 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.11.3',items:[
+  {icon:'bookmarks-outline',title:'Library',text:'Find replay, statistics and trip actions together on each ride card.'},
+  {icon:'stats-chart-outline',title:'Ride statistics',text:'Compare periods and see how far you rode on each vehicle.'},
+  {icon:'pulse-outline',title:'Ride analytics',text:'Select readings across charts and see which sensors supplied reliable data.'},
+  {icon:'trophy-outline',title:'Explorer rewards',text:'See your next goals, earned achievements and reward previews in separate groups.'},
+  {icon:'bicycle-outline',title:'Vehicles',text:'See charge and controls together. Estimates use recent readings from the selected vehicle.'},
+  {icon:'information-circle-outline',title:'More information',text:'Help stays open while you scroll and fits shorter screens.'},
+  {icon:'time-outline',title:'Ride history',text:'Long histories and charts load with fewer repeated reads.'},
+ ]},
  {version:'2.11.2',items:[
   {icon:'navigate-outline',title:'Your ride',text:'Choose between planning and recording at a glance. Stops and departure time share a shorter form.'},
   {icon:'map-outline',title:'Map and arrival time',text:'The map finds your starting area sooner and updates arrival times with less work on long routes.'},

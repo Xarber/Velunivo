@@ -25,6 +25,7 @@ export const featureTitles:Record<string,readonly string[]>={
  '0.1.0':['Your first ride','Plan your journey'],
 };
 const maintenanceNotes:Record<string,string>={
+ '2.11.3':'Clearer ride cards, easier chart navigation and less waiting on long ride histories.',
  '2.11.2':'A shorter ride planner, faster settings search and trips you can open directly from Library previews.',
  '2.11.1':'The scratch map covers more ground in 3D and stays steady when you expand Your ride.',
  '2.10.1':'Safer Airlock controls, clearer ride sync results and better shared directions.',
