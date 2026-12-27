@@ -31,7 +31,7 @@ export type PreviewItem=Data&{
   riders?:RideMemory['riders'];
 };
 
-const PreviewMap=memo(function PreviewMap({name,route,place,bounds,track}:Data){
+export const PreviewMap=memo(function PreviewMap({name,route,place,bounds,track}:Data){
   const p=usePalette();
   const path=useMemo<Route|undefined>(()=>route??(track && track.length>1 ? {
     id:name,name,kind:'track',source:'gpx',coordinates:track,steps:[],details:{},warnings:[],
@@ -46,7 +46,7 @@ const PreviewMap=memo(function PreviewMap({name,route,place,bounds,track}:Data){
   </MapPreviewFrame>;
 });
 
-function Faces({riders}:{riders:RideMemory['riders']}){
+export function Faces({riders}:{riders:RideMemory['riders']}){
   const p=usePalette();
   return <View style={s.faces} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
     {riders.slice(0,5).map((r,i)=><View key={r.id} style={[s.face,{marginStart:i?-8:0,borderColor:p.card,backgroundColor:p.line}]}>

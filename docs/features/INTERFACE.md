@@ -43,3 +43,9 @@ The last map center and remembered battery samples remain device-local presentat
 On the browser's portrait Explore map, `browserToolbar` uses the sheet's measured height to fit all the map tools above it. A full-height column turns into a horizontal row if necessary. With very little space, the row sits immediately under the header and replaces the passive pre-ride labels. Closing the sheet restores the usual placement. This does not move the iOS system accessory, active navigation controls or the landscape toolbar.
 
 `choiceInput` adds browser radio semantics to grouped selections. Tab reaches the current choice. The arrow keys move and select within the group, Home and End reach its limits, and Space activates a choice. Picking a ride vehicle returns web focus to the chooser. Native controls continue to expose their selection through `accessibilityState`.
+
+## Library details
+
+`LibrarySection` windows saved places and trips. `LibraryTrip` keeps the preview, distance, duration and primary actions visible. The title’s ellipsis reveals endpoints, fixes and secondary actions inline, with the original delete confirmation. The GPX action for saved routes requires Developer Mode. Missing battery data stays absent and simulated telemetry remains labeled.
+
+`useCollection` refreshes a list only when its screen has focus and coalesces bursts per source. List errors and a successful empty result have distinct states. Memories use the same path and overlapping rider photos as the Library overview. Sample entries never borrow a real track. Opening a memory is still full replay, and backing out no longer reopens a link on the next recorder update. The recording setup keeps the Overpass location disclosure visible.

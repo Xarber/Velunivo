@@ -11,25 +11,22 @@ import InfoButton from './InfoButton';
 import {useBluetoothPreferences} from '../bluetooth/react';
 import {metricVisible} from '../bluetooth/preferences';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {View, SectionList, Platform, AppState, Alert, Modal, KeyboardAvoidingView} from 'react-native';
+import {View, SectionList, Platform, ActivityIndicator, Alert, Modal, KeyboardAvoidingView} from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import RideInsights from '../components/RideInsights';
-import RoutePreview from '../components/RoutePreview';
+import LibraryTrip from './LibraryTrip';
+import {useRideSummaries} from '../services/useCollection';
 import { pickTrack, shareTrack, shareRideData } from '../services/files';
 import { RecordedRide } from '../core/recordings';
-import { recordedRides, rideSamples, deleteRecordedRide, subscribeRides } from '../services/rideHistory';
+import { rideSamples, deleteRecordedRide } from '../services/rideHistory';
 import { Route , Coord } from '../core/types';
 import { Button, Field, IconButton, styles, usePalette } from '../components/ui';
 import { useStore } from '../services/store';
 import { packs, download, waitForMapDownload, deletePack, resumePack, listen, unlisten, PackView } from '../services/offline';
 import { downloadStyle } from '../services/mapSettings';
-import { distanceLeft } from '../core/rideView';
-import { batteryLabel } from '../core/vehicles';
-import { estimate, minutes } from '../core/eta';
 import EndpointPicker from './EndpointPicker';
-import ActionMenu, { MenuAction } from './ActionMenu';
-import { journeyTitle } from '../core/places';
+import type {SavedPlace} from '../core/places';
 export default function Library({ section }: { section: string }) {
   const {preferences:bluetoothPreferences}=useBluetoothPreferences();
   const offlineEnabled=!!downloadStyle();
@@ -37,10 +34,8 @@ export default function Library({ section }: { section: string }) {
   const [regions, setRegions] = useState<PackView[]>([]), [error, setError] = useState(''), [busy, setBusy] = useState(false),[downloadProgress,setDownloadProgress]=useState<number|null>(null);
   const placeNaming=useRef(0);
   const [placeMap,setPlaceMap]=useState(false), [rename,setRename]=useState<{id:string;name:string}|null>(null);
-  const [actions, setActions] = useState<MenuAction[] | null>(null), [placeName, setPlaceName] = useState(''), [address, setAddress] = useState(''), [placePoint, setPlacePoint] = useState<Coord | null>(null);
-  const [history, setHistory] = useState<RecordedRide[]>([]);
-  useFocusEffect(useCallback(() => { if(section!=='rides')return;let cancelled = false; const refresh = () => { void recordedRides().then(r => { if (!cancelled) setHistory(r); }).catch(e => { if (!cancelled) setError(e.message); }); }; refresh(); const unsubscribe=subscribeRides(refresh),app=AppState.addEventListener('change',state=>{if(state==='active')refresh();});const changed=(event:StorageEvent)=>{if(event.key?.startsWith('ride-'))refresh();};if(Platform.OS==='web')window.addEventListener('storage',changed);return () => { cancelled = true; unsubscribe();app.remove();if(Platform.OS==='web')window.removeEventListener('storage',changed); }; }, [section]));
-
+  const [placeName, setPlaceName] = useState(''), [address, setAddress] = useState(''), [placePoint, setPlacePoint] = useState<Coord | null>(null);
+  const {items:history,failed,loaded}=useRideSummaries(section==='rides');
   const attached = useRef<string[]>([]), mounted = useRef(true);
   const refresh = useCallback(async () => {
     const all = await packs(); if (!mounted.current) return; setRegions(all);
@@ -53,12 +48,61 @@ export default function Library({ section }: { section: string }) {
     const act = () => void run(async () => { unlisten(id); attached.current = attached.current.filter(x => x !== id); await deletePack(id); await refresh(); });
     if (Platform.OS === 'web') { if (window.confirm('Delete this downloaded map region?')) act(); } else Alert.alert('Delete map region?', 'You can download it again later.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: act }]);
   }
-  function savedCard(r: Route) { const e = estimate(r, profile); return <View key={r.id} style={[styles.card, { backgroundColor: p.card, marginBottom: 18 }]}><RoutePreview route={r} /><Text style={{ color: p.text, fontWeight: '700', fontSize: 18 }} numberOfLines={1}>{journeyTitle(r.startLabel, r.endLabel, r.name, r.savedAt)}</Text><Text style={{ color: p.muted }}>Start · {r.startLabel || positionLabel(r.coordinates[0])}</Text>{r.waypoints?.map((stop,i)=><Text key={i} style={{color:p.muted}}>{`Stop ${i+1} · ${stop.label}`}</Text>)}<Text style={{ color: p.muted }}>Arrival · {r.endLabel || positionLabel(r.coordinates.at(-1)!)}</Text><Text style={{ color: p.muted }}>{distanceLeft(e.meters, navigationOptions.unit)} · {minutes(e.seconds)} · {batteryLabel(e.meters, profile)} · {r.steps.length ? `${r.steps.length} instructions` : 'Track only'}</Text><View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Button title={t("Open")} icon="navigate-outline" disabled={vehicleLocked} onPress={() => { setRoutes([r]); select(r); router.navigate('/'); }} /></View>{navigationOptions.developerMode&&<IconButton label={t("Export route as GPX")} icon="share-outline" onPress={() => void run(() => shareTrack(r.coordinates))} />}<IconButton label={t("Delete saved route")} icon="trash-outline" onPress={() => confirmDelete(() => void run(() => remove(r.id)))} /></View></View>; }
-  function rideCard(r: RecordedRide) { return <View key={r.id} style={[styles.card, { backgroundColor: p.card, marginBottom: 18 }]}>{r.preview.length > 1 && <RoutePreview route={recordedRoute(r)} />}{!!r.groupRiders?.length&&<Text style={{color:p.muted,fontSize:12}}>{t('Group riders')} · {r.groupRiders.length}</Text>}{r.estimatedSpeed&&<Text style={{color:'#E5B84B',fontSize:12}}>GPS speed estimates may be inaccurate.</Text>}<Text style={{ color: p.text, fontWeight: '700', fontSize: 18 }} numberOfLines={1}>{journeyTitle(r.startLabel, r.endLabel, r.name, r.startedAt)}</Text><Text style={{ color: p.muted }}>{new Date(r.startedAt).toLocaleString()} · {r.vehicle.name}</Text><Text style={{ color: p.muted }}>Start · {r.startLabel}{r.start ? ` · ${positionLabel(r.start)}` : ''}</Text><Text style={{ color: p.muted }}>Arrival · {r.endLabel}{r.end ? ` · ${positionLabel(r.end)}` : ''}</Text><Text style={{ color: p.muted }}>{distanceLeft(r.meters, navigationOptions.unit)} · {r.samples} timestamped fixes · {r.status}{r.endedAt ? ` · ${minutes((r.endedAt - r.startedAt) / 1000)}` : ''}</Text>{r.bluetooth?.simulated && <Text style={{color:'#E49235'}}>Contains SIMULATED vehicle telemetry · GPS track is recorded normally</Text>}{r.batteryFeedback === 'answered' && (r.batteryUsageSource!=='bluetooth' || metricVisible(bluetoothPreferences,'batteryPercent')) && <Text style={{color:p.muted}}>Battery used · {r.batteryUsagePercent}%{r.batteryUsageSource==='bluetooth'?' · vehicle telemetry':''}</Text>}<View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Button title={t("Start again")} icon="navigate-outline" disabled={vehicleLocked || !r.start || !r.end || r.status === 'recording'} onPress={() => { requestJourney({start:r.start!,end:r.end!,startLabel:r.startLabel,endLabel:r.endLabel,requestedAt:Date.now()}); router.navigate('/'); }} /></View><IconButton label={t("Ride analytics")} icon="stats-chart-outline" disabled={r.status==='recording'} onPress={()=>router.push({pathname:'/offline/analytics',params:{id:r.id}})}/><IconButton label={t("Replay recorded ride")} icon="play-outline" disabled={vehicleLocked || !r.samples || r.status==='recording'} onPress={()=>router.push({pathname:'/offline/replay',params:{id:r.id}})} /><IconButton label={t("Share recorded ride")} icon="share-outline" disabled={!r.samples || r.status === 'recording'} onPress={() => { const share = (format: 'gpx' | 'json') => void run(async () => shareRideData(r, await rideSamples(r), format)); share('gpx'); }} /><IconButton label={t("Delete recorded ride")} icon="trash-outline" disabled={r.status === 'recording'} onPress={() => confirmDelete(() => void run(async () => { await deleteRecordedRide(r); setHistory(await recordedRides()); }))} /></View></View>; }
-  return <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: p.bg }}><SectionList<Route | RecordedRide> {...phoneForm} sections={section === 'routes' ? [{ title: 'Saved Routes', data: saved }] : section === 'rides' ? [{ title: 'Recorded Rides', data: history }] : []} stickySectionHeadersEnabled={false} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} keyExtractor={item => item.id} renderItem={({ item }) => 'coordinates' in item ? savedCard(item) : rideCard(item)} renderSectionHeader={({ section }) => <View style={{ gap: 12, marginVertical: 18 }}><Text style={{ color: p.text, fontSize: 20, fontWeight: '800' }}>{section.title}</Text>{!section.data.length && <Text style={{ color: p.muted }}>{section.title === 'Saved Routes' ? 'Import a GPX or save a planned route from Explore.' : 'Future GPS rides appear here when Record Rides is enabled in Settings. Simulations are never recorded.'}</Text>}{section.title === 'Recorded Rides' && <RideInsights rides={history} unit={navigationOptions.unit} />}</View>} contentContainerStyle={{ padding: 22, gap: 18, width: '100%', maxWidth: 780, alignSelf: 'center', paddingBottom: 90 }} ListHeaderComponent={<View style={{ gap: 18 }}>
-    <View style={{flexDirection:'row',gap:12,alignItems:'center'}}><IconButton label={t("Back to Library")} icon="chevron-back" onPress={()=>goBack('/offline')} /><Text style={[styles.title, { color: p.text }]}>{section === 'places' ? 'Saved Places' : section === 'routes' ? 'Saved Routes' : section === 'rides' ? 'Recorded Rides' : 'Downloaded Maps'}</Text></View><Text style={[styles.subtitle, { color: p.muted }]}>Your routes, imported GPX tracks and recorded rides stay on this device.</Text>
-    {section === 'places' && <><Field label={t("Place name")} value={placeName} onChangeText={setPlaceName} /><EndpointPicker label={t("Place address")} value={address} onChange={v=>{placeNaming.current++;setAddress(v);setPlacePoint(null);}} onSelect={(label,c)=>{placeNaming.current++;setAddress(label);setPlacePoint(c);if(!placeName)setPlaceName(label.split(',')[0]);}} onMap={()=>setPlaceMap(true)} /><Button title={t("Save place")} icon="bookmark-outline" disabled={!placePoint || !placeName.trim()} onPress={()=>{placeNaming.current++;addPlace({name:placeName.trim(),address,coordinate:placePoint!});setPlaceName('');setAddress('');setPlacePoint(null);}} />{places.map(place=><View key={place.id} style={[styles.card,{backgroundColor:p.card}]}><Text numberOfLines={1} style={{color:p.text,fontWeight:'700',fontSize:18}}>{place.name}</Text><Text style={{color:p.muted,fontSize:12}}>{place.address}</Text><View style={{flexDirection:'row',gap:10}}><View style={{flex:1}}><Button title={t("Go here")} icon="navigate-outline" disabled={vehicleLocked} onPress={()=>{requestJourney({start:[0,0],startCurrent:true,end:place.coordinate,startLabel:'Current location',endLabel:place.address,requestedAt:Date.now()});router.navigate('/');}} /></View><IconButton label={t("Rename saved place")} icon="pencil-outline" onPress={()=>setRename({id:place.id,name:place.name})} /><IconButton label={t("Delete saved place")} icon="trash-outline" onPress={()=>confirmDelete(()=>deletePlace(place.id))} /></View></View>)}</>}
-    {section === 'rides' && <Button title={t("Record trip")} icon="recording-outline" disabled={vehicleLocked} onPress={()=>router.push('/offline/record-trip')} />}
+  function tripCard(item:Route|RecordedRide){
+    const isRoute='coordinates' in item;
+    return <LibraryTrip key={item.id} trip={item} vehicle={profile} unit={navigationOptions.unit}
+      showBattery={metricVisible(bluetoothPreferences,'batteryPercent')} locked={vehicleLocked}
+      onOpen={()=>{
+        if(isRoute){ setRoutes([item]); select(item); }
+        else if(item.start && item.end){
+          requestJourney({start:item.start,end:item.end,startLabel:item.startLabel,endLabel:item.endLabel,requestedAt:Date.now()});
+        }else return;
+        router.navigate('/');
+      }}
+      onShare={isRoute
+        ? navigationOptions.developerMode ? ()=>void run(()=>shareTrack(item.coordinates)) : undefined
+        : ()=>void run(async()=>shareRideData(item,await rideSamples(item),'gpx'))}
+      onDelete={()=>confirmDelete(()=>void run(()=>isRoute?remove(item.id):deleteRecordedRide(item)))}/>;
+  }
+  function placeCard(place:SavedPlace){
+    return <View style={[styles.card,{backgroundColor:p.card,marginBottom:12,padding:15}]}>
+      <Text translate={false} style={{color:p.text,fontWeight:'700',fontSize:18}}>{place.name}</Text>
+      {!!place.address && place.address!==place.name && <Text translate={false} style={{color:p.muted,fontSize:14,lineHeight:20}}>{place.address}</Text>}
+      <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8}}>
+        <View style={{flexBasis:134,flexGrow:1}}>
+          <Button title={t("Go here")} icon="navigate-outline" secondary disabled={vehicleLocked} onPress={()=>{
+            requestJourney({start:[0,0],startCurrent:true,end:place.coordinate,startLabel:'Current location',endLabel:place.address,requestedAt:Date.now()});
+            router.navigate('/');
+          }}/>
+        </View>
+        <IconButton label={t('Rename saved place')} icon="pencil-outline" onPress={()=>setRename({id:place.id,name:place.name})}/>
+        <IconButton label={t('Delete saved place')} icon="trash-outline" onPress={()=>confirmDelete(()=>deletePlace(place.id))}/>
+      </View>
+    </View>;
+  }
+  return <SafeAreaView edges={['top','left','right']} style={{flex:1,backgroundColor:p.bg}}>
+    <SectionList<Route|RecordedRide|SavedPlace> {...phoneForm}
+      sections={section==='routes'?[{data:saved}]:section==='rides'?[{data:history}]:section==='places'?[{data:places}]:[]}
+      stickySectionHeadersEnabled={false} initialNumToRender={section==='places'?6:2}
+      maxToRenderPerBatch={section==='places'?6:2} windowSize={3}
+      keyExtractor={item=>item.id} renderItem={({item})=>'address' in item?placeCard(item):tripCard(item)}
+      contentContainerStyle={{padding:16,width:'100%',maxWidth:720,alignSelf:'center',paddingBottom:110}}
+      ListHeaderComponent={<View style={{gap:14,marginBottom:18}}>
+        <View style={{flexDirection:'row',gap:12,alignItems:'center'}}>
+          <IconButton label={t("Back to Library")} icon="chevron-back" onPress={()=>goBack('/offline')}/>
+          <Text accessibilityRole="header" style={[styles.title,{color:p.text,flex:1}]}>
+            {section==='places'?'Saved Places':section==='routes'?'Saved Routes':section==='rides'?'Recorded Rides':'Downloaded Maps'}
+          </Text>
+        </View>
+    {section === 'places' && <><Field label={t("Place name")} value={placeName} onChangeText={setPlaceName} /><EndpointPicker label={t("Place address")} value={address} onChange={v=>{placeNaming.current++;setAddress(v);setPlacePoint(null);}} onSelect={(label,c)=>{placeNaming.current++;setAddress(label);setPlacePoint(c);if(!placeName)setPlaceName(label.split(',')[0]);}} onMap={()=>setPlaceMap(true)} /><Button title={t("Save place")} icon="bookmark-outline" disabled={!placePoint || !placeName.trim()} onPress={()=>{placeNaming.current++;addPlace({name:placeName.trim(),address,coordinate:placePoint!});setPlaceName('');setAddress('');setPlacePoint(null);}} /></>}
+    {section==='rides' && <>
+      <Button title={t('Record trip')} icon="recording-outline" disabled={vehicleLocked} onPress={()=>router.push('/offline/record-trip')}/>
+      {failed ? <Text accessibilityRole="alert" style={{color:p.text}}>Library could not be loaded.</Text> :
+        !loaded ? <ActivityIndicator color={p.accent}/> :
+        !history.length ? <Text style={{color:p.muted}}>Future GPS rides appear here when Record Rides is enabled in Settings. Simulations are never recorded.</Text> : null}
+      {!!history.length && <RideInsights rides={history} unit={navigationOptions.unit}/>}
+    </>}
+    {section==='routes' && ready && !saved.length && <Text style={{color:p.muted}}>Import a GPX or save a planned route from Explore.</Text>}
     {section === 'routes' && <Button title={t("Import GPX to Library")} icon="add-outline" secondary disabled={!ready} onPress={() => void run(async () => { const r = await pickTrack(); if (r) await save(r); })} />}
     </View>} ListFooterComponent={<View style={{ gap: 18 }}>{section === 'maps' && <><Button title={t('Download a map area')} icon="scan-outline" secondary disabled={vehicleLocked} onPress={()=>router.push('/offline/download-area')}/>
     <OfflineRoutingControls />
@@ -67,9 +111,8 @@ export default function Library({ section }: { section: string }) {
     {regions.map(r => <View key={r.id} style={[styles.card, { backgroundColor: p.card }]}><Text style={{ color: p.text, fontWeight: '700' }} numberOfLines={1}>{r.name}</Text><Text style={{ color: p.muted }}>{r.state} · {r.percentage.toFixed(0)}% · {(r.bytes / 1e6).toFixed(1)} MB downloaded</Text><View style={{ height: 5, backgroundColor: p.line, borderRadius: 5 }}><View style={{ height: 5, width: `${Math.min(100, r.percentage)}%`, backgroundColor: p.accent, borderRadius: 5 }} /></View><View style={{ flexDirection: 'row', gap: 10 }}>{r.state !== 'complete' && <Button title={t(r.state === 'active' ? 'Pause' : 'Resume')} secondary onPress={() => void run(async () => { if (r.state === 'active') await r.pack.pause(); else await resumePack(r.id); await refresh(); })} />}<IconButton label={t("Delete downloaded map")} icon="trash-outline" onPress={() => deleteRegion(r.id)} /></View></View>)}
 
 
-  </>}{!!error && <Text style={{color:'#C75A36'}}>{error}</Text>}</View>} /><Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={placeMap} animationType="slide" onRequestClose={()=>setPlaceMap(false)}><SafeAreaProvider><SafeAreaView edges={['top','bottom']} style={{flex:1,backgroundColor:p.bg}}><View style={{padding:16,flexDirection:'row',gap:12,alignItems:'center'}}><Text style={{color:p.text,flex:1,fontWeight:'700'}}>Tap the map to choose a saved place</Text><IconButton label={t("Close place map")} icon="close" onPress={()=>setPlaceMap(false)} /></View>{placeMap && <LocationMapPicker scratchContext="home" routes={[]} selected={null} onPick={c=>{const request=++placeNaming.current;setPlacePoint(c);setAddress(positionLabel(c));setPlaceMap(false);void coordinateLabel(c,places).then(label=>{if(placeNaming.current!==request)return;setAddress(label);setPlaceName(name=>name||label.split(',')[0]);});}} />}</SafeAreaView></SafeAreaProvider></Modal><ActionMenu title={t("Share ride")} actions={actions} onClose={()=>setActions(null)} /><Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={!!rename} transparent animationType="fade" onRequestClose={()=>setRename(null)}><KeyboardAvoidingView behavior={Platform.OS==='ios' ? 'padding' : undefined} style={{flex:1,justifyContent:'center',padding:24,backgroundColor:'#00000070'}}><View style={[styles.card,{backgroundColor:p.card,width:'100%',maxWidth:500,alignSelf:'center'}]}><Text style={{color:p.text,fontWeight:'700',fontSize:20}}>Rename place</Text><Field autoFocus label={t("Place name")} value={rename?.name || ''} maxLength={120} onChangeText={name=>setRename(v=>v?{...v,name}:null)} /><Button title={t("Save name")} icon="checkmark" disabled={!rename?.name.trim()} onPress={()=>{if(rename)renamePlace(rename.id,rename.name);setRename(null);}} /><Button title={t("Cancel")} secondary onPress={()=>setRename(null)} /></View></KeyboardAvoidingView></Modal></SafeAreaView>;
+  </>}{!!error && <Text style={{color:'#C75A36'}}>{error}</Text>}</View>} /><Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={placeMap} animationType="slide" onRequestClose={()=>setPlaceMap(false)}><SafeAreaProvider><SafeAreaView edges={['top','bottom']} style={{flex:1,backgroundColor:p.bg}}><View style={{padding:16,flexDirection:'row',gap:12,alignItems:'center'}}><Text style={{color:p.text,flex:1,fontWeight:'700'}}>Tap the map to choose a saved place</Text><IconButton label={t("Close place map")} icon="close" onPress={()=>setPlaceMap(false)} /></View>{placeMap && <LocationMapPicker scratchContext="home" routes={[]} selected={null} onPick={c=>{const request=++placeNaming.current;setPlacePoint(c);setAddress(positionLabel(c));setPlaceMap(false);void coordinateLabel(c,places).then(label=>{if(placeNaming.current!==request)return;setAddress(label);setPlaceName(name=>name||label.split(',')[0]);});}} />}</SafeAreaView></SafeAreaProvider></Modal><Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={!!rename} transparent animationType="fade" onRequestClose={()=>setRename(null)}><KeyboardAvoidingView behavior={Platform.OS==='ios' ? 'padding' : undefined} style={{flex:1,justifyContent:'center',padding:24,backgroundColor:'#00000070'}}><View style={[styles.card,{backgroundColor:p.card,width:'100%',maxWidth:500,alignSelf:'center'}]}><Text style={{color:p.text,fontWeight:'700',fontSize:20}}>Rename place</Text><Field autoFocus label={t("Place name")} value={rename?.name || ''} maxLength={120} onChangeText={name=>setRename(v=>v?{...v,name}:null)} /><Button title={t("Save name")} icon="checkmark" disabled={!rename?.name.trim()} onPress={()=>{if(rename)renamePlace(rename.id,rename.name);setRename(null);}} /><Button title={t("Cancel")} secondary onPress={()=>setRename(null)} /></View></KeyboardAvoidingView></Modal></SafeAreaView>;
 }
 
 function positionLabel(p: [number, number]) { return `${p[1].toFixed(5)}, ${p[0].toFixed(5)}`; }
 function confirmDelete(action: () => void) { if (Platform.OS === 'web') { if (window.confirm('Delete this item from Library?')) action(); } else Alert.alert('Delete from Library?', 'This removes the local record.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: action }]); }
-function recordedRoute(r: RecordedRide): Route { return { id: `preview-${r.id}`, name: r.name, kind: 'track', coordinates: r.preview, steps: [], details: {}, source: 'gpx', warnings: [] }; }

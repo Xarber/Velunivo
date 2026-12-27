@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Order matches languages in core.ts (excluding English, the lookup key).
 const phrases:Record<string,[string,string,string,string,string]>={
+  "Unable to delete memory.":["Impossibile eliminare il ricordo.","No se pudo eliminar el recuerdo.","Impossible de supprimer le souvenir.","Erinnerung konnte nicht gelöscht werden.","Não foi possível excluir a lembrança."],
+  "GPS and sensor data are saved even when auto-recording is off.":["GPS e dati dei sensori vengono salvati anche con la registrazione automatica disattivata.","Los datos del GPS y los sensores se guardan aunque la grabación automática esté desactivada.","Les données GPS et des capteurs sont enregistrées même si l’enregistrement automatique est désactivé.","GPS- und Sensordaten werden auch ohne automatische Aufzeichnung gespeichert.","O GPS e os dados dos sensores são salvos mesmo com a gravação automática desativada."],
+  "Overpass receives your location to look up speed limits.":["Overpass riceve la tua posizione per cercare i limiti di velocità.","Overpass recibe tu ubicación para consultar los límites de velocidad.","Overpass reçoit votre position pour rechercher les limitations de vitesse.","Overpass erhält deinen Standort, um Tempolimits abzurufen.","O Overpass recebe sua localização para consultar os limites de velocidade."],
+  "Details":["Dettagli","Detalles","Détails","Details","Detalhes"],
+  "Interrupted":["Interrotto","Interrumpido","Interrompu","Unterbrochen","Interrompido"],
+  "My location":["La mia posizione","Mi ubicación","Ma position","Mein Standort","Meu local"],
+  "Sample data":["Dati di esempio","Datos de ejemplo","Données d’exemple","Beispieldaten","Dados de exemplo"],
   'Save a favourite stop':['Salva una tappa preferita','Guarda una parada favorita','Enregistrez une étape favorite','Lieblingsort speichern','Salve uma parada favorita'],
   'Save a route or import GPX':['Salva un percorso o importa un GPX','Guarda una ruta o importa un GPX','Enregistrez un itinéraire ou importez un GPX','Route speichern oder GPX importieren','Salve uma rota ou importe um GPX'],
   'Record your first ride':['Registra il tuo primo viaggio','Registra tu primer viaje','Enregistrez votre premier trajet','Erste Fahrt aufzeichnen','Registre sua primeira viagem'],

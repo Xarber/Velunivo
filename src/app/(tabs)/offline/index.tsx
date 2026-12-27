@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{useCallback,useMemo,useState} from 'react';
+import React,{useMemo,useState} from 'react';
 import {FlatList,Platform,StyleSheet,useWindowDimensions,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {router,useFocusEffect} from 'expo-router';
+import {router} from 'expo-router';
 import {ActionRow,RowGroup} from '../../../components/InsetRows';
 import {LibraryPreview,type PreviewItem} from '../../../components/LibraryPreview';
 import Text from '../../../components/LocalizedText';
 import {styles,usePalette} from '../../../components/ui';
 import {minutes} from '../../../core/eta';
 import {routeLengths} from '../../../core/geo';
-import {memoryTrack,observeCollection,previewCount} from '../../../core/libraryPreview';
+import {memoryTrack,previewCount} from '../../../core/libraryPreview';
 import {journeyTitle} from '../../../core/places';
 import {distanceLeft} from '../../../core/rideView';
 import {sampleMemories,sampleMaps} from '../../../core/sampleData';
@@ -17,7 +17,7 @@ import {languageTag,t} from '../../../i18n/core';
 import {subscribeMapDownloads} from '../../../services/mapDownloads';
 import {savedMemories,subscribeMemories} from '../../../services/memories';
 import {packs} from '../../../services/offline';
-import {recordedRides,subscribeRides} from '../../../services/rideHistory';
+import {useCollection,useRideSummaries} from '../../../services/useCollection';
 import {useSampleData} from '../../../services/sampleData';
 import {useStore} from '../../../services/store';
 
@@ -31,19 +31,11 @@ const sections=[
 type Section=typeof sections[number];
 type Key=Section['key'];
 
-function useCollection<T>(read:()=>Promise<T[]>,subscribe:(notify:()=>void)=>()=>void){
-  const [data,setData]=useState<{items:T[];loaded:boolean;failed:boolean}>({items:[],loaded:false,failed:false});
-  useFocusEffect(useCallback(()=>observeCollection(read,subscribe,
-    items=>setData({items,loaded:true,failed:false}),
-    ()=>setData(old=>({...old,failed:true}))),[read,subscribe]));
-  return data;
-}
-
 export default function Library(){
   const p=usePalette();
   const {places,saved,ready,vehicleLocked,setRoutes,select,requestJourney,navigationOptions:n}=useStore();
   const {enabled}=useSampleData();
-  const rides=useCollection(recordedRides,subscribeRides);
+  const rides=useRideSummaries();
   const memories=useCollection(savedMemories,subscribeMemories);
   const regions=useCollection(packs,subscribeMapDownloads);
   const [width,setWidth]=useState(0);
