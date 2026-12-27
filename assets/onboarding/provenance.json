@@ -45,8 +45,8 @@
     ]
   },
   "web": {
-    "appVersion": "2.4.0",
-    "source": "Responsive native web export captured with isolated Playwright browser",
+    "appVersion": "2.11.2",
+    "source": "Isolated Chrome sessions on velunivo.xcenter.it from GitHub Actions web artifact 166. Sample mode, fixed Milan position, guest account.",
     "mobileDimensions": [
       402,
       874
@@ -54,7 +54,21 @@
     "desktopDimensions": [
       1194,
       834
-    ]
+    ],
+    "sourceCommit": "a837632126705ef6c9b624b4b13cb85baf665e48",
+    "browser": "159.0.8154.113",
+    "capturedAt": "2026-12-27T02:39:01.504Z",
+    "captureScript": "scripts/capture-web-tour.mjs",
+    "sha256": {
+      "web-mobile-explore.png": "afb1e618936a89309ad1c5fcb9c9e1254dccce164d3fc03981ba0eea2989ed6c",
+      "web-mobile-vehicles.png": "68a0dcf83d084be8f8718779b06aa0471f842bb82c2bf5fc6eda6979d30c2317",
+      "web-mobile-library.png": "32e071535d9e3757a508723e16a7c365bc15fd5fc8d8eca871c4ae9219e0af8a",
+      "web-mobile-settings.png": "4501703ca7f47ca45c9599fa5af96e14127da3290b02643b064786c2864b66b8",
+      "web-desktop-explore.png": "63e529b20ccab1b1189f4efbe9f8acfe28d415e804ade77e9c5141ed8f7ed974",
+      "web-desktop-vehicles.png": "18dc3887dcc3a5abaca056b7524e7a13d3e63ee8ffb16923c6ea2b63b92d8689",
+      "web-desktop-library.png": "76327a373c83fcaf813c25dd496d32bc05bf33b1b447e16f258abc32c1443199",
+      "web-desktop-settings.png": "56810e42c3364ac35d9413f310e764d9d2773395d4845760db62b49952a77ae9"
+    }
   },
   "androidTablet": {
     "platform": "android",
