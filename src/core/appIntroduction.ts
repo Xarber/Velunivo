@@ -7,6 +7,15 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.11.2',items:[
+  {icon:'navigate-outline',title:'Your ride',text:'Choose between planning and recording at a glance. Stops and departure time share a shorter form.'},
+  {icon:'map-outline',title:'Map and arrival time',text:'The map finds your starting area sooner and updates arrival times with less work on long routes.'},
+  {icon:'search-outline',title:'Settings',text:'Search replaces the settings list with matching options and shows where each one lives.'},
+  {icon:'battery-half-outline',title:'Vehicles',text:'See the selected vehicle, speed limits and last battery reading without opening vehicle settings.'},
+  {icon:'bookmarks-outline',title:'Library',text:'Tap a preview to open it. Short collections stay compact and maps load as they come into view.'},
+  {icon:'accessibility-outline',title:'Controls and menus',text:'Buttons fit longer labels, menus scroll on short screens and gestures respect Reduce Motion.'},
+  {icon:'shield-checkmark-outline',title:'Privacy & data',text:'Clearing app data also removes the remembered map position and battery readings.'},
+ ]},
  {version:'2.11.1',items:[
   {icon:'partly-sunny-outline',title:'Five-day ride forecast',text:'Open the weather symbol on the Velunivo logo and browse by day without losing your place in the hourly forecast.'},
   {icon:'expand-outline',title:'Weather panel',text:'The Velunivo logo expands into the forecast and folds back into place when you close it.'},
