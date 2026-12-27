@@ -135,3 +135,11 @@ The owner explicitly reactivated the four previously deferred account and camera
 | VN-PERF-68 | P2. 27 December. Reduce the uncached web transfer. | Verified | Enabled the existing Velunivo compression rule for text/javascript. Same file went from 7,459,717 to 2,474,002 bytes, identical decoded bytes. Backup retained. Production checks passed. See [monitoring](operations/MONITORING.md). |
 
 **27 December 2026, 10:57 UTC checkpoint.** User stop at 35% weekly remaining, reached after the successful testing builds and deployment. Reset 2 January 2027 at 22:38:14 UTC. No separate five-hour figure reported. Verification receipts through `6145bb3`. Pause until requested. Next check the build 170 artifacts on an authorized device or external-only simulator environment, beginning with the keyboard, trip cards and synced chart selection.
+
+### 27 December · Startup report
+
+| ID | Request and priority | State | Evidence and next action |
+| --- | --- | --- | --- |
+| VN-PERF-69 | P1. Long first load and first opening of individual screens. Next app performance priority, separate from the Pro 2 hardware work. | Queued | 2.11.3 web `cdad922`, one 390×844 Chrome guest trial, English and synthetic location, no saved rides. Direct app entry to Skip tour 2,990 ms. Main script transfer 343–2,444 ms, 2,496,801 transferred bytes including headers, 7,517,549 decoded. Two initial main-thread tasks of 200 and 78 ms. Cached return to Record trip 476 ms with no main-script network transfer. First visits to Library, Vehicles and Settings reached their controls in 76–78 ms. These timings omit landing, full map readiness, populated archives and native devices. Next measure those separately, inspect initial imports, storage work and first map readiness, then defer nonessential work and compare repeat trials. Preserve ride restoration, background detection and deep links. |
+
+Checkpoint at 11:40 UTC. 34% weekly remaining, below the requested 35% stop point. Reset 2 January 2027 at 22:38:14 UTC, zero reset credits. No separate five-hour reading reported. Read-only diagnosis, no application changes or builds.
