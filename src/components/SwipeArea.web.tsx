@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React, {useRef} from 'react';
+import React, {useEffect,useRef} from 'react';
 import {View, ViewProps, ViewStyle} from 'react-native';
 import {sheetDecision,sheetPull} from '../core/sheetGesture';
 import {useReducedMotion} from './WebMotion';
@@ -8,6 +8,19 @@ type Pointer=React.PointerEvent<HTMLElement>;
 export default function SwipeArea({onSwipe,...props}:ViewProps & {onSwipe(open:boolean):void}) {
   const start=useRef<{id:number;x:number;y:number}|null>(null);
   const moved=useRef(false);
+  const surface=useRef<View>(null);
+  useEffect(()=>{
+    // RN Web 0.21 forwards pointer props, but filters onClickCapture. Consume
+    // only the compatibility click at the end of a drag, before a child can
+    // start a ride. A keyboard click (detail 0) always remains available.
+    const element=surface.current as unknown as HTMLElement|null;
+    function guard(event:MouseEvent){
+      if(moved.current && event.detail!==0){event.preventDefault();event.stopPropagation();}
+      moved.current=false;
+    }
+    element?.addEventListener('click',guard,true);
+    return ()=>element?.removeEventListener('click',guard,true);
+  },[]);
   const reduced=useReducedMotion();
   function release(element:HTMLElement) {
     element.style.transition=reduced?'none':'translate 220ms cubic-bezier(.23,1,.32,1)';
@@ -42,11 +55,8 @@ export default function SwipeArea({onSwipe,...props}:ViewProps & {onSwipe(open:b
     },
     onPointerCancel(e:Pointer) {release(e.currentTarget);moved.current=false;},
     onLostPointerCapture(e:Pointer){if(start.current?.id===e.pointerId)release(e.currentTarget);},
-    onClickCapture(e:React.MouseEvent) {
-      if(moved.current && e.detail!==0){e.preventDefault();e.stopPropagation();}
-      moved.current=false;
-    },
+    onPointerLeave(e:Pointer) {if(!moved.current && start.current?.id===e.pointerId)start.current=null;},
   };
   // RN Web forwards DOM pointer events. Native ViewProps models a different synthetic event.
-  return <View {...props} {...(pointer as unknown as ViewProps)} style={[props.style,{touchAction:'none',userSelect:'none'} as ViewStyle]}/>;
+  return <View ref={surface} {...props} {...(pointer as unknown as ViewProps)} style={[props.style,{touchAction:'none',userSelect:'none'} as ViewStyle]}/>;
 }

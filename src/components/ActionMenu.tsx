@@ -37,7 +37,7 @@ export default function ActionMenu({title,actions,onClose}:{
                 icon={a.icon} leading={a.leading} separated={i>0} disabled={a.disabled}
                 disclosure={false} onPress={()=>{onClose();a.onPress();}}/>)}</RowGroup>
             </ScrollView>
-            <Button title={t('Cancel')} secondary onPress={onClose}/>
+            <Button title={t('Cancel')} icon="close" secondary onPress={onClose}/>
           </GlassSurface>
         </SafeAreaView>
       </View>

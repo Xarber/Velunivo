@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Run against an already served export. No app build, account or real GPS required.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+
+const require=createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE||import.meta.url);
+const {chromium}=require('playwright');
+const origin=new URL(process.argv[2]||'http://127.0.0.1:8082');
+const output=process.env.VELUNIVO_CHECK_DIR;
+const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true,
+  args:['--disable-background-networking','--disk-cache-size=8192000']});
+
+async function check(theme,reducedMotion){
+  const context=await browser.newContext({
+    viewport:{width:375,height:812},locale:'en-US',timezoneId:'Europe/Rome',colorScheme:theme,reducedMotion,
+    permissions:['geolocation'],geolocation:{latitude:41.90,longitude:12.50,accuracy:6},serviceWorkers:'block',
+  });
+  const errors=[];
+  const page=await context.newPage();
+  page.setDefaultTimeout(9000);
+  page.on('pageerror',err=>errors.push(err.message));
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const tab=name=>page.getByText(name,{exact:true}).last().click();
+  async function capture(id){
+    if(!output)return;
+    await page.evaluate(()=>document.fonts.ready);
+    await page.waitForTimeout(360);
+    await page.screenshot({path:join(output,theme+'-'+id+'.png')});
+  }
+  async function fits(locator){
+    await locator.waitFor({state:'visible'});
+    const box=await locator.boundingBox(),view=page.viewportSize();
+    assert.ok(box && box.width>0 && box.height>=43 && box.x>=-1 && box.y>=-1 &&
+      box.x+box.width<=view.width+1 && box.y+box.height<=view.height+1,
+      'Control bounds '+JSON.stringify({box,view,locator:String(locator)}));
+  }
+  try{
+    await page.goto(new URL('/?openApp=1',origin).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await button('Skip tour').click({timeout:20000});
+    await button('Plan a ride').waitFor();
+    await fits(button('Record trip'));
+    await capture('home');
+    const handle=page.getByText('Your ride',{exact:true});
+    const swipe=async(dx,dy)=>{
+      const box=await handle.boundingBox();
+      const x=box.x+box.width*.5,y=box.y+box.height*.5;
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+dx,y+dy,{steps:6});
+      await page.mouse.up();
+    };
+    await swipe(50,5);
+    await button('Expand ride controls').waitFor();
+    await swipe(0,-54);
+    await button('Collapse ride controls').waitFor();
+    await capture('expanded');
+    await button('Collapse ride controls').click();
+    await button('Plan a ride').click();
+    await button('Close planner').waitFor();
+    await capture('plan');
+    await button('Route information').click();
+    await page.getByText(/Search an address or choose a point/).waitFor();
+    await button('Route information').click();
+    await button('Choose ride vehicle').click();
+    await page.getByRole('radio',{checked:true}).first().waitFor();
+    await capture('vehicles-picker');
+    await page.getByRole('radio',{checked:true}).first().click();
+    await button('Close planner').click();
+
+    await tab('Library');
+    await button('Downloaded Maps').waitFor();
+    assert.equal(await page.getByText('Show All',{exact:true}).count(),0);
+    await capture('library');
+    await tab('Vehicles');
+    await fits(button('Add vehicle'));
+    await capture('garage');
+    await page.setViewportSize({width:740,height:320});
+    await button('Add vehicle').click();
+    await button('E-bike').waitFor();
+    await capture('add');
+    await fits(button('Cancel'));
+    await button('Cancel').click();
+    await page.setViewportSize({width:375,height:812});
+    await tab('Settings');
+    const search=page.getByPlaceholder('Search settings');
+    await search.waitFor();
+    await capture('directory');
+    await search.fill('nosuchsetting');
+    await page.getByText('No settings found.').waitFor();
+    await search.fill('dual');
+    await button('Displayed speed').waitFor();
+    assert.equal(await button('General').count(),0);
+    await capture('filter');
+    await search.press('Enter');
+    await page.getByText('Show both speeds side by side',{exact:true}).waitFor();
+    await capture('result');
+    await button('Back to Settings').click();
+    await search.waitFor();
+    if(await search.inputValue())await button('Clear search').click();
+    await button('General').click();
+    const miles=page.getByRole('radio',{name:'Miles · mph'});
+    await miles.click();
+    assert.equal(await miles.getAttribute('aria-checked'),'true');
+    await page.getByRole('radio',{name:'Kilometres · km/h'}).click();
+    await capture('units');
+    await page.getByRole('radio',{name:'Italiano'}).click();
+    await page.getByText('Lingua dell’app',{exact:true}).waitFor();
+    await capture('italian');
+    await page.getByRole('radio',{name:'English'}).click();
+    await button('Back to Settings').click();
+    await search.waitFor();
+    assert.deepEqual(errors,[]);
+    console.log(theme,reducedMotion,'passed Explore, swipe, planner, picker, Library, Vehicles, landscape, search, units and language');
+  }catch(error){
+    await capture('failure');
+    console.error(theme,errors);
+    throw error;
+  }finally{await context.close();}
+}
+try{
+  if(output)await mkdir(output,{recursive:true});
+  await check('light','no-preference');
+  await check('dark','reduce');
+}finally{await browser.close();}
