@@ -1,6 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';import {useSyncExternalStore} from 'react';import {LastBattery,manualBatteryReading} from '../core/lastBattery';import {bluetoothBridge} from '../bluetooth/service';
 const values=new Map<string,LastBattery>();const listeners=new Set<()=>void>();let initialized=false;let ready:Promise<unknown>=Promise.resolve();
 export function startBatteryMemory(){if(initialized)return;initialized=true;ready=AsyncStorage.getItem('last-vehicle-battery-v1').then(raw=>{try{for(const [id,v] of Object.entries(JSON.parse(raw||'{}'))){const r=v as LastBattery;if(Number.isFinite(r.percent)&&r.percent>=0&&r.percent<=100&&Number.isFinite(r.timestamp)&&!values.has(id))values.set(id,r);}for(const fn of listeners)fn();}catch{}if(!values.size)return recoverBatteryReadings();}).catch(()=>{});let savedAt=0;bluetoothBridge.subscribe(()=>{const s=bluetoothBridge.getSnapshot(),r=s.fields.batteryPercent;if(s.simulated||s.state!=='connected'||!s.vehicleId||r?.source!=='vehicle'||typeof r.value!=='number'||Date.now()-r.timestamp>30000)return;const old=values.get(s.vehicleId);if(old&&r.timestamp<=old.timestamp)return;values.set(s.vehicleId,{percent:r.value,timestamp:r.timestamp});for(const fn of listeners)fn();if(Date.now()-savedAt>10000||old?.percent!==r.value){savedAt=Date.now();void AsyncStorage.setItem('last-vehicle-battery-v1',JSON.stringify(Object.fromEntries(values))).catch(()=>{});}});}
+/** Called only during the existing user-confirmed reset, after disconnect. */
+export async function forgetBatteryMemory() {
+  await ready;
+  await AsyncStorage.removeItem('last-vehicle-battery-v1');
+  values.clear();
+  for(const notify of listeners)notify();
+}
 function subscribeBattery(update:()=>void) {
   startBatteryMemory();
   listeners.add(update);

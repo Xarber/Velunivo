@@ -37,3 +37,24 @@ test('cold starts recover good hints and stay usable with invalid or unavailable
     stop();
   }
 });
+
+test('a confirmed reset clears both pending GPS writes and stale startup state',async()=>{
+  let original!: (value:string)=>void,save!:()=>void;
+  let stored:string|null=null;
+  const hint=viewportHint(()=>new Promise(resolve=>{original=resolve;}),json=>new Promise<void>(resolve=>{
+    save=()=>{stored=json;resolve();};
+  }));
+  const stop=hint.subscribe(()=>{});
+  hint.remember([12,42],0);
+  const clearing=hint.clear(async()=>{stored=null;});
+  hint.remember([13,42],20000);
+  save();
+  await clearing;
+  original('[7,40]');await Promise.resolve();
+  assert.equal(stored,null);
+  assert.deepEqual(hint.snapshot(),{ready:true});
+  hint.remember([14,42],21000);
+  save();
+  assert.equal(stored,'[14,42]');
+  stop();
+});

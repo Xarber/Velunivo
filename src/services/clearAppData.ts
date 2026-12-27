@@ -1,3 +1,5 @@
+import {forgetMapHint} from './initialMapLocation';
+import {forgetBatteryMemory} from './lastBattery';
 import {clearTracking} from './trackedPreferences';
 import {clearPendingKeys} from '../bluetooth/accountKeyCache';
 import {clearProximitySettings} from '../bluetooth/plugins/proximity';
@@ -30,6 +32,7 @@ export async function clearAppData(){
  await clearShfwStores();clearProximitySettings();clearPendingKeys();clearVehiclePosition();
  const keys=(await AsyncStorage.getAllKeys()).filter(k=>transferableKey(k)||['welcome-seen-v1','release-seen-v1','portable-installation-id-v1','velunivo-web-ble-associations-v1','velunivo-synced-stadia-key'].includes(k)||['developer-ideas-v1','backup-files-v1','automatic-sync-revisions-v1','sync-entity-edits-v1','account-ride-cache-v2'].includes(k)||k.startsWith('account-sync-success-v1:')||k.startsWith('account-pairing-permission-v1:')||k.startsWith('m365-ride-controls-v1:')||k.startsWith('m365-shfw-v1:')||k.startsWith('automatic-ride-')||k.startsWith('diagnostic-log-v1:')||k.startsWith('app-update-cache-v1:')||k.startsWith('backup-file-v1:')||k.startsWith('offline-routing-v1')||k==='app-plugins-v1'||k.startsWith('plugin-data-v1:'));
  await AsyncStorage.multiRemove(keys);
+ await forgetBatteryMemory();await forgetMapHint();
  for(const photo of new Set(garage.vehicles.flatMap(v=>[...(v.photos||[]),...(v.photo?[v.photo]:[])])))deletePhoto(photo);
  await scratchMap.reload();resetRoadPackCache();resetTransferIdentity();setLanguageChoice('system');refreshAppData();
 }

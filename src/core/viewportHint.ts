@@ -12,6 +12,7 @@ export function viewportHint(read:()=>Promise<string|null>, write:(json:string)=
   let state:ViewportHint = {ready:false};
   let pending:Promise<void> | undefined;
   let lastSaved = -Infinity;
+  const writes=new Set<Promise<unknown>>();
   const listeners = new Set<()=>void>();
   function publish(value:ViewportHint) {
     state=value;
@@ -29,12 +30,24 @@ export function viewportHint(read:()=>Promise<string|null>, write:(json:string)=
       if (!state.ready) pending ??= restore();
       return ()=>{listeners.delete(fn);};
     },
+    async clear(remove:()=>Promise<unknown>){
+      // A late launch read or older pending write must never resurrect the
+      // previous position after a confirmed in-app reset.
+      lastSaved=Infinity;
+      publish({ready:true});
+      try{
+        await Promise.all(writes);
+        await remove();
+      }finally{lastSaved=-Infinity;}
+    },
     remember(coordinate:Coord|undefined, now=Date.now()) {
       if (!validCenter(coordinate) || now-lastSaved<15000) return;
       if (coordinate[0]===state.coordinate?.[0] && coordinate[1]===state.coordinate?.[1]) return;
       lastSaved=now;
       publish({ready:true,coordinate:[...coordinate]});
-      void write(JSON.stringify(coordinate)).catch(()=>{ /* The in-memory hint still works. */ });
+      const saving=write(JSON.stringify(coordinate)).catch(()=>{ /* The in-memory hint still works. */ });
+      writes.add(saving);
+      void saving.then(()=>writes.delete(saving));
     },
   };
 }

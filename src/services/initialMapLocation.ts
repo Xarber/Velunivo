@@ -15,6 +15,8 @@ export function useRememberMapPosition(position?:Coord) {
   },[position]);
 }
 
+export function forgetMapHint(){return hint.clear(()=>AsyncStorage.removeItem(key));}
+
 export function useInitialMapLocation() {
   return useSyncExternalStore(hint.subscribe, hint.snapshot, hint.snapshot);
 }

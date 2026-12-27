@@ -32,3 +32,7 @@ Vehicle creation and sharing use the same bottom action list with safe-area padd
 The main Library keeps its section order even when empty. An empty row opens the place editor, route list and GPX importer, recordings, memories or offline options. A section header always opens its collection. Only collections with more than three entries show “Show All” and the fourth action card. Card width uses measured content space (including the current safe area) and font scaling. Whole cards act as buttons.
 
 Ride, memory and download changes refresh independent readers. Multiple events during a read invalidate that result and request just one fresh read. Blur unsubscribes and ignores late completions. A failure keeps other collections and the previous visible data usable. Sample memories never borrow a real trip at the same time. Web previews reserve their final dimensions, then use an intersection observer to mount the map close to the visible area. Leaving a screen releases preview maps on all platforms.
+
+### Local display data
+
+The last map center and remembered battery samples remain device-local presentation data. Explicitly clearing the app from the existing confirmation flow now clears both their stored and in-memory values after disconnect. A stale asynchronous map read cannot restore the cleared coordinates. Normal navigation, upgrades and switching tabs never invoke this reset.
