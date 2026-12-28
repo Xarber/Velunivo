@@ -57,6 +57,53 @@ test('an installed older worker cannot shadow the landing script and styles on u
   assert.ok(worker.includes('/'+folder+'/'+name));
  }
  assert.doesNotMatch(worker,/Octicons|unknown\.ttf/);
+ const scriptDir=join(dir,'_expo/static/js/web');
+ fs.mkdirSync(scriptDir,{recursive:true});
+ fs.writeFileSync(join(scriptDir,'peer-aaa.js'),'module');
+ fs.writeFileSync(join(scriptDir,'no.js.map'),'map');
+ assert.notEqual(build(),fonts);
+ const lazy=fs.readFileSync(join(dir,'sw.js'),'utf8');
+ assert.ok(lazy.includes('/_expo/static/js/web/peer-aaa.js'));
+ assert.ok(!lazy.includes('no.js.map'));
  fs.renameSync(join(dir,folder,'Ionicons.12345678.ttf'),join(dir,folder,'Ionicons.87654321.ttf'));
  assert.notEqual(build(),fonts);
+});
+
+test('a later visit cannot replace an offline shell with pages pointing to other assets',async()=>{
+ const {events,stores}=worker(async()=>new Response('page from another release'));
+ stores.set('/index.html',new Response('installed app'));
+ let response;
+ events.fetch({request:{url:'https://velunivo.test/settings',method:'GET',mode:'navigate'},respondWith(p){response=p;}});
+ assert.equal(await (await response).text(),'page from another release');
+ assert.equal(await stores.get('/index.html').text(),'installed app');
+});
+
+test('public launch preserves Expo script order and signed attributes without repeated wrapping',async()=>{
+ const {withEntryShell}=await import('../scripts/entry-shell.mjs');
+ const tags=['common-abc123','index-def456'].map(file=>'<script src="/_expo/static/js/web/'+file+'.js" defer crossorigin="anonymous"></script>').join('');
+ const original='<html><body><div id="root"></div>'+tags+'</body></html>';
+ const html=await withEntryShell(original);
+ assert.ok(html.includes('<template id="velunivo-entry">'+tags+'</template>'));
+ assert.ok(html.includes('velunivo:entry-ready'));
+ assert.equal(await withEntryShell(html),html);
+ assert.equal(await withEntryShell('<html></html>'),'<html></html>');
+ await assert.rejects(withEntryShell('<script type="module">import "/_expo/static/js/web/index.js"</script>'),/Unsupported Expo/);
+});
+
+test('offline installation rejects missing or fallback scripts and a missing map worker',async()=>{
+ for(const bad of ['missing','html','missing-worker',null]){
+  const {events,stores}=worker(async path=>{
+   if(path==='/index.html')return new Response('<script src="/_expo/static/js/web/index-abc.js"></script>');
+   if(path==='/maplibre-gl-worker.mjs')return new Response('worker',{status:bad==='missing-worker'?404:200});
+   return new Response('script',{status:bad==='missing'?404:200,headers:{'Content-Type':bad==='html'?'text/html':'text/javascript'}});
+  });
+  let done;
+  events.install({waitUntil(p){done=p;}});
+  if(bad)await assert.rejects(done,/unavailable/);
+  else{
+   await done;
+   assert.equal(await stores.get('/_expo/static/js/web/index-abc.js').text(),'script');
+   assert.equal(await stores.get('/maplibre-gl-worker.mjs').text(),'worker');
+  }
+ }
 });
