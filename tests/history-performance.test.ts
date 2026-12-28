@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {afterFirstPaint} from '../src/core/idleWork';
 import {createRideArchive,type ArchiveStorage} from '../src/core/rideArchive';
 import {learnedPace,measuredPace,readPaceWindow,type RidePace} from '../src/core/learnedEta';
 import {sortVehicles,vehicleUsage} from '../src/core/vehicleUsage';
@@ -188,4 +189,66 @@ test('battery recovery uses newest real vehicle reading without displacing fresh
   values.set(vehicle.id,{percent:90,timestamp:900,source:'manual'});
   assert.equal(restoreReportedBatteries(values,rides,1000),false);
   assert.equal(values.get(vehicle.id)?.percent,90);
+});
+
+test('new rides retain the measured ETA calculation, including a rejected GPS track',async()=>{
+  const {db}=fixture(0),a=createRideArchive(db);
+  await a.persistRide(row('commute'),[{index:0,samples}]);
+  await a.persistRide(row('poor'),[{index:0,samples:samples.map(s=>({...s,fix:{...s.fix,accuracy:999}}))}]);
+  const rows=await createRideArchive(db).recordedRides();
+  assert.equal(rows[0].etaPaceV1,null);
+  let reads=0;
+  const results=await readPaceWindow(rows,vehicle.id,25,async()=>{reads++;return [];},new WeakMap(),()=>false);
+  assert.equal(reads,0);
+  assert.deepEqual(results,[measuredPace(rows[1],samples)]);
+});
+
+test('legacy pace reader uses four blocks at most, in order, and skips cancelled and partial records',async()=>{
+  const {db,data}=fixture(0);
+  const ride=row('legacy',{chunks:samples.length});
+  for(const [i,s] of samples.entries())data.set('ride-samples-v1:legacy:'+i,JSON.stringify([s]));
+  const pages:number[]=[];
+  const a=createRideArchive({...db,async multiGet(keys){pages.push(keys.length);return [...await db.multiGet(keys)].reverse();}});
+  assert.deepEqual(await a.readArchivedPace(ride,()=>false),measuredPace(ride,samples));
+  assert.deepEqual(pages,[4,4,3]);
+  assert.equal(await a.readArchivedPace(ride,()=>pages.length===4),undefined);
+  assert.equal(pages.length,4);
+  assert.equal(await a.readArchivedPace({...ride,samples:500},()=>false),undefined);
+  data.set('ride-samples-v1:legacy:5','{}');
+  assert.equal(await a.readArchivedPace(ride,()=>false),undefined);
+  data.delete('ride-samples-v1:legacy:5');
+  assert.equal(await a.readArchivedPace(ride,()=>false),undefined);
+  assert.deepEqual(data.get('ride-history-ids-v1'),'[]');
+});
+
+test('discard an imported ETA hint for a different ride, cap or impossible measurement',async()=>{
+  const journey=row('legacy'),valid=measuredPace(journey,samples)!;
+  let reads=0;
+  for(const patch of [{id:'wrong'},{vehicleId:'wrong'},{cap:55},{meters:5},{seconds:0},{seconds:10000},{meters:999999},{meters:NaN}]){
+    const rows=[{...journey,etaPaceV1:{...valid,...patch}}];
+    assert.deepEqual(await readPaceWindow(rows,vehicle.id,25,async()=>{reads++;return valid;},new WeakMap(),()=>false),[valid]);
+  }
+  assert.equal(reads,8);
+});
+
+test('optional history work waits for a paint and stops on a vehicle change',async()=>{
+  let frame=()=>{},idle=()=>{},count=0,stopped=0;
+  const browser={requestAnimationFrame(fn:()=>void){frame=fn;return 5;},cancelAnimationFrame(id:number){assert.equal(id,5);}};
+  const native={...browser,requestIdleCallback(fn:()=>void,{timeout}:{timeout:number}){assert.equal(timeout,350);idle=fn;return 8;},
+    cancelIdleCallback(id:number){assert.equal(id,8);stopped++;}};
+  const first=afterFirstPaint(()=>count++,native);
+  first();frame();idle();
+  assert.equal(count,0);
+  const next=afterFirstPaint(()=>count++,native);
+  frame();
+  assert.equal(count,0);
+  next();idle();
+  assert.equal(count,0);
+  assert.equal(stopped,1);
+  afterFirstPaint(()=>count++,native);frame();idle();
+  assert.equal(count,1);
+  const cancel=afterFirstPaint(()=>count++,browser);frame();cancel();
+  afterFirstPaint(()=>count++,browser);frame();
+  await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(count,2);
 });

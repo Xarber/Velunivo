@@ -1,3 +1,4 @@
+import {measuredPace,paceMeter} from './learnedEta';
 import {diagnostic} from './diagnosticEvents';
 import {rideReliability} from './rideReliability';
 import { analyzeRideEnergy } from './rideEnergy';
@@ -77,7 +78,7 @@ async function finishSummary(ride:RecordedRide){
     return [keys[i],JSON.stringify(slice)];
   });
   for(let i=0;i<edits.length;i+=25)await AsyncStorage.multiSet(edits.slice(i,i+25));
-  return {...analyzeRideEnergy(repaired.summary,repaired.samples),reliability:rideReliability(repaired.samples,ride.reliability?.peerReconnects)};
+  return {...analyzeRideEnergy(repaired.summary,repaired.samples),etaPaceV1:measuredPace(repaired.summary,repaired.samples),reliability:rideReliability(repaired.samples,ride.reliability?.peerReconnects)};
 }
 // Share only concurrent reads. A scheduled write, import barrier, live session
 // change or external revision invalidates the slot before the next reader.
@@ -141,6 +142,28 @@ function saveBatteryUsage(id: string, percent: number | null) { return queue(asy
   notify();
 }); }
 function updateRideLabels(id:string,labels:{name?:string;startLabel?:string;endLabel?:string}){return queue(async()=>{const raw=await AsyncStorage.getItem(summaryKey(id));if(!raw)return;const ride:RecordedRide=JSON.parse(raw);if(ride.status==='recording')return;const fields=Object.fromEntries(Object.entries(labels).filter(([,v])=>typeof v==='string'&&v.trim()));await AsyncStorage.setItem(summaryKey(id),JSON.stringify({...ride,...fields}));notify();});}
+// Keep only the previous fix between pages on legacy records. A timestamp
+// gap at a storage boundary is subject to exactly the same GPS quality filter.
+async function readArchivedPace(ride:RecordedRide,cancelled:()=>boolean){
+  await pending;
+  const meter=paceMeter(ride);
+  let count=0;
+  for(let offset=0;offset<ride.chunks;offset+=4){
+    if(cancelled())return;
+    const keys=Array.from({length:Math.min(4,ride.chunks-offset)},(_,i)=>chunkKey(ride.id,i+offset));
+    const page=new Map(await AsyncStorage.multiGet(keys));
+    if(cancelled())return;
+    for(const key of keys){
+      const value=page.get(key);
+      if(!value)return;
+      const samples=JSON.parse(value);
+      if(!Array.isArray(samples))return;
+      count+=samples.length;
+      meter.add(samples);
+    }
+  }
+  if(count===ride.samples)return meter.result();
+}
 async function rideSamples(ride: RecordedRide): Promise<RideSample[]> {
   await pending; const samples: RideSample[] = [];
   for (let offset = 0; offset < ride.chunks; offset += 25) {
@@ -155,5 +178,5 @@ function deleteRecordedRide(ride: RecordedRide) { return queue(async () => {
   notify();
 }); }
 
-return { presentationRides, invalidateRideView, exclusiveRideEdit:queue, subscribeRideResults, liveRecording, recordedRides, persistRide, rideSamples, deleteRecordedRide, saveBatteryUsage, subscribeRides, updateRideLabels };
+return { readArchivedPace, presentationRides, invalidateRideView, exclusiveRideEdit:queue, subscribeRideResults, liveRecording, recordedRides, persistRide, rideSamples, deleteRecordedRide, saveBatteryUsage, subscribeRides, updateRideLabels };
 }

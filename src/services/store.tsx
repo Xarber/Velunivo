@@ -1,3 +1,4 @@
+import {afterFirstPaint} from '../core/idleWork';
 import {type LaunchInfo,welcomeKey} from '../core/firstRun';
 import {LaunchContext} from './introduction';
 import {stableRides,initialWrite,readStartupData} from '../core/startupData';
@@ -25,7 +26,7 @@ import { SavedPlace, Journey, restorePlaces, renameSavedPlace } from '../core/pl
 import { learnedPace, readPaceWindow, RidePace } from '../core/learnedEta';
 import { confidentBluetoothRange, learnedBatteryRange } from '../core/batteryLearning';
 import { RecordedRide } from '../core/recordings';
-import { presentationRides, rideSamples, subscribeRideResults } from './rideHistory';
+import { presentationRides, readArchivedPace, subscribeRideResults } from './rideHistory';
 interface Store { importDefaultAccountProfile: (profile: AccountProfile, photo?: string) => Promise<void>; places: SavedPlace[]; addPlace: (p: Omit<SavedPlace, 'id'>) => void; deletePlace: (id: string) => void; renamePlace: (id: string, name: string) => void; pendingJourney: Journey | null; requestJourney: (j: Journey | null) => void;  navigationOptions: NavigationOptions; updateNavigationOptions: (p: Partial<NavigationOptions>) => void; profile: Vehicle; vehicles: Vehicle[]; chooseVehicle: (id: string) => void; addVehicle: (kind: Vehicle['kind']) => string | undefined; deleteVehicle: (id: string) => Promise<void>; updateProfile: (p: Partial<Vehicle>, id?: string) => void; vehicleLocked: boolean; lockVehicle: (locked: boolean) => void; routes: Route[]; setRoutes: (r: Route[]) => void; selected: Route | null; select: (r: Route | null) => void; save: (r: Route) => Promise<void>; remove: (id: string) => Promise<void>; ready: boolean; }
 const Context = createContext<Store>(null!);
 export const useStore = () => useContext(Context);
@@ -137,10 +138,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(()=>{
     if(!ready||!navigationOptions.learnedEta)return;
     let cancelled=false;
-    void readPaceWindow(batteryRides,baseProfile.id,cap,rideSamples,paceCache,()=>cancelled).then(next=>{
-      if(!cancelled)setPaces(previous=>previous.length===next.length&&previous.every((r,i)=>r===next[i])?previous:next);
+    const stop=afterFirstPaint(()=>{
+      void readPaceWindow(batteryRides,baseProfile.id,cap,readArchivedPace,paceCache,()=>cancelled).then(next=>{
+        if(!cancelled)setPaces(previous=>previous.length===next.length&&previous.every((r,i)=>r===next[i])?previous:next);
+      });
     });
-    return ()=>{cancelled=true;};
+    return ()=>{cancelled=true;stop();};
   },[batteryRides,baseProfile.id,cap,navigationOptions.learnedEta,paceCache,ready]);
   const learned = useMemo(() => navigationOptions.learnedEta ? learnedPace(paces, baseProfile) : null, [paces, baseProfile, navigationOptions.learnedEta]);
   const energyContext=useSyncExternalStore(bluetoothBridge.subscribe,()=>{const b=bluetoothBridge.getSnapshot();if(b.vehicleId!==baseProfile.id||b.simulated||b.state!=='connected')return '';const mode=freshReading(b.fields,'ridingMode'),voltage=freshReading(b.fields,'voltage');return JSON.stringify({mode:typeof mode?.value==='string'?mode.value:undefined,voltage:typeof voltage?.value==='number'?Math.round(voltage.value/2)*2:undefined});},()=> '');

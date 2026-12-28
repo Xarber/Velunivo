@@ -35,3 +35,9 @@ Diagnostic collection still starts at the entry point when enabled. The all-keys
 The battery prompt is keyed by the pending ride identifier so another ride starts with empty fields. Foreground state comes directly from the native lifecycle. That lets the same form retain typed values across an OS interruption and avoids opening an extra modal or doing a second render while initializing.
 
 To avoid waiting for a second network round trip, the exported Explore entry preloads the content-hashed web map script in parallel with React when the exporter can identify it. A retryable loader shares the same map module across previews. The developer changelog requests a different, offline-cached module only after preferences are ready and Developer Mode is enabled. Long commit lists render in batches, with full selectable identifiers. Public version highlights remain independent.
+
+## Personalized travel time
+
+Optional arrival-time learning runs after the first frame, on the next available idle slice with a 350 ms scheduling timeout where supported. Changing vehicles or disabling the setting cancels that work. This does not delay a requested trip, a live location provider or the recorder.
+
+When a ride is finalized or repaired, `src/core/rideArchive.ts` adds optional `etaPaceV1` using the same raw GPS filters and speed limit as `src/core/learnedEta.ts`. Valid values carry ride and vehicle IDs, speed cap, eligible meters and seconds. Null means there was insufficient usable travel. An absent or invalid value takes the backward-compatible path. That reader retains the previous GPS fix across pages of at most four blocks. Partial pages never seed the in-memory estimate. Existing up-to-date rides are not rewritten to add this field. The minimum of three comparable rides and cap of twenty qualifying rides remain unchanged.
