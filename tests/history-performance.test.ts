@@ -323,3 +323,18 @@ test('legacy pace reuse rejects broken values and never retains partial reads',a
   assert.deepEqual(await get(),[]);
   assert.equal(reads,6);
 });
+
+test('a failed sample replacement restores existing local estimates and their generation',async()=>{
+  const {db,data}=fixture();
+  data.set(paceSourceKey,'before');
+  data.set(paceWindowKey,'previous');
+  data.set('ride-samples-v1:0:0','original');
+  const before=new Map(data);
+  let interrupted=false;
+  const store={...db,getAllKeys:async()=>[...data.keys()],async multiSet(rows:[string,string][]){
+    await db.multiSet(rows);
+    if(!interrupted){interrupted=true;throw Error('interrupted');}
+  }};
+  await assert.rejects(commitDataEntries(store,[['ride-samples-v1:0:0','new']],key=>key==='ride-samples-v1:0:0'),/interrupted/);
+  assert.deepEqual(data,before);
+});

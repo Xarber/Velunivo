@@ -7,7 +7,27 @@ export async function commitDataEntries(storage:DataStorage,entries:[string,stri
  // Only the internal per-ride transaction may commit generated revisions.
  // External backups are restricted to transferableKey, including on rollback.
  const accepts=(key:string)=>(transferableKey(key)||localRevisions&&key==='automatic-sync-revisions-v1'||localRevisions==='cleanup'&&['sync-entity-edits-v1','account-ride-cache-v2'].includes(key))&&(!scope||scope(key));
- const keys=(await storage.getAllKeys()).filter(accepts),rollback=await storage.multiGet(keys),nextKeys=new Set(entries.map(([key])=>key));if(entries.some(([key])=>!accepts(key)))throw new Error('Invalid backup storage key.');await guard?.();
+ if(entries.some(([key])=>!accepts(key)))throw new Error('Invalid backup storage key.');
+ const stored=await storage.getAllKeys();
+ const keys=stored.filter(accepts);
  const isTrack=(key:string)=>key.startsWith('ride-samples-v1:')||key.startsWith('ride-summary-v1:');
  const replacesRides=entries.some(([key])=>isTrack(key))||keys.some(isTrack);
- try{await storage.multiSet(replacesRides?[...resetLocalPaces(),...entries]:entries);await storage.multiRemove(keys.filter(key=>!nextKeys.has(key)));}catch(error){await storage.multiRemove(entries.map(([key])=>key).filter(key=>!keys.includes(key)));await storage.multiSet(rollback.filter((pair):pair is readonly [string,string]=>pair[1]!==null).map(([key,value])=>[key,value]));throw error;}}
+
+ // A replacement may carry new samples under the same ride ID. Include
+ // device-only invalidation in the transaction, never in the accepted input.
+ const reset=replacesRides?resetLocalPaces():[];
+ for(const [key] of reset)if(stored.includes(key))keys.push(key);
+ const writes=reset.length?[...reset,...entries]:entries;
+ const rollback=await storage.multiGet(keys);
+ const nextKeys=new Set(writes.map(([key])=>key));
+ await guard?.();
+ try {
+  await storage.multiSet(writes);
+  await storage.multiRemove(keys.filter(key=>!nextKeys.has(key)));
+ }catch(error){
+  const previous=new Set(keys);
+  await storage.multiRemove(writes.map(([key])=>key).filter(key=>!previous.has(key)));
+  await storage.multiSet(rollback.filter((pair):pair is readonly [string,string]=>pair[1]!==null).map(([key,value])=>[key,value]));
+  throw error;
+ }
+}
