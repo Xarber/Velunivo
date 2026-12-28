@@ -43,29 +43,48 @@ function KeyboardBoundary({children}:Children){
   </KeyboardAvoidingView>;
 }
 
-// Let the sheet grow upwards. Its bottom stays below the keyboard and only
-// the inner form scrolls. Subtracting keyboard height here would count it twice.
-export function usePanelKeyboard(enabled:boolean,available:number,top:number,bottom=12){
-  const [open,setOpen]=useState(false);
+// The planner owns the visible area above the keyboard. Other sheets keep
+// their automatic scroll insets. Never apply either to the tab navigator.
+export function usePanelKeyboard(enabled:boolean,available:number,top:number,bottom=12,fitToFrame=false){
+  const [frameY,setFrameY]=useState<number | null>(null);
   const reduced=useReducedMotion();
   useEffect(()=>{
     if(!phone || !enabled)return;
-    const change=(visible:boolean,event?:KeyboardEvent)=>{
-      if(event && !reduced)Keyboard.scheduleLayoutAnimation(event);
-      setOpen(visible);
+    const change=(visible:boolean,event?:KeyboardEvent,animate=true)=>{
+      if(event && animate && !reduced)Keyboard.scheduleLayoutAnimation(event);
+      const y=event?.endCoordinates?.screenY ?? Keyboard.metrics()?.screenY;
+      setFrameY(visible ? fitToFrame && y !== undefined && y > 0 ? y : Infinity : null);
     };
-    const sync=()=>change(Keyboard.isVisible());
+    const sync=(event?:KeyboardEvent)=>change(Keyboard.isVisible(),event,false);
     const subscriptions=[
       Keyboard.addListener('keyboardWillShow',event=>change(true,event)),
       Keyboard.addListener('keyboardWillHide',event=>change(false,event)),
       Keyboard.addListener('keyboardDidShow',sync),
       Keyboard.addListener('keyboardDidHide',sync),
     ];
+    if(fitToFrame){
+      // Rotation and keyboard changes don't always emit another show event.
+      subscriptions.push(Keyboard.addListener('keyboardDidChangeFrame',sync));
+    }
     sync();
     return ()=>subscriptions.forEach(subscription=>subscription.remove());
-  },[enabled,reduced]);
-  if(!phone || !enabled || !open)return undefined;
-  return {height:Math.max(0,available-top-bottom-8),bottom};
+  },[enabled,reduced,fitToFrame]);
+  if(!phone || !enabled || frameY===null)return undefined;
+  const offset=fitToFrame?Math.max(bottom,available-frameY+8):bottom;
+  return {height:Math.max(0,available-top-offset-8),bottom:offset};
+}
+
+// Make room for a row of suggestions when possible, without jumping when
+// the user is already looking at the active field.
+export function pointScrollTarget(offset:number,top:number,height:number,y:number,fieldHeight:number){
+  if(height<=0 || fieldHeight<=0)return offset;
+  const relative=y-top;
+  if(relative<0)return Math.max(0,offset+relative-6);
+  if(relative+fieldHeight>height-4){
+    const room=Math.min(56,Math.max(0,height-fieldHeight-8));
+    return Math.max(0,offset+relative+fieldHeight+room+4-height);
+  }
+  return offset;
 }
 
 // The map-download card normally has no scroller. Keep its map outside the

@@ -20,7 +20,7 @@ The stack and automatic recording worker stay mounted. On a regular home launch,
 
 To reproduce the earlier conflict, install on an empty phone simulator, launch normally and watch for a location sheet covering the first page. With this fix the tour should be interactive first. Terminate before dismissing, relaunch, skip or complete the tour, grant or deny permission, then relaunch and verify the app opens normally. Repeat with a short landscape window, a screen reader and Reduce Motion. The simulator cannot stand in for all physical device launch or background conditions.
 
-The tour announces its current step and the total through a named progress bar. On the web landing page, each package link takes its accessible name from the visible platform, version, size and format so spoken commands can refer to the displayed label.
+The initial frame uses the enclosing window's safe-area values, then the modal provider's own values after rotation or resizing. The tour announces its current step and the total through a named progress bar. On the web landing page, each package link takes its accessible name from the visible platform, version, size and format so spoken commands can refer to the displayed label.
 
 ## Web entry and offline loading
 

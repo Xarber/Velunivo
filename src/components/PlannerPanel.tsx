@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React, {useState, useRef, useLayoutEffect} from 'react';
-import {Pressable, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
+import {Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type TextInput} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {t} from '../i18n/core';
-import {phoneForm} from './KeyboardPage';
+import {phoneForm, pointScrollTarget} from './KeyboardPage';
 import {motionProps} from './WebMotion';
 import MotionView from './MotionView';
 import Text from './LocalizedText';
@@ -18,6 +18,8 @@ export default function PlannerPanel({
   children,
   actions,
   available,
+  editing,
+  focusedPoint,
 }: {
   busy: boolean;
   close(): void;
@@ -27,6 +29,8 @@ export default function PlannerPanel({
   children: React.ReactNode;
   actions: React.ReactNode;
   available: number;
+  editing: boolean;
+  focusedPoint: React.RefObject<TextInput | null>;
 }) {
   const scroller = useRef<ScrollView>(null);
   const p = usePalette();
@@ -34,9 +38,31 @@ export default function PlannerPanel({
   const {fontScale} = useWindowDimensions();
   const [fields, setFields] = useState(0);
   const [buttons, setButtons] = useState(0);
-  // Never leave less than three usable field rows. The keyboard and large
-  // type use a single scroll surface with the actions at the end instead.
-  const pinned = fontScale <= 1.3 && available >= 340 && buttons + 218 <= available;
+  // Keep the main actions within the panel when three field rows still fit.
+  // Very short keyboards and large text get one uninterrupted scroll surface.
+  const pinned = fontScale <= 1.3 && available >= (editing ? 418 : 340) && buttons + 218 <= available;
+  const offset = useRef(0);
+  const phone = Platform.OS === 'ios' && !Platform.isPad;
+  useLayoutEffect(() => {
+    if (!editing) return;
+    let active = true;
+    const frame = requestAnimationFrame(() => {
+      const field = focusedPoint.current;
+      if (!field?.isFocused()) return;
+      scroller.current?.getNativeScrollRef()?.measureInWindow((_, top, __, height) => {
+        if (!active) return;
+        field.measureInWindow((_, y, __, h) => {
+          if (!active || field !== focusedPoint.current || !field.isFocused()) return;
+          const target = pointScrollTarget(offset.current, top, height, y, h);
+          if (target !== offset.current) scroller.current?.scrollTo({y: target, animated: false});
+        });
+      });
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+    };
+  }, [editing, available, pinned, focusedPoint]);
   useLayoutEffect(() => {
     if (fields && (!pinned || buttons)) measureContent(fields + (pinned ? buttons : 0));
   }, [fields, buttons, pinned, measureContent]);
@@ -55,6 +81,16 @@ export default function PlannerPanel({
           <Text accessibilityRole="header" style={[s.title, {color: p.text}]}>
             Where to?
           </Text>
+          {editing && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Hide keyboard')}
+              onPress={Keyboard.dismiss}
+              style={s.hit}
+            >
+              <Ionicons name="chevron-down" size={23} color={p.accent} />
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('Route information')}
@@ -90,6 +126,9 @@ export default function PlannerPanel({
       </View>
       <ScrollView
         {...phoneForm}
+        automaticallyAdjustKeyboardInsets={false}
+        onScroll={phone ? (event) => {offset.current = event.nativeEvent.contentOffset.y;} : undefined}
+        scrollEventThrottle={32}
         ref={scroller}
         scrollEnabled={!dragging}
         onContentSizeChange={(_, h) => setFields(h)}

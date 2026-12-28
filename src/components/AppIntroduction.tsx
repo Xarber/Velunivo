@@ -3,7 +3,7 @@ import React, {useCallback, useContext, useEffect, useRef, useState} from 'react
 import {launchClock} from '../core/launchTimings';
 import {useForeground} from '../services/useForeground';
 import {Modal, Platform, ScrollView, View, useWindowDimensions} from 'react-native';
-import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {router, useGlobalSearchParams, usePathname} from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -20,6 +20,26 @@ import PressMotion from './PressMotion';
 import {useReducedMotion} from './WebMotion';
 import MotionView from './MotionView';
 import TourDevice from './TourDevice';
+
+// Modal's native safe-area view initially measures zero on an iPhone. The
+// provider inherits the root window's insets until the modal supplies its own.
+function IntroductionFrame({background, children}: {background: string; children: React.ReactNode}) {
+  const {top, left, bottom, right} = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: background,
+        paddingTop: top,
+        paddingLeft: left,
+        paddingRight: right,
+        paddingBottom: bottom,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
 
 function Welcome({dismiss}: {dismiss: () => void}) {
   const p = usePalette();
@@ -302,12 +322,9 @@ export default function AppIntroduction({children}: {children: React.ReactNode})
           onRequestClose={() => dismiss()}
         >
           <SafeAreaProvider>
-            <SafeAreaView
-              edges={['top', 'bottom', 'left', 'right']}
-              style={{flex: 1, backgroundColor: shown === 'welcome' ? p.bg : '#0008'}}
-            >
+            <IntroductionFrame background={shown === 'welcome' ? p.bg : '#0008'}>
               {shown === 'welcome' ? <Welcome dismiss={() => dismiss()} /> : <WhatsNew dismiss={dismiss} />}
-            </SafeAreaView>
+            </IntroductionFrame>
           </SafeAreaProvider>
         </Modal>
       )}

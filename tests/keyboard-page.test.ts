@@ -14,11 +14,12 @@ const code=ts.transpileModule(readFileSync('src/components/KeyboardPage.tsx','ut
 function fixture(OS='ios',isPad=false,reduced=false){
   const events=new Map<string,(event:unknown)=>void>();
   const animations:string[]=[];
-  let visible=false,state=false,dependencies:unknown[]|undefined;
+  let visible=false,state:number|null=null,dependencies:unknown[]|undefined;
+  let screenY:number|undefined;
   let cleanup:(()=>void)|undefined;
   const react={
     createElement:(type:unknown,props:unknown,...children:unknown[])=>({type,props,children}),
-    useState:()=>[state,(next:boolean)=>{state=next;}],
+    useState:()=>[state,(next:number|null)=>{state=next;}],
     useEffect:(effect:()=>typeof cleanup,deps:unknown[])=>{
       if(!dependencies || deps.some((d,i)=>d!==dependencies?.[i])){
         cleanup?.(); dependencies=deps; cleanup=effect();
@@ -31,6 +32,7 @@ function fixture(OS='ios',isPad=false,reduced=false){
       return {remove:()=>events.delete(name)};
     },
     isVisible:()=>visible,
+    metrics:()=>visible?{screenY}:undefined,
     scheduleLayoutAnimation:(event:{name:string})=>animations.push(event.name),
   };
   const modules:Record<string,unknown>={
@@ -46,14 +48,16 @@ function fixture(OS='ios',isPad=false,reduced=false){
     default:(p:{children:string})=>Node;
     phoneForm:Record<string,unknown>;
     MapNameForm:(p:{children:string})=>Node;
-    usePanelKeyboard:(enabled:boolean,height:number,top:number,bottom?:number)=>{height:number;bottom:number}|undefined;
+    usePanelKeyboard:(enabled:boolean,height:number,top:number,bottom?:number,fit?:boolean)=>{height:number;bottom:number}|undefined;
+    pointScrollTarget(offset:number,top:number,height:number,y:number,h:number):number;
   };
   return {
     ...api,events,animations,
-    fire(name:string){
+    fire(name:string,y?:number){
+      screenY=y;
       if(name==='keyboardDidShow')visible=true;
       if(name==='keyboardDidHide')visible=false;
-      events.get(name)?.({name});
+      events.get(name)?.({name,...(y!=null?{endCoordinates:{screenY:y}}:{})});
     },
     dispose:()=>cleanup?.(),
   };
@@ -120,4 +124,37 @@ test('iPad, web and Android keep their previous keyboard layouts',()=>{
     assert.equal(f.usePanelKeyboard(true,750,44),undefined);
     assert.equal(f.events.size,0);
   }
+});
+
+test('the planner stays between the safe area and the keyboard after resizing, without lifting the tabs',()=>{
+  const f=fixture();
+  const panel=(height=790,top=62)=>f.usePanelKeyboard(true,height,top,12,true);
+  assert.equal(panel(),undefined);
+  assert.equal(f.events.size,5);
+  f.fire('keyboardWillShow',537);
+  assert.deepEqual({...panel()},{height:459,bottom:261});
+  f.fire('keyboardDidShow',537);
+  f.fire('keyboardDidChangeFrame',182);
+  assert.deepEqual({...panel(353,0)},{height:166,bottom:179});
+  f.fire('keyboardDidChangeFrame',486);
+  assert.deepEqual({...panel()},{height:408,bottom:312});
+  f.fire('keyboardDidHide');
+  f.fire('keyboardDidChangeFrame',874);
+  assert.equal(panel(),undefined);
+  f.fire('keyboardDidShow',874);
+  assert.deepEqual({...panel()},{height:708,bottom:12});
+  f.fire('keyboardDidShow',0);
+  assert.deepEqual({...panel()},{height:708,bottom:12});
+  f.dispose();assert.equal(f.events.size,0);
+});
+
+test('expose a hidden focused stop without disturbing fields already on screen',()=>{
+  const target=fixture().pointScrollTarget;
+  assert.equal(target(0,100,150,152,45),0);
+  assert.equal(target(61,100,150,85,40),40);
+  assert.equal(target(10,100,150,85,40),0);
+  assert.equal(target(30,100,150,250,44),134);
+  assert.equal(target(30,100,54,170,44),96);
+  assert.equal(target(15,100,0,180,44),15);
+  assert.equal(target(20,100,150,80,0),20);
 });
