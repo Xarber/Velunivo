@@ -120,6 +120,54 @@
       "applicability": "required",
       "status": "pending",
       "evidence": "docs/RELEASES.md"
+    },
+    {
+      "id": "UADS-UI-002",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features/INTERFACE.md"
+    },
+    {
+      "id": "UADS-UI-003",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features/STARTUP.md"
+    },
+    {
+      "id": "UADS-QA-002",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features/STARTUP.md"
+    },
+    {
+      "id": "UADS-REL-002",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/CHANGELOG_HISTORY.md"
+    },
+    {
+      "id": "UADS-PLAT-002",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features/WEB_ENTRY.md"
+    },
+    {
+      "id": "UADS-DATA-003",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features/STARTUP.md"
+    },
+    {
+      "id": "UADS-DEV-002",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features/DEVELOPER_IDEAS.md"
+    },
+    {
+      "id": "UADS-SEC-003",
+      "applicability": "required",
+      "status": "pending",
+      "evidence": "docs/features/STARTUP.md"
     }
   ],
   "exceptions": []

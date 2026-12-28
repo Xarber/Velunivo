@@ -19,6 +19,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: node --import tsx --test --test-concurrency=2 --experimental-test-coverage --test-coverage-include='**/core/{firstRun,launchTimings,lazyResource,logRetention,startupData}.ts' --test-coverage-include='**/i18n/catalog.ts' --test-coverage-lines=80 --test-coverage-branches=70 tests/{first-run,launch-timings,lazy-resource,log-retention,startup-data,localization-coverage,web-entry,web-location}.test.ts tests/{launch-shell,pwa}.test.mjs
+      - run: node --import tsx --test --test-concurrency=2 --experimental-test-coverage --test-coverage-include='**/core/rideArchive.ts' --test-coverage-include='**/core/lastBattery.ts' --test-coverage-include='**/core/learnedEta.ts' --test-coverage-include='**/core/idleWork.ts' --test-coverage-lines=80 --test-coverage-branches=70 tests/{history-performance,*archive*,battery*,record*,learned-navigation,ride-battery-curve}.test.ts
+      - run: node --import tsx --test --experimental-test-coverage --test-coverage-include='**/core/routeArchive.ts' --test-coverage-lines=80 --test-coverage-branches=70 tests/route-archive.test.ts tests/library-preview.test.ts tests/itinerary-planner.test.ts
       - run: python3 -m unittest discover -s tests -p 'test_*.py'
       - run: node --import tsx --experimental-test-coverage --test-coverage-include='**/pro2Diagnostics.ts' --test-coverage-include='**/pro2Battery.ts' --test-coverage-lines=80 --test-coverage-branches=70 --test tests/pro2-diagnostics.test.ts tests/pro2-battery.test.ts
       - run: node --import tsx --test --experimental-test-coverage --test-coverage-include='**/bench/{broker,owner,report,session}.ts' --test-coverage-lines=80 --test-coverage-branches=70 --test-coverage-include='**/scheduledLights.ts' tests/pro2-bench.test.ts tests/pro2-control-lab.test.ts
@@ -42,5 +45,6 @@ jobs:
       - run: node scripts/generate-pwa.mjs
       - run: npx expo export --platform web --output-dir dist
       - run: node scripts/build-pwa.mjs dist
+      - run: node scripts/check-startup.mjs dist
       - run: npx expo export --platform ios --output-dir dist-ios
       - run: npx expo export --platform android --output-dir dist-android

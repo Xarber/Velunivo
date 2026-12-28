@@ -181,7 +181,7 @@ async function trial(mode, run) {
           samples: reads['ride-samples-v1'] || 0,
         };
       });
-    const result = {mode, run, cpu, fixtureBytes};
+    const result = {mode, run, cpu, fixtureBytes, archiveRides: mode === 'archive' ? count : 0};
     await page.goto(origin + (mode === 'landing' ? '/' : '/?openApp=1'), {
       waitUntil: 'commit',
       timeout: 45000,

@@ -1,1 +1,22 @@
-{"inspection":{"maximumRequests":40,"maxRetries":4,"replyTimeoutMs":2500,"maxConfigurationWords":256},"updates":{"timeoutMs":6000}}
+{
+  "inspection": {"maximumRequests": 40, "maxRetries": 4, "replyTimeoutMs": 2500, "maxConfigurationWords": 256},
+  "updates": {"timeoutMs": 6000},
+  "web": {
+    "entryHtmlBytes": 65536,
+    "initialJsBytes": 6600000,
+    "initialJsGzipBytes": 2200000,
+    "lab": {
+      "trials": 5,
+      "archiveRides": 305,
+      "maxSummariesPerRide": 1,
+      "landingMs": 900,
+      "controlsMs": 1550,
+      "warmMs": 650,
+      "firstTabMs": 250,
+      "markerMs": 2500
+    },
+    "field": {"largestContentfulPaintMs": 2500, "interactionToNextPaintMs": 200, "layoutShift": 0.1}
+  },
+  "native": {"jsStartToStoreReadyMs": 1500, "firstInteractionMs": 250, "maxFrameMs60Hz": 16.7},
+  "storage": {"summaryBatch": 50, "routePreview": 3, "paceBatch": 4}
+}

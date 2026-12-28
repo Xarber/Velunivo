@@ -160,5 +160,119 @@
       "UADS-DIST-001"
     ],
     "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-UI-002",
+    "section": 36,
+    "title": "Motion and reduced motion",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Check press, panel and progress transitions with normal and reduced motion",
+    "evidence": "docs/features/INTERFACE.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-UI-001"
+    ],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-UI-003",
+    "section": 37,
+    "title": "First-run ordering and onboarding",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Verify a fresh install and an interrupted tour before the foreground permission alert",
+    "evidence": "docs/features/STARTUP.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-UI-001",
+      "UADS-PLAT-001"
+    ],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-QA-002",
+    "section": 42,
+    "title": "Entry performance",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Inspect the exported entry and run five cold and populated trials against the startup budgets",
+    "evidence": "docs/features/STARTUP.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-QA-001"
+    ],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-REL-002",
+    "section": 16,
+    "title": "Release acknowledgment and details",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Check skipped versions, same-version reloads and the public and developer-only routes",
+    "evidence": "docs/CHANGELOG_HISTORY.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-REL-001",
+      "UADS-DEV-001"
+    ],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-PLAT-002",
+    "section": 32,
+    "title": "Offline web entry",
+    "priority": "required",
+    "appliesTo": "Web",
+    "verification": "Check a complete cache, deep links, an unavailable chunk and activation of a compatible replacement",
+    "evidence": "docs/features/WEB_ENTRY.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-PLAT-001"
+    ],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-DATA-003",
+    "section": 19,
+    "title": "Recorded ride summary integrity",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Check incomplete reads, display cache invalidation, stored pace and recovery after interruption",
+    "evidence": "docs/features/STARTUP.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-QA-001"
+    ],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-DEV-002",
+    "section": 35,
+    "title": "Local idea lifecycle",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Verify export, review, duplicate detection and linked implemented entries",
+    "evidence": "docs/features/DEVELOPER_IDEAS.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-DEV-001"
+    ],
+    "exception": "owner approval required"
+  },
+  {
+    "id": "UADS-SEC-003",
+    "section": 43,
+    "title": "Opt-in diagnostics",
+    "priority": "required",
+    "appliesTo": "Velunivo",
+    "verification": "Check that launch timing fields omit location and permission results and exports respect retention",
+    "evidence": "docs/features/STARTUP.md",
+    "gate": "release review",
+    "dependencies": [
+      "UADS-SEC-001"
+    ],
+    "exception": "owner approval required"
   }
 ]

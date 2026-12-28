@@ -80,7 +80,8 @@
               "passed",
               "blocked",
               "failed",
-              "not-applicable"
+              "not-applicable",
+              "waived"
             ]
           },
           "evidence": {

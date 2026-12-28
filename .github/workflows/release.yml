@@ -62,6 +62,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: node scripts/validate-uads.mjs
       - run: npm run lint && npm run typecheck && npm test
       - run: python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Pin the unsigned release tag before compilation
@@ -129,6 +130,7 @@ jobs:
       - run: node scripts/generate-pwa.mjs
       - run: npx expo export --platform web --output-dir dist
       - run: node scripts/build-pwa.mjs dist
+      - run: node scripts/check-startup.mjs dist
       - run: cd dist && zip -qr ../web.zip .
       - uses: actions/upload-artifact@v4
         with:
