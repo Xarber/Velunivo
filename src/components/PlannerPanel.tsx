@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React, {useState, useRef, useLayoutEffect} from 'react';
-import {Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type TextInput} from 'react-native';
+import {Keyboard, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type TextInput} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {t} from '../i18n/core';
-import {phoneForm, pointScrollTarget} from './KeyboardPage';
+import {formOwnsKeyboard, phoneForm, pointScrollTarget} from './KeyboardPage';
 import {motionProps} from './WebMotion';
 import MotionView from './MotionView';
 import Text from './LocalizedText';
@@ -43,7 +43,6 @@ export default function PlannerPanel({
   const pinned = fontScale <= 1.3 && available >= (editing ? 418 : 340) && buttons + 218 <= available;
   const offset = useRef(0);
   const shortHeader = available < 250 || fontScale > 1.45;
-  const phone = Platform.OS === 'ios' && !Platform.isPad;
   useLayoutEffect(() => {
     if (!editing) return;
     let active = true;
@@ -134,7 +133,7 @@ export default function PlannerPanel({
       <ScrollView
         {...phoneForm}
         automaticallyAdjustKeyboardInsets={false}
-        onScroll={phone ? (event) => {offset.current = event.nativeEvent.contentOffset.y;} : undefined}
+        onScroll={formOwnsKeyboard ? (event) => {offset.current = event.nativeEvent.contentOffset.y;} : undefined}
         scrollEventThrottle={32}
         ref={scroller}
         scrollEnabled={!dragging}

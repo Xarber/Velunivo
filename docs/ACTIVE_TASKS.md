@@ -192,3 +192,9 @@ Build gate, 28 December. Older account tests require an owner-authorized live se
 | VN-CI-75 | P1. Recover testing builds when Xcode 27 runners are unavailable and verify the simulator account card. | In Progress | 173 could not reserve the simulator runner. Both Apple jobs in 174 remained queued past eight minutes. A post-build signature experiment on a disposable simulator copy failed to launch, and the original executable was restored. Keep the IPA unsigned, let Xcode generate its own simulator identity and allow the alternative macOS 26 hosted image only for manual artifacts. Check the compiled app and retry UI separately. |
 
 Replacement build gate. All remaining implementation discovered while verifying build 174 is ready for validation. The account lifecycle tests and focused coverage passed after replacing a caught-only schema error with the visible recovery branch. Workflow and installed Xcode selection tests passed. Recheck iOS behavior in the next simulator artifact, run the web and source suites, and stage the same revision. Remaining physical, signed-in, owner-dependent and live provider tests still have the boundaries listed above. No change to releases or signing identities.
+
+### 28 December • Tablet keyboard regression
+
+| ID | Request | State | Evidence and next action |
+| --- | --- | --- | --- |
+| VN-PAD-76 | P1. Keep the planner in view when the keyboard opens on iPad. | In Progress | Found during 73 on iPad Pro 11-inch M4, iOS 18.6 Simulator. The old tablet-only wrapper raised the entire navigation view and cut off the focused destination. A new keyboard test failed on that implementation. The shared iOS form behavior now passes all 11 geometry and keyboard cases. Verify an installed tablet in both orientations before submitting a matching test build. Other source and preparation work has passed the earlier gate. |

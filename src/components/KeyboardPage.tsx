@@ -7,12 +7,12 @@ import {usePalette} from './ui';
 import {useReducedMotion} from './WebMotion';
 import {t} from '../i18n/core';
 
-const phone=Platform.OS==='ios' && !Platform.isPad;
+export const formOwnsKeyboard = Platform.OS === 'ios';
 type Children={children:React.ReactNode};
 
 // React Native tracks the focused input and the actual overlap of this scroll
 // view with the keyboard. Never apply the inset to the navigator as well.
-export const phoneForm:ScrollViewProps=phone?{
+export const phoneForm:ScrollViewProps=formOwnsKeyboard?{
   automaticallyAdjustKeyboardInsets:true,
   keyboardShouldPersistTaps:'handled',
   keyboardDismissMode:'interactive',
@@ -20,7 +20,7 @@ export const phoneForm:ScrollViewProps=phone?{
 
 export default function KeyboardPage({children}:Children){
   const p=usePalette();
-  if(phone)return <View style={{flex:1,backgroundColor:p.bg}}>{children}</View>;
+  if(formOwnsKeyboard)return <View style={{flex:1,backgroundColor:p.bg}}>{children}</View>;
   return <KeyboardBoundary>{children}</KeyboardBoundary>;
 }
 
@@ -31,7 +31,7 @@ function KeyboardBoundary({children}:Children){
     const hide=Keyboard.addListener('keyboardDidHide',()=>setOpen(false));
     return ()=>{show.remove();hide.remove();};
   },[]);
-  return <KeyboardAvoidingView style={{flex:1,backgroundColor:p.bg}} behavior={Platform.OS==='ios'?'padding':undefined}>
+  return <KeyboardAvoidingView style={{flex:1,backgroundColor:p.bg}}>
     {children}
     {open && <View style={{backgroundColor:p.card,paddingHorizontal:16,paddingVertical:6,alignItems:'flex-end'}}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Done')} onPress={Keyboard.dismiss}
@@ -49,7 +49,7 @@ export function usePanelKeyboard(enabled:boolean,available:number,top:number,bot
   const [frameY,setFrameY]=useState<number | null>(null);
   const reduced=useReducedMotion();
   useEffect(()=>{
-    if(!phone || !enabled)return;
+    if(!formOwnsKeyboard || !enabled)return;
     const change=(visible:boolean,event?:KeyboardEvent,animate=true)=>{
       if(event && animate && !reduced)Keyboard.scheduleLayoutAnimation(event);
       const y=event?.endCoordinates?.screenY ?? Keyboard.metrics()?.screenY;
@@ -69,7 +69,7 @@ export function usePanelKeyboard(enabled:boolean,available:number,top:number,bot
     sync();
     return ()=>subscriptions.forEach(subscription=>subscription.remove());
   },[enabled,reduced,fitToFrame]);
-  if(!phone || !enabled || frameY===null)return undefined;
+  if(!formOwnsKeyboard || !enabled || frameY===null)return undefined;
   const offset=fitToFrame?Math.max(bottom,available-frameY+8):bottom;
   return {height:Math.max(0,available-top-offset-8),bottom:offset};
 }
@@ -90,7 +90,7 @@ export function pointScrollTarget(offset:number,top:number,height:number,y:numbe
 // The map-download card normally has no scroller. Keep its map outside the
 // form and its selected square fixed while the user edits its name.
 export function MapNameForm({children}:Children){
-  if(!phone)return <>{children}</>;
+  if(!formOwnsKeyboard)return <>{children}</>;
   return <ScrollView {...phoneForm} style={{flexShrink:1}} contentContainerStyle={{gap:12}}>
     {children}
   </ScrollView>;

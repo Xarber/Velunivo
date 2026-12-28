@@ -13,7 +13,7 @@ export const releaseDetails=[
   {icon:'refresh-outline',title:'X-Center ID',text:'Retry an interrupted account check directly in Settings.'},
   {icon:'globe-outline',title:'Explore',text:'The web app opens its welcome page before downloading the planner.'},
   {icon:'map-outline',title:'Saved routes',text:'The first three routes appear without loading every saved route.'},
-  {icon:'phone-portrait-outline',title:'Typing on iPhone',text:'Keep your stops in view and hide the keyboard without closing the planner.'},
+  {icon:'phone-portrait-outline',title:'Typing on iPhone and iPad',text:'Keep your stops in view and hide the keyboard without closing the planner.'},
   {icon:'time-outline',title:'Ride history',text:'Switch tabs without waiting for your ride history to load again.'},
   {icon:'battery-half-outline',title:'Battery details',text:'On a compatible Pro 2, check charge cycles and compare cell group voltages.'},
  ]},

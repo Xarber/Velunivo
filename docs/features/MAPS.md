@@ -49,9 +49,9 @@ On the web, the credits disclosure opens on demand. In the Liberty style, flat i
 
 ## iPhone text entry
 
-The iPhone navigation stack keeps its full height while typing. The editable screen's own scroll view uses React Native's keyboard insets to reveal the active field. Apply `phoneForm` from `src/components/KeyboardPage.tsx` to the main vertical form scroller only. A second inset on a nested list or the whole navigator would shift the tab bar and obscure content.
+The iPhone and iPad navigation stack keeps its full height while typing. The editable screen's own scroll view uses React Native's keyboard insets to reveal the active field. Apply `phoneForm` from `src/components/KeyboardPage.tsx` to the main vertical form scroller only. A second inset on a nested list or the whole navigator would shift the tab bar and obscure content.
 
-On Explore and the recording setup screen, `usePanelKeyboard` temporarily grows the open sheet towards the safe top edge. It uses the current scene height, including after rotation, and restores normal sizing on dismissal. Keyboard overlap is handled once by the scroll view. The offline map name scrolls independently of its selection square. iPad, Android and web retain their existing keyboard boundary.
+On Explore and the recording setup screen, `usePanelKeyboard` temporarily grows the open sheet towards the safe top edge. It uses the current scene height, including after rotation, and restores normal sizing on dismissal. The route planner fits above the actual keyboard frame, including after rotation, then scrolls its focused stop into view. The same form logic covers iPhone and iPad so a docked tablet keyboard cannot lift the tab navigator. Other forms keep their individual scroll insets. The offline map name scrolls independently of its selection square. Android and web retain their previous keyboard boundary.
 
 ## Map and ETA update costs
 

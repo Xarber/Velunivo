@@ -112,14 +112,30 @@ test('hidden forms unsubscribe, recover an already open keyboard and respect Red
   assert.equal(f.events.size,0);
 });
 
-test('iPad, web and Android keep their previous keyboard layouts',()=>{
-  for(const [platform,pad] of [['ios',true],['web',false],['android',false]] as const){
+test('the docked iPad keyboard leaves the navigator in place and the planner field visible',()=>{
+  const f=fixture('ios',true);
+  assert.equal(f.default({children:'tabs'}).type,'view');
+  assert.equal(f.phoneForm.automaticallyAdjustKeyboardInsets,true);
+  assert.equal(f.MapNameForm({children:'name'}).type,'scroll');
+  const panel=(height=761)=>f.usePanelKeyboard(true,height,24,12,true);
+  assert.equal(panel(),undefined);
+  f.fire('keyboardDidShow',409);
+  assert.deepEqual({...panel()},{height:369,bottom:360});
+  f.fire('keyboardDidChangeFrame',868);
+  assert.deepEqual({...panel(1137)},{height:828,bottom:277});
+  f.fire('keyboardDidHide');
+  assert.equal(panel(),undefined);
+  f.dispose();assert.equal(f.events.size,0);
+});
+
+test('web and Android keep their previous keyboard layouts',()=>{
+  for(const [platform,pad] of [['web',false],['android',false]] as const){
     const f=fixture(platform,pad);
     const root=f.default({children:'tabs'});
     assert.ok(typeof root.type==='function');
     const existing=root.type({children:'tabs'});
     assert.equal(existing.type,'avoid');
-    assert.equal(existing.props.behavior,pad?'padding':undefined);
+    assert.equal(existing.props.behavior,undefined);
     assert.deepEqual(Object.keys(f.phoneForm),[]);
     assert.equal(f.usePanelKeyboard(true,750,44),undefined);
     assert.equal(f.events.size,0);
