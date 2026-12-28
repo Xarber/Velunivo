@@ -86,3 +86,20 @@ test('only nonpublishing builds can opt into another Apple runner and only the d
  assert.match(build('ios-simulator'),/-sdk iphonesimulator/);
  assert.doesNotMatch(build('ios-simulator'),/CODE_SIGN|PROVISIONING/);
 });
+
+test('both Apple runners check the compiled sidebar API before resolving native packages',()=>{
+ const workflow=YAML.parse(readFileSync('.github/workflows/release.yml','utf8'));
+ const swift=readFileSync('modules/velunivo-appearance/ios/MapSidebar.swift','utf8');
+ assert.match(swift,/#if compiler\(>=6\.4\)\s+if #available\(iOS 27\.0, \*\) \{ return tabs\.sidebar\.isAvailable \}\s+#endif\s+return tabs\.mode == \.tabSidebar/);
+ assert.equal(swift.match(/sidebar\.isAvailable/g)?.length,1);
+ const module=readFileSync('modules/velunivo-appearance/ios/VelunivoAppearanceModule.swift','utf8');
+ assert.match(module,/mapSidebarAvailable\(tabs\) && !tabs\.sidebar\.isHidden/);
+ assert.doesNotMatch(module,/sidebar\.isAvailable/);
+ for(const id of ['ios','ios-simulator']){
+  const steps=workflow.jobs[id].steps;
+  const check=steps.findIndex(s=>s.run?.includes('MapSidebar.swift'));
+  assert.ok(check>steps.findIndex(s=>s.run?.includes('select-xcode.py'))&&check<steps.findIndex(s=>s.run==='npm ci'));
+  assert.match(steps[check].run,/swiftc -typecheck/);
+  assert.ok(!steps[check]['continue-on-error']);
+ }
+});

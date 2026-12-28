@@ -71,9 +71,7 @@ public class VelunivoAppearanceModule: Module {
    guard #available(iOS 18.0, *) else { return false }
    let root = self.activeWindow()?.rootViewController
    guard let tabs = self.tabController(root) else { return false }
-   let available: Bool
-   if #available(iOS 27.0, *) { available = tabs.sidebar.isAvailable } else { available = tabs.mode == .tabSidebar }
-   let visible = available && !tabs.sidebar.isHidden
+   let visible = mapSidebarAvailable(tabs) && !tabs.sidebar.isHidden
    if rows.isEmpty || !visible {
     if tabs.sidebar.bottomBarView === self.mapTools { tabs.sidebar.bottomBarView = nil }
     self.mapTools = nil; self.toolSignature = ""; return self.railTools(rows, color: color, tabs: tabs)
