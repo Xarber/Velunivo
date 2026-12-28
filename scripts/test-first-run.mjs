@@ -149,6 +149,13 @@ async function visit(theme, mode) {
     await page.setViewportSize({width: 740, height: 340});
     await button('Continue').click();
     await capture('wide', button('Back'));
+    const frame = await page.getByTestId('tour-preview').last().boundingBox();
+    const back = await button('Back').boundingBox();
+    const top = await skip.boundingBox();
+    assert.ok(
+      frame && back && top && frame.y >= top.y + top.height && frame.y + frame.height <= back.y - 8,
+      'The short tour must show the entire preview above the fixed actions'
+    );
     await button('Continue').click();
     await button('Continue').click();
     await capture('finish', button('Let’s ride'));

@@ -79,6 +79,9 @@ async function check(theme,reducedMotion){
     await page.setViewportSize({width:320,height:568});
     await checkToolbar();
     await capture('small');
+    await fits(button('Plan bicycle & car routes'));
+    await fits(button('Open external maps'));
+    await button('Plan bicycle & car routes').click({trial:true,timeout:2000});
     await page.setViewportSize({width:375,height:812});
     await button('Route information').click();
     await page.getByText(/Search an address or choose a point/).waitFor();
@@ -89,6 +92,8 @@ async function check(theme,reducedMotion){
     await selectedVehicle.waitFor();
     assert.equal(await row('Choose ride vehicle').getAttribute('aria-expanded'),'true');
     await capture('vehicles-picker');
+    await fits(button('Open external maps'));
+    await fits(button('Plan bicycle & car routes'));
     await selectedVehicle.press('Space');
     await selectedVehicle.waitFor({state:'hidden'});
     assert.equal(await row('Choose ride vehicle').getAttribute('aria-expanded'),'false');

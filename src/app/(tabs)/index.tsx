@@ -326,11 +326,13 @@ export default function Explore() {
 
       {locating && <Text style={{ color: panelP.muted }}>Finding your current GPS location…</Text>}
       {!!error && <Text style={{ color: '#C75A36' }}>{publicError(error,navigationOptions.developerMode)}</Text>}
+  </View>;
+  const plannerActions = planner && (
       <View style={{gap:3}}>
         <Button title={t('Plan bicycle & car routes')} icon="navigate" loading={busy} disabled={locating} onPress={() => void plan()} />
         <InlineAction title={t('Open external maps')} icon="open-outline" disabled={busy||locating} onPress={()=>void openExternalMaps()}/>
       </View>
-  </View>;
+  );
   return <TripSharing active={ride.mode==='gps' && !g?.arrived} route={selected} position={mapPosition} seconds={eta?.seconds||0} meters={eta?.meters||0} now={now}>{shareControls=><SafeAreaView edges={[]} onLayout={e => setMapHeight(e.nativeEvent.layout.height)} style={{ flex: 1, backgroundColor: p.bg }}>
       <ArrivalScreen visible={ride.mode==='arrived'} destination={selected?.endLabel||end} meters={recorder.record?.meters??ride.completedMeters} startedAt={recorder.record?.startedAt} endedAt={recorder.record?.endedAt} unit={navigationOptions.unit} onDone={clearRide}/>
     {active && <Awake />}<RidingPrompt fix={live.fix} enabled={ready&&!active&&!planner&&!selected&&!vehicleLocked&&!picking} onPlan={openPlanner}/>
@@ -349,7 +351,7 @@ export default function Explore() {
       {picking && <View style={{ position: 'absolute', bottom: 12, left: 12 }}><Button title={t("Cancel map selection")} secondary onPress={() => { setPicking(null); setPlanner(true); }} /></View>}
     {!picking && <GlassSurface expanded={expandedPanel} {...motionProps('sheet')} style={[s.floatingPanel, { backgroundColor: panelP.bg, left: (width<380?14:20) + webLeft, right: wide ? undefined : (width<380?14:20) + webRight, width: wide ? landscape?Math.min(340,width*.42):390 : undefined, bottom: landscape?62:12, zIndex:landscape&&expandedPanel?100:10, height: visiblePanelHeight },keyboardPanel]}>
       {planner?<PaletteProvider value={panelP}>
-        <PlannerPanel busy={busy} close={()=>setPlanner(false)} measure={setPanelHeaderHeight} measureContent={setPanelContentHeight} dragging={plannerDragging}>
+        <PlannerPanel busy={busy} actions={plannerActions} available={keyboardPanel?0:sheetLimit} close={()=>setPlanner(false)} measure={setPanelHeaderHeight} measureContent={setPanelContentHeight} dragging={plannerDragging}>
           {plannerContent}
         </PlannerPanel>
       </PaletteProvider>:<PaletteProvider value={panelP}><SwipeArea onSwipe={setPanelOpen} style={{ paddingTop: 8 }} onLayout={e=>setPanelHeaderHeight(e.nativeEvent.layout.height)}>

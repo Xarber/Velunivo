@@ -44,7 +44,7 @@ export function initialIntroduction(
 
 /** Start with this release. Include at most one highlight for each skipped
  * release while space remains. Never advertise changes absent from the archive. */
-export function announcementItems<T extends {title: string; text: string}>(
+export function announcementItems<T extends {title: string; text: string; icon?: string}>(
   releases: readonly {version: string; items: readonly T[]}[],
   version: string,
   seen: readonly string[]
@@ -57,7 +57,9 @@ export function announcementItems<T extends {title: string; text: string}>(
   const last = releases.findIndex((entry, i) => i > start && seen.includes(entry.version));
   for (let i = start + 1; i < last && items.length < 3; i++) {
     const candidate = releases[i].items.find(
-      (next) => usable(next) && !items.some((item) => item.title === next.title)
+      (next) =>
+        usable(next) &&
+        !items.some((item) => item.title === next.title || (next.icon && item.icon === next.icon))
     );
     if (candidate) items.push(candidate);
   }

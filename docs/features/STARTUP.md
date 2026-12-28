@@ -49,3 +49,9 @@ The JS runtime remembers one elapsed millisecond value per startup milestone. Th
 ### Introduction controls
 
 The brand and labeled Skip tour action stay above the four pages. From page two onward, a visible Back action accompanies Continue. The bottom controls stack if scaled text makes two columns too tight and join the scroll area when a short screen would otherwise hide the content. The last page explains local use and the choice to sign in for sync. The web and native presentations retain their own screenshots. These changes do not reset an existing acknowledgment.
+
+### Short displays
+
+The tour uses a narrower device preview when it shares a row with text and controls in a short landscape window. The progress dots and actions keep their own space. The update panel suppresses repeated skipped topics that share the same icon, so the two weather updates do not consume two rows. The full archive is unaffected.
+
+The route planner separates its fields from the two actions. It keeps both actions in view when the sheet has at least 340 points and can reserve 218 points for header and fields. With an iPhone keyboard, larger text or less room it moves the actions into the same scrolling form. The measured height includes them exactly once in either arrangement.

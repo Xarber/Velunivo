@@ -123,3 +123,22 @@ test('overlapping preview requests share the same OS question, and settling allo
   assert.deepEqual(await ask(), {granted: true});
   assert.equal(count, 3);
 });
+
+test('skipped updates group successive highlights for the same feature', () => {
+  const rows = [
+    {version: '4', items: [{title: 'Fixes', text: 'Faster start', icon: 'construct'}]},
+    {version: '3', items: [{title: 'Five-day forecast', text: 'See the next days', icon: 'cloud'}]},
+    {
+      version: '2',
+      items: [
+        {title: 'Weather', text: 'View the next few hours', icon: 'cloud'},
+        {title: 'Maps', text: 'Route preview', icon: 'map'},
+      ],
+    },
+    {version: '1', items: []},
+  ];
+  assert.deepEqual(
+    announcementItems(rows, '4', ['1']).map((x) => x.title),
+    ['Fixes', 'Five-day forecast', 'Maps']
+  );
+});
