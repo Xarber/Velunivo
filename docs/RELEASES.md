@@ -226,3 +226,5 @@ Settings renders a window of release cards. The overview, public details and gat
 ### Apple SDK quick check
 
 Both Apple jobs compile the standalone `MapSidebar.swift` against their selected Simulator SDK before dependency installation. Xcode 26.6 cannot type-check the iOS 27 sidebar availability property, even behind a runtime check. The Swift 6.4 compiler branch uses it on iOS 27 and newer. Earlier SDKs and systems keep using the tab controller mode. Both check actual sidebar visibility before installing map actions. The app deployment target and unsigned device policy are unchanged. See [Apple's sidebar reference](https://developer.apple.com/documentation/uikit/uitabbarcontroller/sidebar-swift.class/isavailable).
+
+Android reads the required NDK version from the installed React Native Gradle catalog. The hosted runner uses SDK Manager before prebuild, verifies the package metadata and retries a failed download at most twice. A persistent failure stops the job before the APK compile. Application compilation and signing errors are not retried by that step.

@@ -103,3 +103,30 @@ test('both Apple runners check the compiled sidebar API before resolving native 
   assert.ok(!steps[check]['continue-on-error']);
  }
 });
+
+test('Android prepares the pinned NDK once, retries damaged downloads, and stops on persistent failure',t=>{
+ const workflow=YAML.parse(readFileSync('.github/workflows/release.yml','utf8'));
+ const steps=workflow.jobs.android.steps;
+ const i=steps.findIndex(s=>s.run?.includes('ndkVersion'));
+ assert.ok(i>steps.findIndex(s=>s.run==='npm ci') && i<steps.findIndex(s=>s.name==='Build APK'));
+ const version=readFileSync('node_modules/react-native/gradle/libs.versions.toml','utf8').match(/^ndkVersion\s*=\s*"([\d.]+)"/m)[1];
+ const dir=mkdtempSync(join(tmpdir(),'ndk-retry-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const trial=limit=>{
+  const code=`attempts=0
+   function sleep(){ :; }
+   function sdkmanager(){
+     [[ "$1" == 'ndk;${version}' ]] || exit 4
+     attempts=$((attempts+1))
+     echo "request $attempts"
+     if (( attempts <= ${limit} )); then return 1; fi
+     mkdir -p "$ANDROID_HOME/ndk/${version}"
+     echo sdk > "$ANDROID_HOME/ndk/${version}/source.properties"
+   }
+   ${steps[i].run}`;
+  return execFileSync('bash',['-eu','-c',code],{env:{...process.env,ANDROID_HOME:dir},encoding:'utf8'});
+ };
+ assert.equal(trial(0).match(/request/g).length,1);
+ assert.equal(trial(1).match(/request/g).length,2);
+ assert.throws(()=>trial(4),/after three attempts/);
+});

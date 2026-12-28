@@ -211,6 +211,19 @@ jobs:
           echo "ANDROID_COMPILE_SDK=$api" >> "$GITHUB_ENV"
           echo "ANDROID_BUILD_TOOLS=$tools" >> "$GITHUB_ENV"
       - run: npm ci
+      - name: Prepare the React Native NDK with bounded retries
+        run: |
+          ndk=$(sed -nE 's/^ndkVersion *= *"([0-9.]+)"$/\1/p' node_modules/react-native/gradle/libs.versions.toml)
+          [[ "$ndk" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          for attempt in 1 2 3; do
+            if sdkmanager "ndk;$ndk" && test -s "$ANDROID_HOME/ndk/$ndk/source.properties"; then
+              echo "Android NDK $ndk is ready"
+              exit 0
+            fi
+            if [[ "$attempt" != 3 ]]; then sleep "$((attempt * 6))"; fi
+          done
+          echo "::error::Could not install Android NDK $ndk after three attempts"
+          exit 1
       - run: npx expo prebuild --platform android --no-install
       - name: Restore Gradle dependency and build caches
         uses: gradle/actions/setup-gradle@v6
