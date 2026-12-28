@@ -218,7 +218,7 @@ export default function ShfwSettings({id}:{id:string}) {
         <Toggle title="Turn on after sunset" value={local.preferences.autoLights} disabled={local.saving||!local.ready}
           onChange={autoLights=>void store.save({autoLights})}/>
         <Note>Uses your ride location once it gets dark. Velunivo briefly enables Always on and restores the previous setting.</Note>
-        <Note>Check both lights. Use the scooter button to switch them off.</Note>
+        <Note>Velunivo briefly enables Always on, then restores your setting. Check both lights yourself. To switch them off, use the scooter’s power button.</Note>
       </View>
       <WheelEditor key={state.diameter} hardware={hardware} state={state} store={store} local={local} disabled={!ready||!wheelAllowed}/>
     </>}

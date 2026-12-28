@@ -1,9 +1,10 @@
 import {proximityRadio} from './proximityRadio';
 import {diagnostic,verboseDiagnostic} from '../../core/diagnosticEvents';
+import {createBatteryInspection} from './pro2Battery';
 import {VehicleRequestChannel} from '../requestChannel';
 import { VehicleApprovalRequiredError } from '../approvalRetry';
 import { BLEDeviceInfo, VehicleProtocolPlugin, ProtocolSession, Capabilities } from '../types';
-import { NUS, TX, RX, PacketStream, validPlain, readPacket,scheduledRead, lockPacket, decodeRead } from './m365Packets';
+import { NUS, TX, RX, matchesReadReply, PacketStream, validPlain, readPacket,scheduledRead, lockPacket, decodeRead } from './m365Packets';
 import {authenticateMi,MI,CONTROL,DATA,MiUART} from './miAuth';
 import {createPro2Controls} from './pro2Controls';
 import {isPro2} from './pro2ShfwLayout';
@@ -25,9 +26,12 @@ export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufac
  let mi:MiUART|undefined;if(await link.hasCharacteristic(MI,CONTROL) && await link.hasCharacteristic(MI,DATA))mi=await authenticateMi(link,ctx);
  let closed=false,encrypted=false,crypto:LegacyCrypto|undefined,poll:ReturnType<typeof setTimeout>|undefined,failures=0,lastControllerResponse=Date.now(),powerApproved=false;
  const stream=new PacketStream(),requests=new VehicleRequestChannel(wire=>link.write(NUS,TX,wire));
- const stop=link.monitor(NUS,RX,data=>{for(const packet of stream.feed(data)){try{const body=packet[1]===0xab?mi?.decrypt(packet):packet[0]===0x55?(validPlain(packet)?packet.slice(3,-2):undefined):crypto?.decrypt(packet);if(body?.[0]===0x21 && body[1]===0x3e && body[2]===0x5c && body[3]===1)powerApproved=true;if(body)requests.receive(body);}catch{/* Bad checksums/replays are ignored; request timeout handles missing valid data. */}}},error=>{requests.cancel(error);void link.disconnect().catch(()=>{});});
+ const stop=link.monitor(NUS,RX,data=>{for(const packet of stream.feed(data)){try{// Only accept packets in the negotiated transport for this connection.
+   const body=mi ? (packet[1]===0xab?mi.decrypt(packet):undefined) :
+     crypto ? (packet[0]===0x5a?crypto.decrypt(packet):undefined) :
+     validPlain(packet)?packet.slice(3,-2):undefined;if(body?.[0]===0x21 && body[1]===0x3e && body[2]===0x5c && body[3]===1)powerApproved=true;if(body)requests.receive(body);}catch{/* Bad checksums/replays are ignored; request timeout handles missing valid data. */}}},error=>{requests.cancel(error);void link.disconnect().catch(()=>{});});
  const exchange=(wire:Uint8Array,match:(b:Uint8Array)=>boolean,timeout=1800)=>requests.send(wire,match,timeout);
- const readDirect=async(target:number,reg:number,size:number)=>{const wire=mi?mi.encrypt(Uint8Array.from([target,1,reg,size])):encrypted?crypto!.encrypt(Uint8Array.from([0x3e,target,1,reg,size])):readPacket(target,reg,size);const body=await exchange(wire,b=>encrypted?b.length===size+4 && b[0]===(target===0x20?0x20:0x22) && b[1]===0x3e && b[2]===1 && b[3]===reg:b.length===size+3 && b[0]===(target===0x20?0x23:0x25) && b[1]===1 && b[2]===reg);return body.slice(encrypted?4:3);};
+ const readDirect=async(target:number,reg:number,size:number)=>{const wire=mi?mi.encrypt(Uint8Array.from([target,1,reg,size])):encrypted?crypto!.encrypt(Uint8Array.from([0x3e,target,1,reg,size])):readPacket(target,reg,size);const body=await exchange(wire,b=>matchesReadReply(b,target,reg,size,encrypted));return body.slice(encrypted?4:3);};
  let queue:Promise<unknown>=Promise.resolve();const serialized=<T,>(task:()=>Promise<T>):Promise<T>=>{const run=queue.then(task,task);queue=run.catch(()=>{});return run;};
  const read=(target:number,reg:number,size:number)=>serialized(()=>readDirect(target,reg,size));
  const setLocked=(locked:boolean,allowed?:()=>boolean,maximumKmh?:number,recentSpeed?:()=>boolean)=>serialized(async()=>{
@@ -67,7 +71,14 @@ export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufac
  ctx.phase('Verifying real vehicle telemetry…');const first=await read(0x20,0xb4,16).catch(()=>{throw new Error('Bluetooth authentication completed, but the controller telemetry did not respond. Try again; this firmware may use unsupported telemetry registers.');});const verified=decodeRead(0x23,0xb4,first);if(Number(verified.fields.batteryPercent?.value)>100 || Number(verified.fields.speed?.value)<0 || Number(verified.fields.speed?.value)>55)throw new Error('Vehicle returned unsupported telemetry registers.');ctx.emit(verified);
  let firmware:string|undefined;try{const v=await read(0x20,0x1a,2);firmware=`0x${(v[0]+v[1]*256).toString(16)}`;}catch{/* optional identity register */}
  const uart=mi;
- const shfw=uart && ctx.shfwStorage && isPro2(link.device,serialText) ? createPro2Controls({
+ const pro2=!!uart&&isPro2(link.device,serialText);
+ const inspectBattery=pro2?createBatteryInspection(
+   (target,register,size,active)=>serialized(async()=>{
+     if(!active())throw new Error('Inspection cancelled');
+     return readDirect(target,register,size);
+   }),()=>!closed&&!ctx.signal?.aborted
+ ):undefined;
+ const shfw=uart && ctx.shfwStorage && pro2 ? createPro2Controls({
   serial:serialText,storage:ctx.shfwStorage,
   connected:()=>!closed && !ctx.signal?.aborted,
   serialize:serialized,readOrdinary:readDirect,
@@ -79,9 +90,9 @@ export const XiaomiM365Plugin:VehicleProtocolPlugin={id:'xiaomi-m365-v1',manufac
  const unavailable=new Map<number,number>();let tick=0;
  async function cycle(){if(closed)return;try{const request=scheduledRead(tick++);if(Date.now()-(unavailable.get(request.reg) ?? 0)>=60000){try{const data=await read(request.target,request.reg,request.size);verboseDiagnostic('bluetooth','read-response',{target:request.target,register:request.reg,bytes:Array.from(data)});ctx.emit(decodeRead(request.target===0x20?0x23:0x25,request.reg,data));if(request.reg===0xb4){failures=0;lastControllerResponse=Date.now();}}catch(error){diagnostic('bluetooth','read-failed',{target:request.target,register:request.reg,error:error instanceof Error?error.message:'Read failed'});if(request.reg!==0xb4){if(request.reg!==0xb2)unavailable.set(request.reg,Date.now());}else if(++failures>=5&&Date.now()-lastControllerResponse>=20000){await link.disconnect();return;}}}if(!closed)await radio.poll(tick%10===0);}catch{/* disconnection is owned by bridge */}if(!closed && shfw)void shfw.poll();if(!closed)poll=setTimeout(()=>void cycle(),350);}
  poll=setTimeout(()=>void cycle(),350);
- return {shfw,setProximityMonitoring:mi||encrypted?radio.monitor:undefined,
+ return {shfw,inspectBattery,setProximityMonitoring:mi||encrypted?radio.monitor:undefined,
   setDepartureSampling:radio.departure,requestProximitySample:()=>radio.poll(),
-  identity:{serial:serialText,firmware,model:'Xiaomi M365 family'},capabilities,close,setLocked,refreshTelemetry:async()=>{
+  identity:{serial:serialText,firmware,model:'Xiaomi M365 family'},capabilities:inspectBattery?{...capabilities,batteryInspection:true}:capabilities,close,setLocked,refreshTelemetry:async()=>{
    ctx.emit(decodeRead(0x23,0xb4,await read(0x20,0xb4,16)));
    // Status is a separate register. Missing status must not discard a valid speed.
    if(!closed)try{ctx.emit(decodeRead(0x23,0xb2,await read(0x20,0xb2,2)));}catch{diagnostic('bluetooth','lock-status-unavailable');}

@@ -11,6 +11,14 @@ export function readPacket(target:number,reg:number,size:number){if(![...reads,{
 export function lockPacket(locked:boolean){const body=[4,0x20,3,locked?0x70:0x71,1,0],crc=(body.reduce((n,b)=>n+b,0)^0xffff)&0xffff;return Uint8Array.from([0x55,0xaa,...body,crc&255,crc>>8]);}
 export function validPlain(bytes:Uint8Array){if(bytes.length<8 || bytes[0]!==0x55 || bytes[1]!==0xaa || bytes.length!==bytes[2]+6)return false;const crc=(bytes.slice(2,-2).reduce((n,b)=>n+b,0)^0xffff)&65535;return bytes.at(-2)===(crc&255) && bytes.at(-1)===(crc>>8);}
 export class PacketStream {private buffer:number[]=[];feed(data:Uint8Array){this.buffer.push(...data);if(this.buffer.length>2048)this.buffer=this.buffer.slice(-512);const out:Uint8Array[]=[];while(this.buffer.length>=3){const encrypted=this.buffer[0]===0x5a && this.buffer[1]===0xa5,mi=this.buffer[0]===0x55 && this.buffer[1]===0xab,plain=this.buffer[0]===0x55 && this.buffer[1]===0xaa;if(!encrypted && !plain && !mi){this.buffer.shift();continue;}const size=this.buffer[2]+(mi?16:encrypted?13:6);if(size>256){this.buffer.shift();continue;}if(this.buffer.length<size)break;out.push(Uint8Array.from(this.buffer.splice(0,size)));}return out;}}
+/** Ordinary replies include the sender, read opcode, register and fixed body.
+ * The legacy transport also includes the destination. */
+export function matchesReadReply(body:Uint8Array,target:number,register:number,size:number,legacy:boolean){
+ if(target!==0x20&&target!==0x22)return false;
+ return legacy
+   ? body.length===size+4 && body[0]===target && body[1]===0x3e && body[2]===1 && body[3]===register
+   : body.length===size+3 && body[0]===(target===0x20?0x23:0x25) && body[1]===1 && body[2]===register;
+}
 export function decodeRead(sender:number,reg:number,data:Uint8Array,now=Date.now()):TelemetryUpdate {
  const extensions:Record<string,Reading>={},fields:TelemetryUpdate['fields']={},view=new DataView(data.buffer,data.byteOffset,data.byteLength);
  const put=(m:Metric,value:Reading['value'],source:Reading['source']='vehicle')=>{fields[m]={value,timestamp:now,source,unit:units[m]};};

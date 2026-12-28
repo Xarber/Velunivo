@@ -15,11 +15,11 @@ export function ShfwStatus({hardware,state}:{hardware:Pro2Controls;state:ShfwSta
   const p=usePalette();
   const feedback=state.lightResult==='preserved'?'Always on was already enabled. Your preference was kept.':
     state.lightResult==='restored'?'Light preference restored.':
-    state.lightResult==='released'?'Check both lights. Use the scooter button to switch them off.':undefined;
+    state.lightResult==='released'?'Check both lights. Velunivo can’t verify them. Use the power button to turn them off.':undefined;
   if (state.busy) return <View style={{flexDirection:'row',gap:10,alignItems:'center'}}>
     <ActivityIndicator color={p.accent}/>
     <Text accessibilityLiveRegion="polite" style={{color:p.text,flex:1,fontSize:13}}>
-      {state.busy==='lights'?'Turning on both lights…':state.busy==='restore'?'Restoring light preference…':'Checking scooter settings…'}
+      {state.busy==='lights'?'Requesting both lights…':state.busy==='restore'?'Restoring light preference…':'Checking scooter settings…'}
     </Text>
   </View>;
   return <View style={{gap:8}}>
@@ -56,7 +56,7 @@ export default function ShfwRideControls({vehicleId}:{vehicleId:string}) {
       <Text style={{color:p.muted,fontSize:13}}>{unplugged?'Switching profiles can also change riding mode.':'Unplug the scooter before using these controls.'}</Text>
       <Button title={t('Turn on both lights')} icon="bulb-outline" secondary
         disabled={!usable||!!busy||!unplugged} onPress={()=>void requestRideLights(vehicleId,hardware).catch(()=>{})}/>
-      {!state.lightResult && <Text style={{color:p.muted,fontSize:13}}>Check both lights. Use the scooter button to switch them off.</Text>}
+      {!state.lightResult && <Text style={{color:p.muted,fontSize:13}}>Check both lights. Velunivo can’t verify them. Use the power button to turn them off.</Text>}
     </>}
     {(busy||state.error||state.lightResult||state.recovery) && <ShfwStatus hardware={hardware} state={state}/>}
   </View>;

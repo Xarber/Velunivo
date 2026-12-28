@@ -15,17 +15,17 @@ The existing plugin already uses NUS `6e400001…`, TX `6e400002…`, RX `6e4000
 | Trip distance | Implemented from controller `0xB9` | Existing periodic read. |
 | Controller/frame temperature | Exposed as an extension from `0xB4` | Distinguish frame temperature from motor temperature. |
 | Ride mode | Implemented from controller `0x75` | Physical Pro 2 measured Sports=2, Eco=1, Drive=0. The pasted table disagrees. |
-| Battery cell groups | Implemented in private read-only diagnostic revision 7 | Ten `uint16` groups at BMS `0x40`, 20 bytes, physically observed. Not yet surfaced by production plugin. |
-| BMS remaining capacity | Private diagnostic parser reads BMS `0x31`, 10-byte pack response | A two-byte-only `0x31` interpretation conflicts with this observed protocol. Define whether and how to expose the estimate. |
-| Design/full capacity, BMS version, cycles and charging sessions | Partially present in diagnostic UI or raw reads; production plugin omits them | Map exact BMS registers and response widths on supported firmware. Never expose serial identifiers. |
+| Battery cell groups | On-demand Battery details for authenticated Pro 2, BMS 0x0126 | Ten uint16 cell groups in mV and calculated mean and spread. No continuous polling. |
+| BMS remaining capacity | Estimated charge left, from the 10-byte pack reply | Does not set displayed percentage, range, or health. |
+| Design/full capacity, BMS version, cycles and charging sessions | Available on the same limited inspection | Separate observation times. No serial numbers. |
 | Average speed, separate current/speed/uptime/temperature registers | Candidate `0xBC`, `0xBA`, `0xBB`, `0xBF`, `0xC0` | Not verified on Pro 2. Compare with current telemetry and register documentation. Avoid duplicate polling until verified. |
 | ESC `0xB0` bulk block | Not implemented | Pasted offsets total only 22 of 32 bytes, speed scales are contradictory, and another source labels several registers differently. Require version-specific map and independent captures. |
 | Motor temperature | Not established | Do not relabel frame/controller temperature. Find a verified sensor source. |
 | Raw throttle and brake Hall values / buzzer | Not implemented | Dashboard command `0x64/0x65` observation would require passive capture or documented accessible readings. Never synthesize dashboard traffic or beep during rides. Treat Hall values as sensitive ride telemetry and keep out of ordinary logs. |
-| SHFW active profile | Read-only diagnostic map observes SHFW namespace word `0xB2` | Separate namespace/opcode from ordinary controller `0xB2` lock status and ordinary controller `0x75` mode. Production UI and writes remain outstanding. |
+| SHFW active profile | Authenticated controls landed in 026e9eb | Profile selector in SHFW is distinct from ordinary controller status. |
 | KERS, cruise commands, tail preference | Not supported by current plugin | Candidate ordinary registers `0x7B`–`0x7D` require target/firmware-specific validation. On this Pro 2, the pasted `0x7D` observation remained zero while the owner physically switched both lamps. Do not infer lamp state. |
 | Independent light control | Not established | Owner observed both lights switch together after physical double press. Enabling SHFW Always on headlight briefly turned both on. Revision 7 sustained reads of ordinary `0x7D` and `0xB2` did not distinguish off/on/off. No separate rear or instant Bluetooth command is verified. |
-| SHFW profile settings, controls and write commands | Broad read survey only | Keep local tests separate from production. Require exact firmware match, baseline guard, field-specific masked mutation, serialized exchange, read-back and verified restoration. Never write arbitrary blocks. |
+| SHFW profile settings, controls and write commands | See src/bluetooth/plugins/pro2Controls.ts and 026e9eb | Supported configuration and individual commands use dedicated guards. Other fields and arbitrary writes remain excluded. |
 
 ## Do not implement from this source alone
 
@@ -44,3 +44,22 @@ The owner reports Gemini's claim that ordinary ESC register `0x7D` controls only
 Physical evidence so far shows both lamps can turn on together after briefly enabling the SHFW setting. Sustained ordinary `0x7D` reads stayed zero during one owner-observed off/on/off cycle. That does not rule out transient notifications. No independently authored Bluetooth settings write has been physically tested. Before implementing even a prototype pulse, test on the exact scooter/firmware, compare before/after profile state, verify repeated enable behavior, and ensure the previous per-profile setting is restored exactly. Observe the owner-operated power-button off behavior. Never pulse a profile whose setting was already on without preserving that state.
 
 If a future Velunivo feature uses this technique, describe it accurately as briefly enabling SHFW Always on headlight to request both lamps on. Explain that Velunivo cannot independently verify either lamp, turn them off via this path, or guarantee a physical result. The user must turn the lights off using the scooter power button. This limitation must be visible before enabling and in the control's accessible help. Keep this as a future product requirement, not implemented behavior.
+
+## Battery details, December 28
+
+Vehicles → a paired Pro 2 → Vehicle controls → Battery details. This is a foreground, on-demand inspection. A saved, verified, non-simulated connection, authenticated Xiaomi UART and a Pro 2 identity must all agree. The first six-byte read must match the observed 0x0126 battery controller. This conservative match does not assert universal model support.
+
+The [independent M365 register table](https://github.com/etransport/ninebot-docs/wiki/M365BMS) (also available as a [readable mirror](https://github-wiki-see.page/m/etransport/ninebot-docs/wiki/M365BMS)) describes the fields below. The private revision 7 surveys provided the tested lengths and examples. No code or credentials from other apps are used. Target 0x22, opcode 1, sender 0x25 and matching register, three bytes of response header followed by exactly the requested bytes. Multi-byte words are little endian.
+
+| Start | Bytes | Interpretation and checks |
+| --- | ---: | --- |
+| 0x17 | 6 | Firmware word followed by design and controller-reported full capacity in mAh. Reject zero and sentinel capacities. |
+| 0x31 | 10 | Estimated remaining mAh with valid pack percentage and voltage. At 100% permit up to 1% nominal overshoot, as seen in the archived packets. Do not clamp or infer battery health. |
+| 0x40 | 20 | Ten cell-group mV readings. Reject the entire vector for a missing group or a value outside 1,000–5,500 mV. These are parser bounds, not safety thresholds. The mean is the sum divided by ten. Spread is maximum minus minimum. |
+| 0x1B | 4 | Cumulative full cycles and charging sessions, rejecting unavailable words and preserving a real zero. |
+
+Checksums matched for all 112 private evidence files. Reconstructing the fields consumed by this feature from three archived decoded snapshots reproduced all cell statistics and returned all four groups. This checks parser compatibility only. The new production screen still needs a physical test. Last-value rules, retention and threat boundary are in [Bluetooth](BLUETOOTH.md#on-demand-battery-inspection).
+
+### Lighting limits
+
+The older offline hypothesis above is distinct from the existing 026e9eb implementation. The last three archived revision 7 observations agree on all configuration words and mode. Neither ordinary 0x7D nor 0xB2 had a returning or residual difference. Unchanging observations cannot prove a particular register controls a lamp. Neither is used as proof of illumination. For supported profiles the existing action temporarily requests Always on, normally for 1.5 s, and checks restoration of the preference. It preserves an already-set flag. Restoration does not mean either light changed. Riders must check both lamps and use the physical power button to switch them off. The UI now explains this explicitly. No new scooter writes, commands or firmware operations were introduced.
