@@ -1,6 +1,6 @@
 {
   "name": "velunivo",
-  "version": "2.11.3",
+  "version": "2.11.4",
   "main": "index.js",
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",

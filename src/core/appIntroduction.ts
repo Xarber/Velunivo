@@ -7,6 +7,14 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. You can ride without an account. Sign in to sync your data across devices.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.11.4',items:[
+  {icon:'location-outline',title:'First launch',text:'Finish or skip the welcome tour before Explore asks for your location.'},
+  {icon:'albums-outline',title:'Welcome to Velunivo',text:'Go back a step or check your progress, even in landscape.'},
+  {icon:'globe-outline',title:'Explore',text:'The web app opens its welcome page before downloading the planner.'},
+  {icon:'map-outline',title:'Saved routes',text:'The first three routes appear without loading every saved route.'},
+  {icon:'time-outline',title:'Ride history',text:'Switch tabs without waiting for your ride history to load again.'},
+  {icon:'battery-half-outline',title:'Battery details',text:'On a compatible Pro 2, check charge cycles and compare cell group voltages.'},
+ ]},
  {version:'2.11.3',items:[
   {icon:'bookmarks-outline',title:'Library',text:'Find replay, statistics and trip actions together on each ride card.'},
   {icon:'stats-chart-outline',title:'Ride statistics',text:'Compare periods and see how far you rode on each vehicle.'},
