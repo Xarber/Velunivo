@@ -13,7 +13,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 const web=createRequire(process.cwd()+'/package.json')('react-native-web');
 function renderSpeedPicker(preferredSpeed:'dashboard'|'gps') {
   const sources:Record<string,unknown>={
-    react:React,'react-native':web,'@expo/vector-icons':{Ionicons:()=>null},
+    react:React,'react-native':web,'@expo/vector-icons/Ionicons':()=>null,
     '../bluetooth/react':{useBluetoothPreferences:()=>({preferences:{}})},
     '../bluetooth/preferences':{metricVisible:()=>true},
     '../i18n/core':{t:(x:string)=>x},

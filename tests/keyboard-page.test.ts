@@ -36,7 +36,7 @@ function fixture(OS='ios',isPad=false,reduced=false){
   const modules:Record<string,unknown>={
     react,
     'react-native':{Keyboard:keyboard,Platform:{OS,isPad},KeyboardAvoidingView:'avoid',ScrollView:'scroll',View:'view'},
-    '@expo/vector-icons':{},'./LocalizedText':{},'./ui':{usePalette:()=>({bg:'navy'})},
+    '@expo/vector-icons/Ionicons':()=>null,'./LocalizedText':{},'./ui':{usePalette:()=>({bg:'navy'})},
     './WebMotion':{useReducedMotion:()=>reduced},'../i18n/core':{},
   };
   type Node={type:string|((p:{children:string})=>Node);props:Record<string,unknown>;children:unknown[]};

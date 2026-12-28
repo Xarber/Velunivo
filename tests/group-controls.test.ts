@@ -11,7 +11,7 @@ test('a current group has Leave but no Join button; leaving restores the joining
   if(id.includes('services/store'))return {useStore:()=>({navigationOptions:{groupVoice:false,groupName:'QA Rider'}})};
   if(id.includes('i18n/core'))return {t:(value:string)=>value};if(id.endsWith('/ui'))return {usePalette:()=>({}),styles:{},Button:button,IconButton:button};
   if(id.endsWith('LocalizedText'))return {__esModule:true,default:text};if(id.endsWith('/model'))return {formatGroupCode:(s:string)=>s,riderInitials:()=> 'QA',SHARE_ORIGIN:'https://example.test'};
-  if(id==='expo-router')return {router:{}};if(id==='@expo/vector-icons')return {Ionicons:tag};return {__esModule:true,default:tag};
+  if(id==='expo-router')return {router:{}};if(id==='@expo/vector-icons/Ionicons')return tag;return {__esModule:true,default:tag};
  };
  const context={exports:{},require:dependencies};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/components/GroupRiding.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText,context);
  const Component=(context.exports as {default:React.ComponentType<{active:boolean}>}).default;

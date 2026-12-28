@@ -33,7 +33,7 @@ function settingsFixture(){
         Platform:device,StyleSheet:web.StyleSheet,View:web.View,Switch:collect(switches),
         Alert:{alert:(_title,_text,actions)=>{confirmation=actions;}},
       },
-      '@expo/vector-icons':{Ionicons:()=>null},'../i18n/core':{t:v=>v},
+      '@expo/vector-icons/Ionicons':()=>null,'../i18n/core':{t:v=>v},
       './ui':{styles:{card:{}},usePalette:()=>({dark:true})},
       './LocalizedText':web.Text,'./MotionView':web.View,'./WebMotion':{motionProps:()=>({})},
       './PressMotion':collect(buttons),...deps,
