@@ -36,13 +36,21 @@ function notify(completed=true){
   if(completed)for(const listener of results)listener();
 }
 let shared:{job:Promise<RecordedRide[]>;revision:number}|undefined;
+// A UI snapshot can survive tab changes. Never supply it to sync, backup,
+// repair or a mutating operation. Active and cross-tab events drop it.
+let visible:{rows:RecordedRide[];revision:number}|undefined;
+function invalidateRideView(){visible=undefined;shared=undefined;}
+function presentationRides(){
+  if(visible && visible.revision===revision())return Promise.resolve(visible.rows.slice());
+  return recordedRides();
+}
 function liveRecording(id:string,active:boolean){
   if(active===liveSessions.has(id))return;
-  shared=undefined;
+  invalidateRideView();
   if(active)liveSessions.add(id);else liveSessions.delete(id);
 }
 let pending: Promise<unknown> = Promise.resolve();
-function queue<T>(task: () => Promise<T>): Promise<T> { shared=undefined; const next = pending.then(task, task); pending = next.catch(() => {}); return next; }
+function queue<T>(task: () => Promise<T>): Promise<T> { invalidateRideView(); const next = pending.then(task, task); pending = next.catch(() => {}); return next; }
 async function readIds(): Promise<string[]> { const raw = await AsyncStorage.getItem(indexKey); return raw ? JSON.parse(raw) : []; }
 async function finishSummary(ride:RecordedRide){
   const keys=Array.from({length:ride.chunks},(_,i)=>chunkKey(ride.id,i));
@@ -76,14 +84,17 @@ async function finishSummary(ride:RecordedRide){
 function recordedRides(): Promise<RecordedRide[]> {
   const epoch=revision();
   if(!shared||shared.revision!==epoch){
-    const job=queue(readSummaries);
+    const job=queue(readSummaries).then(({rows,complete})=>{
+      if(complete && shared?.job===job && epoch===revision())visible={rows,revision:epoch};
+      return rows;
+    });
     shared={job,revision:epoch};
     const clear=()=>{if(shared?.job===job)shared=undefined;};
     void job.then(clear,clear);
   }
   return shared.job.then(rows=>rows.slice());
 }
-async function readSummaries():Promise<RecordedRide[]> {
+async function readSummaries() {
   const ids = await readIds(), all: RecordedRide[] = [],known=new Set(ids);for(const id of summaries.keys())if(!known.has(id))summaries.delete(id);
   for (let offset = 0; offset < ids.length; offset += 50) {
     const values = await AsyncStorage.multiGet(ids.slice(offset, offset + 50).map(summaryKey));
@@ -102,7 +113,7 @@ async function readSummaries():Promise<RecordedRide[]> {
       }catch(error){diagnostic('storage','ride-read-error',{message:error instanceof Error?error.message:'Ride could not be read'});} // Preserve damaged records for backup/recovery; other rides stay usable.
     }
   }
-  return all;
+  return {rows:all,complete:all.length===ids.length};
 }
 
 function persistRide(ride: RecordedRide, chunks: { index: number; samples: RideSample[] }[]) {
@@ -144,5 +155,5 @@ function deleteRecordedRide(ride: RecordedRide) { return queue(async () => {
   notify();
 }); }
 
-return { exclusiveRideEdit:queue, subscribeRideResults, liveRecording, recordedRides, persistRide, rideSamples, deleteRecordedRide, saveBatteryUsage, subscribeRides, updateRideLabels };
+return { presentationRides, invalidateRideView, exclusiveRideEdit:queue, subscribeRideResults, liveRecording, recordedRides, persistRide, rideSamples, deleteRecordedRide, saveBatteryUsage, subscribeRides, updateRideLabels };
 }

@@ -25,7 +25,7 @@ import { SavedPlace, Journey, restorePlaces, renameSavedPlace } from '../core/pl
 import { learnedPace, readPaceWindow, RidePace } from '../core/learnedEta';
 import { confidentBluetoothRange, learnedBatteryRange } from '../core/batteryLearning';
 import { RecordedRide } from '../core/recordings';
-import { recordedRides, rideSamples, subscribeRideResults } from './rideHistory';
+import { presentationRides, rideSamples, subscribeRideResults } from './rideHistory';
 interface Store { importDefaultAccountProfile: (profile: AccountProfile, photo?: string) => Promise<void>; places: SavedPlace[]; addPlace: (p: Omit<SavedPlace, 'id'>) => void; deletePlace: (id: string) => void; renamePlace: (id: string, name: string) => void; pendingJourney: Journey | null; requestJourney: (j: Journey | null) => void;  navigationOptions: NavigationOptions; updateNavigationOptions: (p: Partial<NavigationOptions>) => void; profile: Vehicle; vehicles: Vehicle[]; chooseVehicle: (id: string) => void; addVehicle: (kind: Vehicle['kind']) => string | undefined; deleteVehicle: (id: string) => Promise<void>; updateProfile: (p: Partial<Vehicle>, id?: string) => void; vehicleLocked: boolean; lockVehicle: (locked: boolean) => void; routes: Route[]; setRoutes: (r: Route[]) => void; selected: Route | null; select: (r: Route | null) => void; save: (r: Route) => Promise<void>; remove: (id: string) => Promise<void>; ready: boolean; }
 const Context = createContext<Store>(null!);
 export const useStore = () => useContext(Context);
@@ -106,7 +106,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [places,ready]);
   // Restore the persisted garage before applying estimates. Update both values
   // in the same archive callback, avoiding a second provider render per scan.
-  useEffect(()=>ready?observeCollection(recordedRides,notify=>watchHistory(notify,subscribeRideResults),rows=>{
+  useEffect(()=>ready?observeCollection(presentationRides,notify=>watchHistory(notify,subscribeRideResults),rows=>{
     const rides=rows.filter(ride=>ride.status!=='recording');
     setBatteryRides(previous=>stableRides(previous,rides));
     if(!rides.length)return;

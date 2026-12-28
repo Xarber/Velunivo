@@ -5,6 +5,7 @@ import {createRideArchive,type ArchiveStorage} from '../src/core/rideArchive';
 import {learnedPace,measuredPace,readPaceWindow,type RidePace} from '../src/core/learnedEta';
 import {sortVehicles,vehicleUsage} from '../src/core/vehicleUsage';
 import type {RecordedRide,RideSample} from '../src/core/recordings';
+import {restoreReportedBatteries,type LastBattery} from '../src/core/lastBattery';
 import {rideReliability} from '../src/core/rideReliability';
 import {createVehicle,sharingVehicle} from '../src/core/vehicles';
 
@@ -133,4 +134,58 @@ test('pace loading skips transient failures and stops when its vehicle changes',
   assert.equal(reads,4);
   assert.equal((await readPaceWindow(rows,vehicle.id,25,read,cache,()=>false)).length,3);
   assert.equal(reads,6);
+});
+
+test('overview, history and recovered battery share one full read, transfers always refresh',async()=>{
+  const {db,calls}=fixture(305);
+  let epoch=0;
+  const archive=createRideArchive(db,()=>epoch);
+  const copies=await archive.presentationRides();
+  copies.splice(2);
+  assert.equal((await archive.presentationRides()).length,305);
+  assert.deepEqual(calls,{index:1,batches:7});
+  await archive.recordedRides();
+  assert.equal(calls.index,2);
+  epoch++;
+  await archive.presentationRides();
+  assert.equal(calls.index,3);
+  archive.invalidateRideView();
+  await Promise.all([archive.presentationRides(),archive.presentationRides()]);
+  assert.equal(calls.index,4);
+  const edit=archive.updateRideLabels('0',{name:'Park'});
+  assert.equal((await archive.presentationRides())[0].name,'Park');
+  await edit;
+  await archive.deleteRecordedRide(row('0'));
+  assert.equal((await archive.presentationRides()).length,304);
+});
+
+test('an interrupted, stale or partial scan cannot seed the next tab',async()=>{
+  const {db,calls,data}=fixture(2);
+  const a=createRideArchive(db);
+  const previous=a.presentationRides();
+  a.invalidateRideView();
+  await previous;
+  data.delete('ride-summary-v1:1');
+  assert.equal((await a.presentationRides()).length,1);
+  data.set('ride-summary-v1:1',JSON.stringify(row('1',{status:'recording'})));
+  a.liveRecording('1',true);
+  assert.equal((await a.presentationRides())[1].status,'recording');
+  a.liveRecording('1',false);
+  assert.equal((await a.presentationRides())[1].status,'interrupted');
+  assert.equal(calls.index,4);
+});
+
+test('battery recovery uses newest real vehicle reading without displacing fresher values',()=>{
+  const reported=(percent:number,endAt:number,simulated=false)=>row('ride',{
+    bluetooth:{schema:1,pluginId:'meter',simulated,endAt,endBattery:percent,
+    chargedOrInconsistent:false,interrupted:false,interruptions:0},
+  });
+  const values=new Map<string,LastBattery>();
+  const rides=[row('old'),reported(NaN,100),reported(120,500),reported(90,NaN),
+    reported(85,800,true),reported(15,100000000),reported(0,600),reported(1,450)];
+  assert.equal(restoreReportedBatteries(values,rides,1000),true);
+  assert.deepEqual(values.get(vehicle.id),{percent:0,timestamp:600,source:'vehicle'});
+  values.set(vehicle.id,{percent:90,timestamp:900,source:'manual'});
+  assert.equal(restoreReportedBatteries(values,rides,1000),false);
+  assert.equal(values.get(vehicle.id)?.percent,90);
 });

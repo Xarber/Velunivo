@@ -5,7 +5,7 @@ import {type BatteryCurve,consumeEstimatedCharge} from '../core/rideBatteryEstim
 import {observeCollection} from '../core/libraryPreview';
 import {getAppDataRevision,subscribeDataChange} from './dataChange';
 import {useLastBattery} from './lastBattery';
-import {recordedRides,rideSamples,subscribeRideResults} from './rideHistory';
+import {presentationRides,rideSamples,subscribeRideResults} from './rideHistory';
 import {useRideChrome} from './rideLock';
 
 const train=createBatteryTraining(rideSamples);
@@ -28,7 +28,7 @@ export function useRideBatteryEstimate(id:string,meters:number|undefined,now:num
     if(!needed)return;
     const controller=new AbortController();
     const stop=observeCollection(async()=>{
-      const history=await recordedRides();
+      const history=await presentationRides();
       return [await train(id,history,generation,controller.signal)];
     },subscribeRideResults,([curve])=>setTrained({id,generation,curve}),()=>setTrained(undefined));
     return ()=>{controller.abort();stop();};

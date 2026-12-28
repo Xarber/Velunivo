@@ -6,7 +6,7 @@ const archive=createRideArchive(AsyncStorage,rideEditEpoch);
 // A final checkpoint can complete after the screen closes. Invalidate any
 // outstanding ride snapshot even if no label or battery edit was made.
 archive.subscribeRides(()=>noteDataMutation('rides'));
-export const { liveRecording, recordedRides, persistRide, rideSamples, subscribeRides, subscribeRideResults, exclusiveRideEdit } = archive;
+export const { presentationRides, invalidateRideView, liveRecording, recordedRides, persistRide, rideSamples, subscribeRides, subscribeRideResults, exclusiveRideEdit } = archive;
 
 export async function deleteRecordedRide(...args:Parameters<typeof archive.deleteRecordedRide>){
   await archive.deleteRecordedRide(...args);
