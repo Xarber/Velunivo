@@ -43,3 +43,7 @@ Battery state, device identity and pairing secrets stay within the existing auth
 ### Optional local test broker
 
 See [Mac test broker boundaries](features/SCOOTER_BENCH.md#trust-model-and-verification). A fixed-command relay can request a comparison from an already running, owner-controlled process. This introduces a local IPC boundary only. Ship no account, forwarding, server configuration, Bluetooth credential, or LAN listener. Owner-disclosed snapshots are untrusted inputs. Per-request approval, expiry, cancellation and strict output projection limit data exposure. The optional cross-user socket requires administrative preparation outside the app.
+
+### File matching in the build environment
+
+The lockfile shares minimatch 11.0.21, already used in Expo 57, with the two tools requesting the affected 10.x range (Expo fingerprinting and the TypeScript ESLint parser). Node 24 supports this version. Remove the scoped override once the upstream requirements resolve to fixed versions. Verify a fresh `npm ci`, Expo dependency checks, project fingerprint generation, lint, type checks and the Expo export when changing this pin. Run both audits again. A clean dependency scan is limited to the packages and advisory database checked.

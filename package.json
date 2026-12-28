@@ -119,7 +119,8 @@
     },
     "query-string@7": {
       "decode-uri-component": "0.5.1"
-    }
+    },
+    "minimatch@^10.2.2": "11.0.21"
   },
   "license": "AGPL-3.0-only"
 }
