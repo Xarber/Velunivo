@@ -71,3 +71,18 @@ test('missing notes rebuild identically from Git and mismatched or untrusted met
  env.GITHUB_SHA='0'.repeat(40);
  assert.throws(()=>resolve(clone),/checkout mismatch/);
 });
+
+test('only nonpublishing builds can opt into another Apple runner and only the device IPA disables signing',()=>{
+ const workflow=YAML.parse(readFileSync('.github/workflows/release.yml','utf8'));
+ const choice=workflow.on.workflow_dispatch.inputs.apple_runner;
+ assert.equal(choice.default,'xcode-27');
+ assert.deepEqual(choice.options,['xcode-27','macos-26']);
+ for(const job of [workflow.jobs.ios,workflow.jobs['ios-simulator']]){
+  assert.equal(job['runs-on'],"${{ inputs.release_channel == 'artifacts' && inputs.apple_runner == 'macos-26' && 'macos-26' || 'xcode-27' }}");
+  assert.ok(job.steps.some(step=>step.run?.includes('select-xcode.py --allow-stable')));
+ }
+ const build=(name)=>workflow.jobs[name].steps.map(step=>step.run).join('\n').split('\n').find(line=>line.includes('xcodebuild ')&&line.includes('Velunivo.xcworkspace'));
+ assert.match(build('ios'),/CODE_SIGNING_ALLOWED=NO/);
+ assert.match(build('ios-simulator'),/-sdk iphonesimulator/);
+ assert.doesNotMatch(build('ios-simulator'),/CODE_SIGN|PROVISIONING/);
+});

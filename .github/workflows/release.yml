@@ -18,6 +18,11 @@ on:
         type: choice
         default: all
         options: [all, web-android, apple, web, android, ios, ios-simulator]
+      apple_runner:
+        description: 'Artifacts only. Use macOS 26 if the Xcode 27 queue is unavailable.'
+        type: choice
+        default: xcode-27
+        options: [xcode-27, macos-26]
       development_build:
         description: 'Development client (Debug), artifacts only; choose any branch above'
         type: boolean
@@ -278,7 +283,7 @@ jobs:
   ios:
     needs: prepare
     if: contains(fromJSON(needs.prepare.outputs.targets || '[]'), 'ios')
-    runs-on: xcode-27
+    runs-on: ${{ inputs.release_channel == 'artifacts' && inputs.apple_runner == 'macos-26' && 'macos-26' || 'xcode-27' }}
     env:
       CCACHE_DIR: ${{ github.workspace }}/.velunivo-ccache
       CCACHE_MAXSIZE: 2G
@@ -407,7 +412,7 @@ jobs:
   ios-simulator:
     needs: prepare
     if: contains(fromJSON(needs.prepare.outputs.targets || '[]'), 'ios-simulator')
-    runs-on: xcode-27
+    runs-on: ${{ inputs.release_channel == 'artifacts' && inputs.apple_runner == 'macos-26' && 'macos-26' || 'xcode-27' }}
     env:
       EXPO_PUBLIC_CAPTURE_FIXTURES: '1'
       CCACHE_DIR: ${{ github.workspace }}/.velunivo-ccache
@@ -499,9 +504,11 @@ jobs:
             sleep 5
           done
       - run: mkdir -p artifacts
+      # Simulator targets use Xcode's built-in Sign to Run Locally behavior.
+      # Disabling it also strips the simulated app identity needed by Keychain.
       - name: Build Apple Silicon Simulator app
         run: |
-          xcodebuild -workspace ios/Velunivo.xcworkspace -scheme Velunivo -configuration "$([[ "$APP_DEVELOPMENT_BUILD" == '1' ]] && echo Debug || echo Release)" -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/work/simulator" build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CCACHE_DIR="$CCACHE_DIR" CCACHE_MAXSIZE="$CCACHE_MAXSIZE" CCACHE_BASEDIR="$CCACHE_BASEDIR" CCACHE_COMPILERCHECK="$CCACHE_COMPILERCHECK"
+          xcodebuild -workspace ios/Velunivo.xcworkspace -scheme Velunivo -configuration "$([[ "$APP_DEVELOPMENT_BUILD" == '1' ]] && echo Debug || echo Release)" -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/work/simulator" build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CCACHE_DIR="$CCACHE_DIR" CCACHE_MAXSIZE="$CCACHE_MAXSIZE" CCACHE_BASEDIR="$CCACHE_BASEDIR" CCACHE_COMPILERCHECK="$CCACHE_COMPILERCHECK"
           configuration=Release; [[ "$APP_DEVELOPMENT_BUILD" != '1' ]] || configuration=Debug
           cp -R "work/simulator/Build/Products/$configuration-iphonesimulator/Velunivo.app" artifacts/Velunivo-simulator.app
           ditto -c -k --keepParent artifacts/Velunivo-simulator.app artifacts/Velunivo-simulator.app.zip

@@ -2,6 +2,12 @@
 
 No EAS submission and no local SDK downloads. The workflows are ordinary Expo prebuild + Xcode/Gradle builds on GitHub runners.
 
+### Apple testing builds
+
+The normal Apple runner remains `xcode-27`. In a manual **artifacts** run only, choose `apple_runner=macos-26` if GitHub cannot allocate the default pool. The choice applies to device and simulator jobs. Both use the installed Xcode selector and their existing per-Xcode caches. For partial recovery set `artifact_targets` to just the missing job and use the exact same source revision. Push, stable, prerelease and automatic publication workflows ignore the runner override. A successful alternative runner is evidence for its own installed SDK only.
+
+The physical IPA remains unsigned. The Simulator build uses Xcode's standard simulator signing at link time to provide its simulated app identity for secure storage. Do not copy real signing material to CI or manually insert device entitlements into a completed simulator executable. On first install check Settings, including the account card, then verify the simulator log contains no recurring `-34018` errors for Velunivo. A local simulator session cannot verify physical-device Keychain, protected-data availability or hardware-key sign-in.
+
 ## Repository configuration
 
 Actions must be enabled. Workflows have minimum default read permission; publishing jobs request contents write. Do not enable immutable releases for the special `1.0` source-feed container, because its assets are intentionally replaced at a fixed URL. The feed tag is never moved. Published binary releases use immutable version tags; do not reuse a binary version.
