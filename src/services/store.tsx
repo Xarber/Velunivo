@@ -1,3 +1,4 @@
+import {stableRides,initialWrite,readStartupData} from '../core/startupData';
 import { defaultAccountProfile, type AccountProfile } from '../core/accountProfile';
 import {configureDiagnostics} from './diagnostics';
 import {noteEntityEdit} from './entityEdits';
@@ -26,7 +27,12 @@ import { recordedRides, rideSamples, subscribeRideResults } from './rideHistory'
 interface Store { importDefaultAccountProfile: (profile: AccountProfile, photo?: string) => Promise<void>; places: SavedPlace[]; addPlace: (p: Omit<SavedPlace, 'id'>) => void; deletePlace: (id: string) => void; renamePlace: (id: string, name: string) => void; pendingJourney: Journey | null; requestJourney: (j: Journey | null) => void;  navigationOptions: NavigationOptions; updateNavigationOptions: (p: Partial<NavigationOptions>) => void; profile: Vehicle; vehicles: Vehicle[]; chooseVehicle: (id: string) => void; addVehicle: (kind: Vehicle['kind']) => string | undefined; deleteVehicle: (id: string) => Promise<void>; updateProfile: (p: Partial<Vehicle>, id?: string) => void; vehicleLocked: boolean; lockVehicle: (locked: boolean) => void; routes: Route[]; setRoutes: (r: Route[]) => void; selected: Route | null; select: (r: Route | null) => void; saved: Route[]; save: (r: Route) => Promise<void>; remove: (id: string) => Promise<void>; ready: boolean; }
 const Context = createContext<Store>(null!);
 export const useStore = () => useContext(Context);
+// Home, maintenance and prompts need the same completed rows. Keep live
+// checkpoints and full-resolution samples with their existing owners.
+const CompletedRides = createContext<readonly RecordedRide[]>([]);
+export const useCompletedRides = () => useContext(CompletedRides);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const initial=useRef<Partial<Record<'garage'|'navigation'|'places',string|null>>>({});
   const writable=useRef({garage:false,navigation:false,places:false});
   const readable=(raw:string|null)=>{try{if(raw!==null)JSON.parse(raw);return true;}catch{return false;}};
   const [garage, setGarage] = useState(defaultGarage), [routes, setRoutes] = useState<Route[]>([]);
@@ -38,24 +44,62 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const lockVehicle=useCallback((value:boolean)=>{setRideLock(value);setVehicleLocked(value);},[]);
   const [selected, select] = useState<Route | null>(null), [saved, setSaved] = useState<Route[]>([]), [ready, setReady] = useState(false);
   useEffect(()=>{if(ready)configureDiagnostics(navigationOptions.developerMode&&navigationOptions.debugLogs,navigationOptions.verboseDebugLogs);},[ready,navigationOptions.developerMode,navigationOptions.debugLogs,navigationOptions.verboseDebugLogs]);
-  useEffect(() => { (async () => {
-    try {
-      const [p, r, g, n, edits] = await Promise.all([AsyncStorage.getItem('profile-v1'), AsyncStorage.getItem('routes-v1'), AsyncStorage.getItem('vehicles-v1'), AsyncStorage.getItem('navigation-v1'),readSettingEdits()]);
-      writable.current.garage=readable(g);writable.current.navigation=readable(n);const garage = restoreGarage(g, p); const preferences=restorePreferences(n, garage.vehicles.find(v => v.id === garage.activeId) || garage.vehicles[0],edits['navigation.groupVideo']?.configured===true,{preferBikeLanes:edits['navigation.preferBikeLanes']?.configured===true,preferQuietRoads:edits['navigation.preferQuietRoads']?.configured===true}); if (!preferences.showSharingVehicle && garage.activeId === 'sharing-scooter') garage.activeId=garage.vehicles.find(v=>v.id !== 'sharing-scooter')!.id; setGarage(garage);
-      setNavigationOptions(preferences);
-      const rawPlaces=await AsyncStorage.getItem('places-v1');writable.current.places=readable(rawPlaces);setPlaces(restorePlaces(rawPlaces));
-      await loadMapSettings().catch(console.warn);setSaved(await loadSavedRoutes(r).catch(()=>[]));
-    } catch { /* Corrupt local data: keep an empty planner. */ }
-    setReady(true);
-  })(); }, []);
-  useEffect(() => { if (ready && writable.current.garage) AsyncStorage.setItem('vehicles-v1', JSON.stringify(garage)).catch(console.warn); }, [garage, ready]);
-  useEffect(() => { if (ready && writable.current.navigation) AsyncStorage.setItem('navigation-v1', JSON.stringify(navigationOptions)).catch(console.warn); }, [navigationOptions, ready]);
-  useEffect(() => { if (ready && writable.current.places) AsyncStorage.setItem('places-v1', JSON.stringify(places)).catch(console.warn); }, [places, ready]);
+  useEffect(() => {
+    let active=true;
+    async function restore() {
+      try {
+        const [raw, edits, saved] = await Promise.all([
+          readStartupData(AsyncStorage), readSettingEdits(),
+          loadSavedRoutes().catch(()=>[]), loadMapSettings().catch(console.warn),
+        ]);
+        if(!active)return;
+        const garage = restoreGarage(raw.garage, raw.legacyProfile);
+        const vehicle = garage.vehicles.find(v=>v.id===garage.activeId) || garage.vehicles[0];
+        const preferences=restorePreferences(raw.navigation,vehicle,
+          edits['navigation.groupVideo']?.configured===true, {
+            preferBikeLanes:edits['navigation.preferBikeLanes']?.configured===true,
+            preferQuietRoads:edits['navigation.preferQuietRoads']?.configured===true,
+          });
+        if (!preferences.showSharingVehicle && garage.activeId === 'sharing-scooter') {
+          garage.activeId=garage.vehicles.find(v=>v.id !== 'sharing-scooter')!.id;
+        }
+        for(const key of ['garage','navigation','places'] as const) {
+          writable.current[key]=readable(raw[key]);
+          if(writable.current[key])initial.current[key]=raw[key];
+        }
+        setGarage(garage);
+        setNavigationOptions(preferences);
+        setPlaces(restorePlaces(raw.places));
+        setSaved(saved);
+      } catch {
+        // Keep the planner accessible. Never persist defaults over a failed read.
+      } finally {
+        if(active)setReady(true);
+      }
+    }
+    void restore();
+    return ()=>{active=false;};
+  }, []);
+  useEffect(() => {
+    if(!ready||!writable.current.garage)return;
+    const json=initialWrite(initial.current,'garage',garage);
+    if(json!==null)void AsyncStorage.setItem('vehicles-v1',json).catch(console.warn);
+  }, [garage,ready]);
+  useEffect(() => {
+    if(!ready||!writable.current.navigation)return;
+    const json=initialWrite(initial.current,'navigation',navigationOptions);
+    if(json!==null)void AsyncStorage.setItem('navigation-v1',json).catch(console.warn);
+  }, [navigationOptions,ready]);
+  useEffect(() => {
+    if(!ready||!writable.current.places)return;
+    const json=initialWrite(initial.current,'places',places);
+    if(json!==null)void AsyncStorage.setItem('places-v1',json).catch(console.warn);
+  }, [places,ready]);
   // Restore the persisted garage before applying estimates. Update both values
   // in the same archive callback, avoiding a second provider render per scan.
   useEffect(()=>ready?observeCollection(recordedRides,notify=>watchHistory(notify,subscribeRideResults),rows=>{
     const rides=rows.filter(ride=>ride.status!=='recording');
-    setBatteryRides(previous=>previous.length===rides.length&&previous.every((r,i)=>r===rides[i])?previous:rides);
+    setBatteryRides(previous=>stableRides(previous,rides));
     if(!rides.length)return;
     setGarage(current=>{
       let changed=false;
@@ -105,5 +149,5 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return defaults ? { ...current, ...defaults } : current;
     });
   }
-  return <Context.Provider value={{ importDefaultAccountProfile, places, addPlace: p => {const id=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;void noteEntityEdit('place:'+id);editPlaces(v=>[...v,{...p,id}]);}, deletePlace: id => {void noteEntityEdit('place:'+id,true);editPlaces(v=>v.filter(p=>p.id!==id));}, renamePlace: (id,name) => {void noteEntityEdit('place:'+id);editPlaces(v=>renameSavedPlace(v,id,name));}, pendingJourney, requestJourney, navigationOptions, updateNavigationOptions: p => {writable.current.navigation=true;void recordSettingEdits(Object.fromEntries(Object.entries(p).map(([key,value])=>['navigation.'+key,value??null]))).catch(console.warn); if (p.showSharingVehicle === false && garage.activeId === 'sharing-scooter') { if (vehicleLocked) return; editGarage(g => ({...g, activeId:g.vehicles.find(v => v.id !== 'sharing-scooter')?.id || g.activeId})); } setNavigationOptions(v => ({ ...v, ...p })); }, profile, vehicles: orderedVehicles, vehicleLocked, lockVehicle, chooseVehicle: id => !vehicleLocked && editGarage(g => g.vehicles.some(v => v.id === id) ? { ...g, activeId: id } : g), addVehicle: kind => { if (vehicleLocked) return; const v = createVehicle(kind);void noteEntityEdit('vehicle:'+v.id); editGarage(g => ({ ...g, vehicles: [...g.vehicles, v] })); return v.id; }, deleteVehicle: async id => { if(vehicleLocked)return;const next=await removeVehicleAndPairing(garage,id,key=>bluetoothBridge.forget(key));if(next!==garage){await noteEntityEdit('vehicle:'+id,true);editGarage(g=>removeVehicle(g,id));} }, updateProfile: (p, id) => {if(vehicleLocked)return;void noteEntityEdit('vehicle:'+(id||garage.activeId));editGarage(g => ({ ...g, vehicles: g.vehicles.map(v => v.id === (id || g.activeId) ? { ...v, ...p, id: v.id, ...(v.id === 'sharing-scooter' ? {name:'Sharing E-Scooter',photo:null,photos:[],icon:'sharing-scooter',rangeKm:null,batteryWh:undefined} : {}) } : v) }));}, routes, setRoutes, selected, select, saved, save, remove, ready }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ importDefaultAccountProfile, places, addPlace: p => {const id=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;void noteEntityEdit('place:'+id);editPlaces(v=>[...v,{...p,id}]);}, deletePlace: id => {void noteEntityEdit('place:'+id,true);editPlaces(v=>v.filter(p=>p.id!==id));}, renamePlace: (id,name) => {void noteEntityEdit('place:'+id);editPlaces(v=>renameSavedPlace(v,id,name));}, pendingJourney, requestJourney, navigationOptions, updateNavigationOptions: p => {writable.current.navigation=true;void recordSettingEdits(Object.fromEntries(Object.entries(p).map(([key,value])=>['navigation.'+key,value??null]))).catch(console.warn); if (p.showSharingVehicle === false && garage.activeId === 'sharing-scooter') { if (vehicleLocked) return; editGarage(g => ({...g, activeId:g.vehicles.find(v => v.id !== 'sharing-scooter')?.id || g.activeId})); } setNavigationOptions(v => ({ ...v, ...p })); }, profile, vehicles: orderedVehicles, vehicleLocked, lockVehicle, chooseVehicle: id => !vehicleLocked && editGarage(g => g.vehicles.some(v => v.id === id) ? { ...g, activeId: id } : g), addVehicle: kind => { if (vehicleLocked) return; const v = createVehicle(kind);void noteEntityEdit('vehicle:'+v.id); editGarage(g => ({ ...g, vehicles: [...g.vehicles, v] })); return v.id; }, deleteVehicle: async id => { if(vehicleLocked)return;const next=await removeVehicleAndPairing(garage,id,key=>bluetoothBridge.forget(key));if(next!==garage){await noteEntityEdit('vehicle:'+id,true);editGarage(g=>removeVehicle(g,id));} }, updateProfile: (p, id) => {if(vehicleLocked)return;void noteEntityEdit('vehicle:'+(id||garage.activeId));editGarage(g => ({ ...g, vehicles: g.vehicles.map(v => v.id === (id || g.activeId) ? { ...v, ...p, id: v.id, ...(v.id === 'sharing-scooter' ? {name:'Sharing E-Scooter',photo:null,photos:[],icon:'sharing-scooter',rangeKm:null,batteryWh:undefined} : {}) } : v) }));}, routes, setRoutes, selected, select, saved, save, remove, ready }}><CompletedRides.Provider value={batteryRides}>{children}</CompletedRides.Provider></Context.Provider>;
 }

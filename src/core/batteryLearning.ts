@@ -21,7 +21,7 @@ export function learnedBatteryRange(rides: RecordedRide[], vehicle: Pick<Vehicle
   const referenceSpeedKmh=reports.reduce((sum,r)=>sum+r.meters*(r.energy?.movingSpeedKmh ?? Math.min(r.vehicle.maxSpeed,r.vehicle.ridingLimit)*(r.vehicle.cruiseFactor??.78)),0)/meters;
   return { rangeKm: meters / 1000 / percent * 100, count: reports.length,referenceSpeedKmh };
 }
-export function pendingBatteryRide(rides: RecordedRide[]) {
+export function pendingBatteryRide(rides: readonly RecordedRide[]) {
   return rides.find(r => ['finished','arrived','interrupted'].includes(r.status) && !r.bluetoothConnected && !r.bluetooth?.connected && !(r.bluetooth && !r.bluetooth.simulated) && r.batteryFeedback === 'pending' && canAskBatteryUsage(r.vehicle, true) && r.samples >= 2);
 }
 

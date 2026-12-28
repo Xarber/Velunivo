@@ -1,6 +1,6 @@
 import { Vehicle } from './types';
 import { RecordedRide } from './recordings';
-export function vehicleUsage(rides: RecordedRide[], id: string) {
+export function vehicleUsage(rides: readonly RecordedRide[], id: string) {
  const completed=rides.filter(r=>r.vehicle.id===id && r.status!=='recording' && r.meters>=15);
  return {rides:completed.length, meters:completed.reduce((sum,r)=>sum+r.meters,0)};
 }

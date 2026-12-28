@@ -21,7 +21,7 @@ export function useCollection<T>(
 export function watchHistory(refresh:()=>void,subscribe=subscribeRides){
   const stop=subscribe(refresh);
   const app=AppState.addEventListener('change',state=>{if(state==='active')refresh();});
-  const changed=(event:StorageEvent)=>{if(event.key?.startsWith('ride-'))refresh();};
+  const changed=(event:StorageEvent)=>{if(event.key===null||event.key==='ride-history-ids-v1'||event.key.startsWith('ride-summary-v1:'))refresh();};
   if(Platform.OS==='web')window.addEventListener('storage',changed);
   return ()=>{
     stop();
