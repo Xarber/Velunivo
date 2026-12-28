@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React, {useCallback, useContext, useEffect, useRef, useState} from 'react';
-import {AppState, Modal, Platform, ScrollView, View, useWindowDimensions} from 'react-native';
+import {useForeground} from '../services/useForeground';
+import {Modal, Platform, ScrollView, View, useWindowDimensions} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {router, useGlobalSearchParams, usePathname} from 'expo-router';
@@ -200,7 +201,7 @@ export default function AppIntroduction({children}: {children: React.ReactNode})
   const launch = useContext(LaunchContext);
   const path = usePathname();
   const params = useGlobalSearchParams();
-  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  const foreground = useForeground();
   const [manual, setManual] = useState<IntroductionKind | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -217,20 +218,13 @@ export default function AppIntroduction({children}: {children: React.ReactNode})
       releaseHighlights.some((item) => item.version === APP_VERSION && item.items.length));
   const present = ready && !vehicleLocked && usable;
   const [shown, setShown] = useState<IntroductionKind | null>(null);
-  useEffect(() => {
-    const listener = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
-    setForeground(AppState.currentState === 'active');
-    return () => listener.remove();
-  }, []);
   useEffect(() => subscribeIntroduction(setManual), []);
   useEffect(() => {
-    if (!manual && !home && shown && !closing) {
-      setShown(null);
-      return;
-    }
-    if (!present || !kind || !foreground || closing || shown) return;
-    setShown(kind);
-  }, [present, kind, foreground, closing, shown, manual, home]);
+    if (!present || !kind || !foreground || closing || shown === kind) return;
+    // Wait for the active screen to commit, especially after an incoming link.
+    const frame = requestAnimationFrame(() => setShown(kind));
+    return () => cancelAnimationFrame(frame);
+  }, [present, kind, foreground, closing, shown]);
   const closed = useCallback(() => {
     setDismissed(true);
     setClosing(false);
@@ -256,9 +250,9 @@ export default function AppIntroduction({children}: {children: React.ReactNode})
     else closed();
   }
   return (
-    <PreviewContext.Provider value={ready && !present && !shown && !closing}>
+    <PreviewContext.Provider value={ready && !present && !closing}>
       {children}
-      {shown && !vehicleLocked && (
+      {shown && shown === kind && present && (
         <Modal
           supportedOrientations={['portrait', 'portrait-upside-down', 'landscape-left', 'landscape-right']}
           visible={!closing}
