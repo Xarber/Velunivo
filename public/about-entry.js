@@ -39,8 +39,8 @@ async function nativeDownloads() {
       link.href = file.url;
       const size = (file.size / 1000000).toLocaleString(undefined, {maximumFractionDigits:1});
       link.querySelector('small').textContent = 'v' + release.version + ' · ' + size + ' MB';
-      const label = link.dataset.package === 'ios' ? 'iPhone and iPad, unsigned IPA' : 'Android APK';
-      link.setAttribute('aria-label', 'Download ' + label + ', version ' + release.version + ', ' + size + ' MB');
+      // Keep the link's accessible name in sync with its visible platform, size and format.
+      link.setAttribute('aria-description', 'Download Velunivo');
       link.hidden = false;
       count++;
     }

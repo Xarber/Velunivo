@@ -36,7 +36,12 @@ function Welcome({dismiss}: {dismiss: () => void}) {
     <View style={{gap: compact ? 8 : 14, alignSelf: 'center', width: '100%', maxWidth: 500}}>
       <View
         accessible
-        accessibilityLabel={progress}
+        accessibilityRole="progressbar"
+        accessibilityLabel={t('Welcome to Velunivo')}
+        aria-valuemin={1}
+        aria-valuemax={welcomePages.length}
+        aria-valuenow={page + 1}
+        aria-valuetext={progress}
         accessibilityLiveRegion="polite"
         style={{alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6}}
       >

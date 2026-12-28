@@ -20,6 +20,8 @@ The stack and automatic recording worker stay mounted. On a regular home launch,
 
 To reproduce the earlier conflict, install on an empty phone simulator, launch normally and watch for a location sheet covering the first page. With this fix the tour should be interactive first. Terminate before dismissing, relaunch, skip or complete the tour, grant or deny permission, then relaunch and verify the app opens normally. Repeat with a short landscape window, a screen reader and Reduce Motion. The simulator cannot stand in for all physical device launch or background conditions.
 
+The tour announces its current step and the total through a named progress bar. On the web landing page, each package link takes its accessible name from the visible platform, version, size and format so spoken commands can refer to the displayed label.
+
 ## Web entry and offline loading
 
 The production export passes index.html through scripts/entry-shell.mjs. Its small inline browser entry uses the same webEntryTarget routing and one-key compatibility read as Expo. A new visitor can browse, install or follow a download link before mounting React or touching the app's account and data stores. The generated document keeps the original deferred Expo scripts in a template. A returning visitor, application route or Open App action starts them in order. The frame stays visible until React signals readiness. A failed transfer provides a retry link. A second tap cannot boot the app twice.

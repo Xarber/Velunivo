@@ -130,13 +130,34 @@ async function visit(theme, mode) {
       console.log('Direct links, virtualized archive and gated, version-specific developer notes passed');
       return;
     }
+    const packages = [['ios', 'iPhone & iPad', 'ipa'], ['android', 'Android', 'apk']];
+    await page.route('**/api/releases/latest', (route) =>
+      route.fulfill({
+        json: {
+          version: '1.0.2',
+          downloads: packages.map(([platform, , format]) => ({
+            platform,
+            size: 2000000,
+            url: 'https://github.com/Xarber/Velunivo/releases/download/v1.0.2/Velunivo.' + format,
+          })),
+        },
+      })
+    );
     await go('/');
-    const enter = page.frameLocator('iframe[src*="about.html"]').locator('[data-open-app]').first();
+    const landing = page.frameLocator('iframe[src*="about.html"]');
+    for (const [, name, format] of packages) {
+      const link = landing.getByRole('link', {name: new RegExp(name + '.*v1\\.0\\.2.*2 MB.*' + format, 'i')});
+      await link.waitFor({timeout: 7000});
+    }
+    const enter = landing.locator('[data-open-app]').first();
     await enter.waitFor();
     assert.equal(await requests(), 0);
     assert.equal(await page.locator('script[src*="/_expo/static/js/web/index-"]').count(), 0);
     await enter.click();
     await capture('welcome', skip);
+    const progress = page.getByRole('progressbar', {name: 'Welcome to Velunivo'});
+    assert.equal(await progress.getAttribute('aria-valuenow'), '1');
+    assert.equal(await progress.getAttribute('aria-valuetext'), 'Step 1 of 4');
     assert.equal(await requests(), 0);
     assert.equal((await flags())[0], 'pending');
     await page.reload({waitUntil: 'domcontentloaded'});
@@ -144,6 +165,8 @@ async function visit(theme, mode) {
     assert.equal(await requests(), 0);
     await button('Continue').press('Enter');
     await page.getByText('Make it your ride', {exact: true}).waitFor();
+    assert.equal(await progress.getAttribute('aria-valuenow'), '2');
+    assert.equal(await progress.getAttribute('aria-valuetext'), 'Step 2 of 4');
     await button('Back').click();
     await page.getByText('Welcome to Velunivo', {exact: true}).waitFor();
     await page.setViewportSize({width: 740, height: 340});
