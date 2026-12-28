@@ -68,3 +68,7 @@ The isolated controlLab.ts module compares hypothetical single-field changes and
 Run node scripts/m365-inspection/updates.mjs 4.3.1 80 3.12.4 to check Utility metadata and the recent public announcements for explicit SHFW 3 releases. Versions are compared locally. Recent announcements are incomplete, so the checker never declares scooter compatibility or offers packages. A missing result means unknown.
 
 Use compareLights in scripts/m365-inspection/lightComparison.ts for three time-ordered stationary snapshots with confirmed physical states (off, on, off). It separately reports configuration and mode equality, controller bits that changed and returned, and differences remaining after restoration. Missing controller words or incomplete configuration coverage invalidate the comparison. The function cannot verify physical lights or distinguish two lamps toggled together.
+
+## Comparison exports
+
+Current revision 7 downloads add a random captureSession per successful connection and an increasing captureOrder. Ordinary local inspection still works with no comparison service. Only new exports from one session can be selected in the optional [Mac comparison runner](features/SCOOTER_BENCH.md). Keep exports private. No SSH, pairing or remote writes are enabled by this feature.

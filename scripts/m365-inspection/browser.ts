@@ -16,6 +16,9 @@ const consent = document.getElementById('registration') as HTMLInputElement;
 let link: BLELink | undefined, uart: MiUART | undefined, abort: AbortController | undefined;
 let result: InspectionResult | undefined;
 let generation = 0;
+// Ephemeral only. A second connection can never complete an earlier comparison.
+let captureSession = '', captureOrder = 0;
+let savedSession = '', savedOrder = 0;
 const message = (text: string) => {status.textContent = text;};
 const failure = (error: unknown) => message(error instanceof VehicleApprovalRequiredError
   ? 'Physical approval needed. Toggle the headlight once while disconnected, then immediately use Connect scooter and select it again. This probe does not reconnect automatically.'
@@ -53,6 +56,7 @@ connect.onclick = () => {
         random: length => crypto.getRandomValues(new Uint8Array(length))});
       if (attempt !== generation || controller.signal.aborted) return;
       uart = authenticated;
+      captureSession = crypto.randomUUID(); captureOrder = 0;
       read.disabled = false;
       message('Authenticated. Ready for allowlisted read-only inspection.');
     } catch (error) {if (attempt !== generation) return; await close(); failure(error);}
@@ -67,6 +71,7 @@ read.onclick = () => {
   message('Reading telemetry, profiles, global settings and battery diagnostics…');
   void inspectMiSession(currentLink, currentUART, signal).then(snapshot => {
     if (attempt !== generation || signal.aborted) return;
+    savedSession = captureSession; savedOrder = ++captureOrder;
     result = snapshot; output.textContent = JSON.stringify(snapshot, null, 2);
     download.disabled = false;
     message(`Read complete: ${Object.keys(snapshot.blocks).length}/${Object.keys(inspectionReads).length} blocks, ${Object.keys(snapshot.battery).length}/5 battery responses, ${snapshot.retries.length} retries. ${snapshot.configuration ? "Candidate settings require comparison." : "Configuration incomplete, inconsistent or unfamiliar."} This is not a restorable backup.`);
@@ -75,7 +80,7 @@ read.onclick = () => {
 disconnect.onclick = () => {void close().then(() => message('Disconnected. Pairing token remains in memory until this tab closes.'));};
 download.onclick = () => {
   if (!result) return;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
+  const url = URL.createObjectURL(new Blob([JSON.stringify({...result, captureSession:savedSession, captureOrder:savedOrder}, null, 2)], {type: 'application/json'}));
   const a = document.createElement('a'); a.href = url; a.download = `velunivo-readonly-${Date.now()}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };

@@ -39,3 +39,7 @@ For compressed ride uploads, enforce both the input bound and a 768 KiB per-bloc
 ### Battery inspection
 
 Battery state, device identity and pairing secrets stay within the existing authenticated connection. The control page can request one fixed inspection, never choose bytes, device addresses or opcodes. Session substitution, malformed or delayed replies and sensor disagreement are treated as invalid data. The transport now accepts only its negotiated packet family. Both active screen and verified connection are rechecked at dequeue. No retention beyond the page, additional permissions or server requests. A misleading value from an already trusted controller remains possible. Values do not authorize actions or supply battery health diagnoses. See tests/pro2-battery.test.ts for parser, freshness and cancellation checks.
+
+### Optional local test broker
+
+See [Mac test broker boundaries](features/SCOOTER_BENCH.md#trust-model-and-verification). A fixed-command relay can request a comparison from an already running, owner-controlled process. This introduces a local IPC boundary only. Ship no account, forwarding, server configuration, Bluetooth credential, or LAN listener. Owner-disclosed snapshots are untrusted inputs. Per-request approval, expiry, cancellation and strict output projection limit data exposure. The optional cross-user socket requires administrative preparation outside the app.

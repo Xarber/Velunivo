@@ -90,6 +90,8 @@
     "web:preview": "node scripts/generate-pwa.mjs && expo export --platform web --output-dir dist && node scripts/build-pwa.mjs dist && python3 scripts/serve-web.py",
     "brand:generate": "node scripts/generate-brand.mjs",
     "pwa:generate": "node scripts/generate-pwa.mjs",
+    "scooter:inspect": "node scripts/inspect-m365.mjs",
+    "scooter:bench": "node --import tsx scripts/m365-inspection/bench/host.ts",
     "server:peer": "tsx server/peer.ts",
     "serve:web": "tsx server/start-web.ts",
     "dev": "EXPO_NO_METRO_LAZY=1 expo start --dev-client --lan --port 8081"

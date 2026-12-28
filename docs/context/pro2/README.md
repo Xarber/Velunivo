@@ -34,7 +34,7 @@ Resume VN-PRO2-05 in [ACTIVE_TASKS](../../ACTIVE_TASKS.md) when usage permits. T
 The owner says the newly pasted protocol note came from Gemini's quick web search and may be wrong. Keep it as a lead. Do not make its registers or frame samples authoritative. The owner separately reports Gemini's interpretation that ordinary `0x7D` is only an always-on headlight preference, plus a proposed ~one-second pulse of the per-profile SHFW Always on headlight setting to light both lamps, followed by restoring the original setting. This is unverified. If later confirmed and considered for Velunivo, disclose that Bluetooth cannot independently verify or switch the lights off and that the scooter power button is needed for off. No test writes were made. See VN-PRO2-09 and docs/PRO2_TELEMETRY_REQUIREMENTS.md.
 
 
-## Friend-assisted development and SSH test runner (planned)
+## Friend-assisted development and SSH test runner (December 20 plan)
 
 The friend can do code and protocol research on their own laptop using this source snapshot, with simulated BLE replies. That can cover framing, authentication-state handling, decoders, retry/reporting logic and offline schedules. It cannot prove a real command changed the scooter.
 
@@ -43,6 +43,10 @@ For a real Bluetooth trial the test process and BLE radio need to run on the Mac
 Claude account access is not part of this design. Do not request or pass another person's sign-in. Have them inspect their own Claude feature/support information separately. No remote-access, SSH, Bluetooth or scooter changes have been made.
 
 
-## Owner conversation bridge for remote test agent (planned)
+## Owner conversation bridge for remote test agent (December 20 plan)
 
 Add an AppleScript-based local notification channel so the owner sees what the test agent needs while the model chat is inaccessible. Pair it with a local, simple way to respond (small menu-bar/window UI, or an owner-controlled terminal reply prompt forwarded via authenticated local IPC). Remote Claude should receive only the structured reply, not credentials or unrelated desktop data. Every question should name the scooter step, current mode/configuration impact, and timeout. Include fixed responses where suitable (ready, completed, not completed, cancel); arbitrary typed text is data and must never become AppleScript, shell or BLE input. Include a stop control, queueing, response correlation IDs, expiry and recovery after disconnect. Keep future physical-write confirmation separate from notifications. Test macOS notification permissions and how AppleScript behaves when the runner is SSH-launched versus in the logged-in user session. Ask only for permissions the chosen mechanism needs. No AppleScript, notification, SSH or scooter setting has been executed or changed yet.
+
+### December 28 follow-up
+
+The [local comparison runner](../../features/SCOOTER_BENCH.md) implements a restricted owner-mediated handoff with no radio or write access, plus mock owner and Unix socket tests. The older control-lab write and lighting trials remain isolated and blocked on explicit physical access. No SSH account or permissions were changed. The read-only indicator checks and actual limits are summarized in [the telemetry review](../../PRO2_TELEMETRY_REQUIREMENTS.md).
