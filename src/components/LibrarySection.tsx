@@ -16,7 +16,8 @@ import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import RideInsights from '../components/RideInsights';
 import LibraryTrip from './LibraryTrip';
-import {useRideSummaries} from '../services/useCollection';
+import {useCollection,useRideSummaries} from '../services/useCollection';
+import {loadSavedRoutes,subscribeRoutes} from '../services/routeLibrary';
 import { pickTrack, shareTrack, shareRideData } from '../services/files';
 import { RecordedRide } from '../core/recordings';
 import { rideSamples, deleteRecordedRide } from '../services/rideHistory';
@@ -30,12 +31,14 @@ import type {SavedPlace} from '../core/places';
 export default function Library({ section }: { section: string }) {
   const {preferences:bluetoothPreferences}=useBluetoothPreferences();
   const offlineEnabled=!!downloadStyle();
-  const p = usePalette(), { saved, save, ready, vehicleLocked, selected, select, setRoutes, remove, profile, navigationOptions, places, addPlace, deletePlace, renamePlace, requestJourney } = useStore();
+  const p = usePalette(), { save, ready, vehicleLocked, selected, select, setRoutes, remove, profile, navigationOptions, places, addPlace, deletePlace, renamePlace, requestJourney } = useStore();
   const [regions, setRegions] = useState<PackView[]>([]), [error, setError] = useState(''), [busy, setBusy] = useState(false),[downloadProgress,setDownloadProgress]=useState<number|null>(null);
   const placeNaming=useRef(0);
   const [placeMap,setPlaceMap]=useState(false), [rename,setRename]=useState<{id:string;name:string}|null>(null);
   const [placeName, setPlaceName] = useState(''), [address, setAddress] = useState(''), [placePoint, setPlacePoint] = useState<Coord | null>(null);
   const {items:history,failed,loaded}=useRideSummaries(section==='rides');
+  const routeList=useCollection(loadSavedRoutes,subscribeRoutes,ready&&section==='routes');
+  const saved=routeList.items;
   const attached = useRef<string[]>([]), mounted = useRef(true);
   const refresh = useCallback(async () => {
     const all = await packs(); if (!mounted.current) return; setRegions(all);
@@ -102,7 +105,9 @@ export default function Library({ section }: { section: string }) {
         !history.length ? <Text style={{color:p.muted}}>Future GPS rides appear here when Record Rides is enabled in Settings. Simulations are never recorded.</Text> : null}
       {!!history.length && <RideInsights rides={history} unit={navigationOptions.unit}/>}
     </>}
-    {section==='routes' && ready && !saved.length && <Text style={{color:p.muted}}>Import a GPX or save a planned route from Explore.</Text>}
+    {section==='routes' && (routeList.failed ? <Text accessibilityRole="alert" style={{color:p.text}}>Library could not be loaded.</Text> :
+      !routeList.loaded ? <ActivityIndicator color={p.accent}/> :
+      !saved.length ? <Text style={{color:p.muted}}>Import a GPX or save a planned route from Explore.</Text> : null)}
     {section === 'routes' && <Button title={t("Import GPX to Library")} icon="add-outline" secondary disabled={!ready} onPress={() => void run(async () => { const r = await pickTrack(); if (r) await save(r); })} />}
     </View>} ListFooterComponent={<View style={{ gap: 18 }}>{section === 'maps' && <><Button title={t('Download a map area')} icon="scan-outline" secondary disabled={vehicleLocked} onPress={()=>router.push('/offline/download-area')}/>
     <OfflineRoutingControls />

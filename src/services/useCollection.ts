@@ -8,7 +8,13 @@ import {recordedRides,subscribeRides} from './rideHistory';
 export function useCollection<T>(
   read:()=>Promise<T[]>,subscribe:(notify:()=>void)=>()=>void,enabled=true,
 ){
-  const [data,setData]=useState<{items:T[];loaded:boolean;failed:boolean}>({items:[],loaded:false,failed:false});
+  return useFocusedResource<T[]>([],read,subscribe,enabled);
+}
+
+export function useFocusedResource<T>(
+  initial:T,read:()=>Promise<T>,subscribe:(notify:()=>void)=>()=>void,enabled=true,
+){
+  const [data,setData]=useState<{items:T;loaded:boolean;failed:boolean}>({items:initial,loaded:false,failed:false});
   useFocusEffect(useCallback(()=>{
     if(!enabled)return;
     return observeCollection(read,subscribe,

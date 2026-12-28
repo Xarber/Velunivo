@@ -17,7 +17,8 @@ import {languageTag,t} from '../../../i18n/core';
 import {subscribeMapDownloads} from '../../../services/mapDownloads';
 import {savedMemories,subscribeMemories} from '../../../services/memories';
 import {packs} from '../../../services/offline';
-import {useCollection,useRideSummaries} from '../../../services/useCollection';
+import {loadRoutePreviews,subscribeRoutes} from '../../../services/routeLibrary';
+import {useCollection,useFocusedResource,useRideSummaries} from '../../../services/useCollection';
 import {useSampleData} from '../../../services/sampleData';
 import {useStore} from '../../../services/store';
 
@@ -33,9 +34,11 @@ type Key=Section['key'];
 
 export default function Library(){
   const p=usePalette();
-  const {places,saved,ready,vehicleLocked,setRoutes,select,requestJourney,navigationOptions:n}=useStore();
+  const {places,ready,vehicleLocked,setRoutes,select,requestJourney,navigationOptions:n}=useStore();
   const {enabled}=useSampleData();
   const rides=useRideSummaries();
+  const routeList=useFocusedResource({routes:[],count:0},loadRoutePreviews,subscribeRoutes,ready);
+  const saved=routeList.items.routes;
   const memories=useCollection(savedMemories,subscribeMemories);
   const regions=useCollection(packs,subscribeMapDownloads);
   const [width,setWidth]=useState(0);
@@ -45,9 +48,9 @@ export default function Library(){
   })),[saved]);
   const allMemories=enabled?[...memories.items,...sampleMemories]:memories.items;
   const allMaps=enabled?[...regions.items,...sampleMaps]:regions.items;
-  const count:Record<Key,number>={places:places.length,routes:saved.length,rides:rides.items.length,
+  const count:Record<Key,number>={places:places.length,routes:routeList.items.count,rides:rides.items.length,
     memories:allMemories.length,maps:allMaps.length};
-  const availability={places:{loaded:ready,failed:false},routes:{loaded:ready,failed:false},rides,memories,maps:regions};
+  const availability={places:{loaded:ready,failed:false},routes:routeList,rides,memories,maps:regions};
   const open=(key:Key)=>router.push(`/offline/${key}`);
   const sampleLabel=(id:string)=>id.startsWith('sample-')?t('Sample')+' · ':'';
 

@@ -31,8 +31,8 @@ export function memoryTrack(memory:RideMemory,rides:RecordedRide[]) {
 /** One reader per data source while focused. Bursts during a read queue
  * one final read. Do not publish a stale result after invalidation or blur. */
 export function observeCollection<T>(
-  read:()=>Promise<T[]>,subscribe:(notify:()=>void)=>()=>void,
-  publish:(items:T[])=>void,failed:()=>void,
+  read:()=>Promise<T>,subscribe:(notify:()=>void)=>()=>void,
+  publish:(items:T)=>void,failed:()=>void,
 ){
   let active=true,reading=false,dirty=false;
   async function refresh(){
