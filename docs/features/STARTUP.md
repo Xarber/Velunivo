@@ -45,3 +45,7 @@ When a ride is finalized or repaired, `src/core/rideArchive.ts` adds optional `e
 ## Diagnosing an interrupted launch
 
 The JS runtime remembers one elapsed millisecond value per startup milestone. The diagnostic module loads before Expo Router. A value measures time from JS initialization, **not** from the OS starting the process. Debug logs must be explicitly enabled to write these timings. Enabling them during the same session includes the elapsed milestones already reached in the debug-enabled event. Later milestones emit `performance / first-launch-step` once. The event names distinguish the store becoming ready, the automatic presentation being requested/shown and dismissed, the permission call returning, watch registration and the first map-ready callback. They never include the permission choice, coordinates, route or user identity. A dismiss fallback indicates that the native dismissal callback was delayed or missing. Nothing is uploaded. An absent event alone does not establish a crash. A crash before opting in can still require the OS crash report.
+
+### Introduction controls
+
+The brand and labeled Skip tour action stay above the four pages. From page two onward, a visible Back action accompanies Continue. The bottom controls stack if scaled text makes two columns too tight and join the scroll area when a short screen would otherwise hide the content. The last page explains local use and the choice to sign in for sync. The web and native presentations retain their own screenshots. These changes do not reset an existing acknowledgment.

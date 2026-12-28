@@ -15,7 +15,8 @@ import {useStore} from '../services/store';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
 import {BrandIcon} from './Brand';
-import {Button, IconButton, styles, usePalette} from './ui';
+import {Button, styles, usePalette} from './ui';
+import PressMotion from './PressMotion';
 import {useReducedMotion} from './WebMotion';
 import MotionView from './MotionView';
 import TourDevice from './TourDevice';
@@ -32,7 +33,7 @@ function Welcome({dismiss}: {dismiss: () => void}) {
     .replace('{step}', String(page + 1))
     .replace('{total}', String(welcomePages.length));
   const actions = (
-    <View style={{gap: compact ? 8 : 14}}>
+    <View style={{gap: compact ? 8 : 14, alignSelf: 'center', width: '100%', maxWidth: 500}}>
       <View
         accessible
         accessibilityLabel={progress}
@@ -51,9 +52,13 @@ function Welcome({dismiss}: {dismiss: () => void}) {
           />
         ))}
       </View>
-      <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-        {page > 0 && <IconButton icon="chevron-back" label={t('Back')} onPress={() => setPage(page - 1)} />}
-        <View style={{flex: 1}}>
+      <View style={{flexDirection: width / fontScale < 285 ? 'column' : 'row', gap: 10}}>
+        {page > 0 && (
+          <View style={width / fontScale < 285 ? undefined : {flexShrink: 1, maxWidth: '45%'}}>
+            <Button secondary title="Back" icon="chevron-back" onPress={() => setPage(page - 1)} />
+          </View>
+        )}
+        <View style={width / fontScale < 285 ? undefined : {flex: 1}}>
           <Button
             title={final ? 'Let’s ride' : 'Continue'}
             icon="arrow-forward-outline"
@@ -63,7 +68,7 @@ function Welcome({dismiss}: {dismiss: () => void}) {
       </View>
     </View>
   );
-  const inline = height < 310 || fontScale > 1.7;
+  const inline = height < 310 || fontScale > 1.7 || (width / fontScale < 285 && compact);
   return (
     <View
       style={{
@@ -84,7 +89,25 @@ function Welcome({dismiss}: {dismiss: () => void}) {
         }}
       >
         <BrandIcon size={compact ? 32 : 40} />
-        <IconButton label={t('Skip tour')} icon="close" onPress={dismiss} />
+        <PressMotion
+          accessibilityRole="button"
+          accessibilityLabel={t('Skip tour')}
+          onPress={dismiss}
+          style={({pressed}) => ({
+            flexShrink: 1,
+            minHeight: 44,
+            minWidth: 44,
+            paddingHorizontal: 10,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: 18,
+            backgroundColor: pressed ? p.line : 'transparent',
+          })}
+        >
+          <Text style={{color: p.accent, fontSize: 16, fontWeight: '600', textAlign: 'right'}}>
+            Skip tour
+          </Text>
+        </PressMotion>
       </View>
       <ScrollView
         key={page}
@@ -265,6 +288,7 @@ export default function AppIntroduction({children}: {children: React.ReactNode})
         <Modal
           supportedOrientations={['portrait', 'portrait-upside-down', 'landscape-left', 'landscape-right']}
           visible={!closing}
+          accessibilityViewIsModal
           presentationStyle={shown === 'welcome' ? 'fullScreen' : 'overFullScreen'}
           transparent={shown !== 'welcome'}
           animationType={reduced ? 'none' : 'fade'}

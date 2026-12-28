@@ -4,7 +4,7 @@ export const welcomePages=[
  {icon:'navigate-outline',title:'Welcome to Velunivo',text:'Compare bicycle and road routes, with travel times tailored to your vehicle.'},
  {icon:'bicycle-outline',title:'Make it your ride',text:'Choose your vehicle and riding limit. Connect a supported personal vehicle for live battery and speed.'},
  {icon:'recording-outline',title:'Ride your way',text:'Follow directions, or record a trip without a destination. Your Library keeps places, routes and rides.'},
- {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. Your records stay on your device until you export or share them.'},
+ {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. You can ride without an account. Sign in to sync your data across devices.'},
 ] as const;
 export const releaseDetails=[
  {version:'2.11.3',items:[
