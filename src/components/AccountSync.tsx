@@ -1,3 +1,5 @@
+import { accountAvailability } from '../core/accountAvailability';
+import { ActionRow, RowGroup } from './InsetRows';
 import TrackedVehicleSettings from './TrackedVehicleSettings';
 import {activateTracking} from '../services/trackedPreferences';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -33,39 +35,41 @@ export default function AccountSync({ mode = 'details' }: { mode?: 'entry' | 'de
   const [records, setRecords] = useState<Partial<{ [K in Category]: SummaryRecord | null }>>({});
   const [preferences, setPreferences] = useState<Partial<{ [K in Category]: string | null }>>({});
   const [pendingSignIn, setPendingSignIn] = useState(false);
-  const checkSignIn = useRef<(pollOnly?: boolean) => Promise<void>>(undefined);
+  const availability = useRef<ReturnType<typeof accountAvailability>>(undefined);
+  const [unavailable, setUnavailable] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [accountPhoto, setAccountPhoto] = useState<{ binding: string; uri: string }>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(() => accountReturnFailed(Platform.OS, Platform.OS === 'web' && typeof window !== 'undefined' ? window : undefined)
     ? 'Sign-in did not complete. Please try again.' : '');
   useFocusEffect(useCallback(() => {
-    let active = true;
-    let checking = false;
-    const check = async (pollOnly = false) => {
-      if (checking || !active || (Platform.OS !== 'web' && AppState.currentState === 'background')) return;
-      checking = true;
-      try {
-        const result = await finishAccountSignIn();
-        if (!active) return;
+    const session = accountAvailability({
+      available: () => Platform.OS === 'web' || AppState.currentState !== 'background',
+      pickup: finishAccountSignIn,
+      read: async () => (await request('status?renew=1')).json(),
+      onHandoff(result) {
         setPendingSignIn(result === 'pending');
-        if (pollOnly && (result === 'idle' || result === 'pending')) return;
         if (result === 'connected' || result === 'expired') {
           setMessage(result === 'connected' ? 'Connected to X-Center ID.' : 'Sign-in expired or was declined. Try again.');
         }
-        const response = await request('status?renew=1');
-        const next: AccountStatus = await response.json();
-        if (active) setStatus(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
         if (result === 'connected') refreshAccountSync();
-      } catch {
-        // Keep an interrupted browser handoff so the next foreground check can retry.
-      } finally { checking = false; }
-    };
-    checkSignIn.current = check;
-    void check();
-    const subscription = AppState.addEventListener('change', state => { if (state === 'active') void check(); });
-    const timer = Platform.OS === 'web' ? undefined : setInterval(() => void check(true), 5000);
-    return () => { active = false; checkSignIn.current = undefined; subscription.remove(); clearInterval(timer); };
+      },
+      onStatus(next) {
+        setUnavailable(false);
+        setStatus(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+      },
+      onFailure: () => setUnavailable(true),
+    });
+    availability.current = session;
+    void session.check();
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') void session.check(); });
+    return () => { session.dispose(); availability.current = undefined; subscription.remove(); };
   }, []));
+  useEffect(() => {
+    if (!pendingSignIn || Platform.OS === 'web') return;
+    const timer = setInterval(() => void availability.current?.check(true), 5000);
+    return () => clearInterval(timer);
+  }, [pendingSignIn]);
   useEffect(() => {
     const account = status?.account;
     if (mode !== 'details' || !status?.signedIn || !status.canSync || !account) return;
@@ -111,6 +115,15 @@ export default function AccountSync({ mode = 'details' }: { mode?: 'entry' | 'de
     return () => controller.abort();
   }, [status, store.ready]);
   useEffect(()=>{if(status)void activateTracking(status);},[status]);
+  if (retrying) return <Text accessibilityLiveRegion="polite" style={{ color: palette.muted }}>Checking X-Center ID availability…</Text>;
+  if (unavailable && (!status?.enabled || !pendingSignIn)) {
+    return <RowGroup>
+      <ActionRow icon="refresh-outline" title="Try again" disclosure={false}
+        subtitle="Couldn’t check X-Center ID. Your local rides are still available."
+        onPress={() => { const session = availability.current; if (!session) return;
+          setRetrying(true); void session.check().finally(() => setRetrying(false)); }}/>
+    </RowGroup>;
+  }
   if (!status?.enabled) return <Text style={{ color: palette.muted }}>{status ? 'X-Center ID is unavailable on this server.' : 'Checking X-Center ID availability…'}</Text>;
 
   async function run(task: () => Promise<void>) {
@@ -131,17 +144,19 @@ export default function AccountSync({ mode = 'details' }: { mode?: 'entry' | 'de
     let authPoll: ReturnType<typeof setInterval> | undefined;
     try {
       await startAccountSignIn(() => {
-        if (Platform.OS === 'ios') authPoll = setInterval(() => void checkSignIn.current?.(true), 1250);
+        availability.current?.setPending(true);
+        if (Platform.OS === 'ios') authPoll = setInterval(() => void availability.current?.check(true), 1250);
         setPendingSignIn(true);
         setMessage('Finish signing in in your browser, then return here.');
       }, mode === 'entry', track);
     } catch (error) {
+      availability.current?.setPending(false);
       setPendingSignIn(false);
       throw error;
     } finally {
       clearInterval(authPoll);
     }
-    if (Platform.OS === 'ios') await checkSignIn.current?.();
+    if (Platform.OS === 'ios') await availability.current?.check();
   });
 
   const photo = accountPhoto?.binding === status.binding ? accountPhoto?.uri : undefined;
@@ -163,6 +178,7 @@ export default function AccountSync({ mode = 'details' }: { mode?: 'entry' | 'de
       onSignIn={() => signIn()}
       onCancelSignIn={() => run(async () => {
         await cancelAccountSignIn();
+        availability.current?.setPending(false);
         setPendingSignIn(false);
       })}
       onSignOut={() => run(async () => {

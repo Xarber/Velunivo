@@ -10,6 +10,7 @@ export const releaseDetails=[
  {version:'2.11.4',items:[
   {icon:'location-outline',title:'First launch',text:'Finish or skip the welcome tour before Explore asks for your location.'},
   {icon:'albums-outline',title:'Welcome to Velunivo',text:'Go back a step or check your progress, even in landscape.'},
+  {icon:'refresh-outline',title:'X-Center ID',text:'Retry an interrupted account check directly in Settings.'},
   {icon:'globe-outline',title:'Explore',text:'The web app opens its welcome page before downloading the planner.'},
   {icon:'map-outline',title:'Saved routes',text:'The first three routes appear without loading every saved route.'},
   {icon:'phone-portrait-outline',title:'Typing on iPhone',text:'Keep your stops in view and hide the keyboard without closing the planner.'},

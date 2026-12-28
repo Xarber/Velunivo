@@ -182,3 +182,10 @@ VN-QUEUE-70. Prioritize VN-PRO2-08 and 09 using the archived authenticated obser
 28 December source gate so far. 874 JS/TS and 60 Python tests passed on the SSD checkout. The default macOS Python 3.9 lacks file_digest. Python 3.12 passed. Expo checks, type checking, lint, nine focused coverage gates and both audits passed. The root audit previously flagged 10 moderate findings. The patched shared matcher in f6013f0 passed a fresh install and Expo fingerprint generation. Previous application storage, account and Bluetooth measurements remain private.
 
 Build gate, 28 December. Older account tests require an owner-authorized live session. Prior Pro 2 requests for physical trials remain blocked by the explicit unpairing boundary. The owner-authorized offline portion has passed. Real background, Bluetooth, active-call, GPS, extension, notification and locked-phone behavior cannot be validated by activating simulated hardware signals in production. Existing iOS 18.6 simulator files and test state use isolated external storage. The next verification needs an exported application. Artifacts only, with web deployment after staging. No public release, no promotion or store submission.
+
+
+### 28 December • Account check found during native verification
+
+| ID | Request | State | Evidence and next action |
+| --- | --- | --- | --- |
+| VN-XID-74 | P1. Prevent the first Settings visit from getting stuck checking the account. | In Progress | Found during VN-QA-73. The iOS 18.6 simulator logged securityd -34018 every five seconds with the unsigned simulator executable. The foreground check swallowed errors and retried secure storage without a pending browser exchange. Test explicit recovery, idle behavior and simulator build settings before the replacement build. Preserve existing secure storage and device IPA policy. |

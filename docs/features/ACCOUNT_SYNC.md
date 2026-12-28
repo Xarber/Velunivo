@@ -179,3 +179,11 @@ Recording splits every pending 100-sample block once a ride qualifies for storag
 `src/core/incompleteRides.ts` rechecks the affected ride's on-device fingerprint. The service holds the synchronization, ride and entity-edit queues and uses the existing rollback mechanism for local changes. Cleanup removes only that ride's local files, index entry, cached fingerprint and revision/edit metadata. It creates no synced deletion. Healthy remote data can return on the next sync. Normal deletion in Library still has its usual sync semantics. Never log the user-visible names or fragment contents.
 
 The account worker stores the completion date and skipped count after successful categories and a final account check. Older millisecond receipts remain valid. A partial receipt is distinct from a full success. Shared summaries are withheld if some rides are incomplete. If all data is skipped, a write fails or consent changes, the previous receipt remains. No last-success date is reconstructed for earlier incomplete transfers. The receipt is account-specific and the skipped count describes that transfer until a new sync finishes. The review scans local files, regardless of which categories are enabled.
+
+### Opening Settings with an unavailable account
+
+`src/components/AccountSync.tsx` checks the saved handoff and session on focus and on return to the foreground. `src/core/accountAvailability.ts` admits one check per focused overview. Only a pending browser exchange can poll, including the faster iOS check while the authentication sheet is open. An idle account has no overview timer. The independent account sync worker still follows its own schedule.
+
+If the Keychain is unavailable, the status service times out, or the response is malformed, Settings shows a Try again row. The failure does not sign out the user, replace a profile, or change account permissions. Retry attempts the current verifier first. Moving to a different screen prevents late status results from changing that screen. No auth material goes into the error message. The app keeps using Expo SecureStore on native, including in the simulator.
+
+Exercise the offline/online transition, cancelled and resumed sign-in, and a denied secure-storage read with `tests/account-availability.test.ts`. A reachable status endpoint and a displayed sign-in card do not verify account access.
