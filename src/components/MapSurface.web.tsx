@@ -1,3 +1,4 @@
+import {launchClock} from '../core/launchTimings';
 import {updateWebRoutes} from '../services/webRoutes';
 import {validCenter} from '../core/viewportHint';
 import {useReducedMotion} from './WebMotion';
@@ -85,6 +86,7 @@ export default function BrowserMap({ tools, routes, selected, position, follow, 
         collapseInitialCredit();
         m.off('sourcedata',collapseInitialCredit);
         m.off('styledata',collapseInitialCredit);
+        launchClock.mark('mapReady');
         setLoaded(true);
       }); m.on('error', event=>{
         const source=(event as {sourceId?:string}).sourceId;

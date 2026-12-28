@@ -1,3 +1,4 @@
+import {launchClock} from '../core/launchTimings';
 import {previewLifecycle,sharePermissionRequest} from '../core/firstRun';
 import {usePreviewReady} from './introduction';
 import {watchLocation} from './watchLocation';
@@ -20,7 +21,9 @@ export function useLocation(requested: boolean) {
       setStatus('Finding your location…');
       locationTimeout = setTimeout(() => { if (!cancelled && token === generation) setStatus('GPS is taking longer · you can choose a start on the map'); }, 20000);
       try {
+        launchClock.mark('previewRequested');
         const permission = await requestForeground();
+        launchClock.mark('permissionReturned');
         if (cancelled || token !== generation) return;
         if (!permission.granted) { if (locationTimeout) clearTimeout(locationTimeout); setStatus('Location off · allow it in device settings or choose a start on the map'); return; }
         const watch = await watchLocation({ accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 0 }, p => {
@@ -32,7 +35,7 @@ export function useLocation(requested: boolean) {
           setFix({ coordinate: [p.coords.longitude, p.coords.latitude], altitude:p.coords.altitude ?? undefined, altitudeAccuracy:p.coords.altitudeAccuracy ?? undefined, accuracy, speed: p.coords.speed !== null && p.coords.speed >= 0 ? p.coords.speed : null, heading: p.coords.heading !== null && p.coords.heading >= 0 ? p.coords.heading : undefined, timestamp: p.timestamp });
           setStatus(accuracy>35?'Approximate location':'Live location');
         }, () => { if (!cancelled && token === generation) { if (locationTimeout) clearTimeout(locationTimeout); setStatus('Location unavailable · choose a start on the map'); } });
-        if (cancelled || token !== generation) watch.remove(); else subscription = watch;
+        if (cancelled || token !== generation) watch.remove(); else { subscription = watch;launchClock.mark('watchReady'); }
       } catch { if (!cancelled && token === generation) { if (locationTimeout) clearTimeout(locationTimeout); setStatus('Location unavailable · choose a start on the map'); } }
     }
     const change=previewLifecycle(()=>void start(),stop);

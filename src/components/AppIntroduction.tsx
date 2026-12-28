@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React, {useCallback, useContext, useEffect, useRef, useState} from 'react';
+import {launchClock} from '../core/launchTimings';
 import {useForeground} from '../services/useForeground';
 import {Modal, Platform, ScrollView, View, useWindowDimensions} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
@@ -222,10 +223,14 @@ export default function AppIntroduction({children}: {children: React.ReactNode})
   useEffect(() => {
     if (!present || !kind || !foreground || closing || shown === kind) return;
     // Wait for the active screen to commit, especially after an incoming link.
-    const frame = requestAnimationFrame(() => setShown(kind));
+    const frame = requestAnimationFrame(() => {
+      if (!manual) launchClock.mark('presentationRequested');
+      setShown(kind);
+    });
     return () => cancelAnimationFrame(frame);
-  }, [present, kind, foreground, closing, shown]);
+  }, [present, kind, foreground, closing, shown, manual]);
   const closed = useCallback(() => {
+    if (!manual) launchClock.mark('dismissed');
     setDismissed(true);
     setClosing(false);
     setManual(null);
@@ -234,16 +239,20 @@ export default function AppIntroduction({children}: {children: React.ReactNode})
       details.current = false;
       router.push(`/settings/changelog/${APP_VERSION}`);
     }
-  }, []);
+  }, [manual]);
   useEffect(() => {
     if (!closing) return;
     // A native presenter can be interrupted by an OS transition. Don't strand
     // the map if its dismissal event was lost with the view controller.
-    const fallback = setTimeout(closed, 1200);
+    const fallback = setTimeout(() => {
+      if (!manual) launchClock.mark('dismissFallback');
+      closed();
+    }, 1200);
     return () => clearTimeout(fallback);
-  }, [closed, closing]);
+  }, [closed, closing, manual]);
   function dismiss(openDetails = false) {
     if (!shown || closing) return;
+    if (!manual) launchClock.mark('dismissRequested');
     details.current = openDetails;
     void acknowledgeIntroduction(AsyncStorage, shown, APP_VERSION).catch(() => {});
     if (Platform.OS === 'ios') setClosing(true);
@@ -259,6 +268,7 @@ export default function AppIntroduction({children}: {children: React.ReactNode})
           presentationStyle={shown === 'welcome' ? 'fullScreen' : 'overFullScreen'}
           transparent={shown !== 'welcome'}
           animationType={reduced ? 'none' : 'fade'}
+          onShow={manual ? undefined : () => launchClock.mark('presentationShown')}
           onDismiss={closing ? closed : undefined}
           onRequestClose={() => dismiss()}
         >

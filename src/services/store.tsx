@@ -1,3 +1,4 @@
+import {launchClock} from '../core/launchTimings';
 import {afterFirstPaint} from '../core/idleWork';
 import {type LaunchInfo,welcomeKey} from '../core/firstRun';
 import {LaunchContext} from './introduction';
@@ -84,7 +85,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Keep the planner accessible. Never persist defaults over a failed read.
       } finally {
-        if(active)setReady(true);
+        if(active){launchClock.mark('storeReady');setReady(true);}
       }
     }
     void restore();
