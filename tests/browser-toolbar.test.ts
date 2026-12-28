@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserToolbar,mapHeaderTop} from '../src/core/adaptiveChrome';
+import {browserToolbar,mapHeaderTop,rideSheetLayout} from '../src/core/adaptiveChrome';
 
 test('a narrow browser keeps the normal portrait stack only if it clears the sheet',()=>{
   const headerTop=mapHeaderTop(375,0);
@@ -19,4 +19,27 @@ test('a tall form leaves room for controls between the logo and the sheet at eac
       assert.ok(top+(rowTop===undefined?200:52)<=height-sheet-22);
     }
   }
+});
+
+test('landscape fits the sheet between the weather label and the toolbar above the real tab overlay',()=>{
+  const regular=rideSheetLayout(750,326,8,1,true,true,20);
+  assert.equal(regular.bottom,62);
+  assert.equal(regular.limit,196);
+  assert.equal(regular.keepWeather,true);
+  assert.equal(regular.stack,false);
+  assert.equal(regular.column+20<750,true);
+  const expanded=rideSheetLayout(750,326,8,2.1,true,true,20);
+  assert.ok(expanded.column>regular.column && expanded.column<510);
+  assert.equal(expanded.stack,false);
+  assert.equal(rideSheetLayout(532,249,8,2.4,true,true,20).keepWeather,false);
+});
+test('bigger text can use full width on small phones without changing ordinary portrait actions',()=>{
+  assert.equal(rideSheetLayout(402,753,70,1,false,false,20).stack,false);
+  assert.equal(rideSheetLayout(402,753,70,2,false,false,20).stack,true);
+  for(const height of [340,410,584,854]){
+    const panel=rideSheetLayout(390,height,65,1,false,false,20);
+    assert.ok(panel.limit+panel.bottom+65+60<=height);
+    assert.equal(panel.column,350);
+  }
+  assert.equal(rideSheetLayout(1080,1100,70,1,false,true,20).column,390);
 });

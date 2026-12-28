@@ -67,3 +67,7 @@ For iOS, use a clean app sandbox and reset the test app's location permission. L
 For matched-device results, save the JSON lines from the five-trial test above to a file and run `node scripts/check-startup.mjs --trials /path/to/measurements.jsonl`. Each mode must install the offline shell, revisit warm, load the marker and visit every tab. Populated trials also check how often the 305 fixture summaries are read. The configured medians apply to a local lab comparison at normal CPU speed. Throttled runs are diagnostic. Native start, frame timing and field Web Vitals require separate evidence and cannot be inferred from Chrome automation.
 
 `Verify` runs targeted line and branch coverage on launch coordination, localization, archive reads and ETA learning. Its source-check job can run on development without exporting the application. The export and artifact workflows enforce the compressed and raw size budgets in [performance-budgets.json](../config/performance-budgets.json).
+
+### Short iPhone windows
+
+Use the 16 Pro simulator with accessibility-large text and restart the app so the system applies the size. In both orientations, check that the weather label clears the ride sheet and **Record trip** fits. With an active destination field, rotate and reach **Open external maps** while the keyboard stays open. The short header keeps the close, information and keyboard buttons reachable. `tests/browser-toolbar.test.ts` checks the overlay bounds including tab and toolbar space.

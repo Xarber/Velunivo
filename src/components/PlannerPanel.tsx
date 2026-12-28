@@ -42,6 +42,7 @@ export default function PlannerPanel({
   // Very short keyboards and large text get one uninterrupted scroll surface.
   const pinned = fontScale <= 1.3 && available >= (editing ? 418 : 340) && buttons + 218 <= available;
   const offset = useRef(0);
+  const shortHeader = available < 250 || fontScale > 1.45;
   const phone = Platform.OS === 'ios' && !Platform.isPad;
   useLayoutEffect(() => {
     if (!editing) return;
@@ -78,7 +79,13 @@ export default function PlannerPanel({
     <>
       <View onLayout={(e) => measure(e.nativeEvent.layout.height)} style={s.header}>
         <View style={s.row}>
-          <Text accessibilityRole="header" style={[s.title, {color: p.text}]}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={shortHeader ? 1 : undefined}
+            adjustsFontSizeToFit={shortHeader}
+            maxFontSizeMultiplier={shortHeader ? 1.6 : undefined}
+            style={[s.title, shortHeader && {fontSize: 19}, {color: p.text}]}
+          >
             Where to?
           </Text>
           {editing && (

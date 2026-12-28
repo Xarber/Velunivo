@@ -11,3 +11,21 @@ export function browserToolbar(headerTop:number,mapHeight:number,sheetHeight:num
   if(edge>=fullTop+52+10)return {rowTop:fullTop,showStatus:true};
   return {rowTop:headerTop+60,showStatus:false};
 }
+
+// In landscape the toolbar and the sheet share a column. Use the actual
+// overlay height (which excludes system tabs), not the full map's bounds.
+export function rideSheetLayout(
+  usableWidth:number, overlayHeight:number, headerTop:number, fontScale:number,
+  landscape:boolean, wide:boolean, margin:number,
+){
+  const innerWidth = Math.max(0,usableWidth - margin*2);
+  const preferred = landscape ? Math.min(340,usableWidth*.42+margin) : 390;
+  const room = landscape ? Math.min(innerWidth,Math.max(preferred,usableWidth*.67)) : innerWidth;
+  const column = wide ? Math.min(room,Math.max(preferred,Math.round(preferred*fontScale*.80))) : innerWidth;
+  const stack = column < 42 + (60+78*fontScale)*2;
+  const bottom = landscape ? 62 : 12;
+  const above = overlayHeight - headerTop - bottom - 60;
+  const keepWeather = above >= 156;
+  const limit = Math.max(100,keepWeather ? above : above+60);
+  return {column,stack,bottom,limit,keepWeather};
+}
