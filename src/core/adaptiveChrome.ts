@@ -27,5 +27,8 @@ export function rideSheetLayout(
   const above = overlayHeight - headerTop - bottom - 60;
   const keepWeather = above >= 156;
   const limit = Math.max(100,keepWeather ? above : above+60);
-  return {column,stack,bottom,limit,keepWeather};
+  // Match the visible sheet, including extra width at larger text sizes.
+  // Leave room for the position marker even on narrow split screens.
+  const mapLeft = wide ? Math.min(column + margin + 8, Math.max(0,usableWidth - 156)) : 24;
+  return {column,stack,bottom,limit,keepWeather,mapLeft};
 }

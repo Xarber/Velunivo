@@ -25,9 +25,9 @@ export function usePalette() {
 
 type ButtonProps = {
   title: string; onPress(): void; secondary?: boolean; disabled?: boolean;
-  loading?: boolean; progress?: number | null; icon?: keyof typeof Ionicons.glyphMap;
+  fillRow?: boolean; loading?: boolean; progress?: number | null; icon?: keyof typeof Ionicons.glyphMap;
 };
-export function Button({title,onPress,secondary=false,disabled=false,loading=false,progress=null,icon='chevron-forward'}:ButtonProps) {
+export function Button({title,onPress,fillRow=false,secondary=false,disabled=false,loading=false,progress=null,icon='chevron-forward'}:ButtonProps) {
   const p = usePalette();
   const color = secondary ? p.text : p.dark ? '#102A28' : '#FFFFFF';
   const fill = secondary ? p.line : p.accent;
@@ -36,7 +36,7 @@ export function Button({title,onPress,secondary=false,disabled=false,loading=fal
     accessibilityState={{disabled:disabled || loading,busy:loading}}
     accessibilityValue={loading && fraction!==null ? {min:0,max:100,now:Math.round(fraction*100)} : undefined}
     aria-busy={loading} disabled={disabled || loading} onPress={onPress}
-    style={({pressed})=>[styles.button, {
+    style={({pressed})=>[styles.button, fillRow && {flexGrow:1}, {
       backgroundColor:loading ? darkenButton(fill) : fill,
       opacity:disabled && !loading ? .45 : pressed ? .8 : 1,
     }]} >

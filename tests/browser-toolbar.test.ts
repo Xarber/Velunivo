@@ -31,6 +31,11 @@ test('landscape fits the sheet between the weather label and the toolbar above t
   const expanded=rideSheetLayout(750,326,8,2.1,true,true,20);
   assert.ok(expanded.column>regular.column && expanded.column<510);
   assert.equal(expanded.stack,false);
+  for (const sheet of [regular,expanded]){
+    const center = 62 + sheet.mapLeft + (750-sheet.mapLeft-60)/2;
+    assert.ok(center > 62 + sheet.column + 20 + 40);
+    assert.ok(center < 874-62-60-40);
+  }
   assert.equal(rideSheetLayout(532,249,8,2.4,true,true,20).keepWeather,false);
 });
 test('bigger text can use full width on small phones without changing ordinary portrait actions',()=>{

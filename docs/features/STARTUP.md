@@ -57,3 +57,6 @@ The brand and labeled Skip tour action stay above the four pages. From page two 
 The tour uses a narrower device preview when it shares a row with text and controls in a short landscape window. The progress dots and actions keep their own space. The update panel suppresses repeated skipped topics that share the same icon, so the two weather updates do not consume two rows. The full archive is unaffected.
 
 The route planner separates its fields from the two actions. It keeps both actions in view when the sheet has at least 340 points and can reserve 218 points for header and fields. With an iPhone keyboard, larger text or less room it moves the actions into the same scrolling form. The measured height includes them exactly once in either arrangement.
+
+
+On wide home maps the camera reserves the actual width of the ride card and horizontal safe areas. Its two actions stretch to the height of the taller label at larger Dynamic Type sizes. The wordmark and the 2D/3D glyph keep a bounded size within their existing controls and have independent accessible names. Body text and action labels can continue to scale. This camera adjustment is for planning and the home map. Ride guidance retains its own offsets.
