@@ -85,6 +85,10 @@ function Section({
   );
 }
 
+function groupName(number: number) {
+  return t('Group {number}').replace('{number}', String(number));
+}
+
 function Readings({data, current, partial}: {data: BatteryDetails; current: boolean; partial: boolean}) {
   const {spec, remaining, cells, usage} = data;
   const p = usePalette();
@@ -111,7 +115,7 @@ function Readings({data, current, partial}: {data: BatteryDetails; current: bool
                 key={group.group}
                 accessible
                 accessibilityLabel={
-                  t('Group {number}').replace('{number}', String(group.group)) + ', ' + group.mV + ' mV'
+                  groupName(group.group) + ', ' + group.mV + ' mV'
                 }
                 style={{
                   width: '50%',
