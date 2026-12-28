@@ -7,7 +7,7 @@ import Text from './LocalizedText';
 import { useStore } from '../services/store';
 import { searchPlaces } from '../core/places';
 import React, { useRef, useState, useEffect,useCallback } from 'react';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {Platform,ActivityIndicator,Keyboard, TextInput, View, Pressable} from 'react-native';
 import { Button, IconButton, usePalette, styles } from './ui';
 import { Coord } from '../core/types';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Slider from '@react-native-community/slider';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React,{useState,useSyncExternalStore} from 'react';
 import {Modal,ScrollView,StyleSheet,Switch,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';

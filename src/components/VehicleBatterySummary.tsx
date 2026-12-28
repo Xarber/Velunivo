@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useMemo,useSyncExternalStore} from 'react';
 import {StyleSheet,View} from 'react-native';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {batteryDisplay,batterySymbol} from '../bluetooth/batteryDisplay';
 import {canPairVehicle} from '../bluetooth/policy';
 import {metricVisible} from '../bluetooth/preferences';

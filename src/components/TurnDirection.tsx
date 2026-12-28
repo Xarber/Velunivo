@@ -1,7 +1,7 @@
 import Text from './LocalizedText';
 import React from 'react';
 import {View} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { maneuverDistance } from '../core/rideView';
 import { usePalette } from './ui';
 export function turnIcon(sign: number) { return sign === 5 ? 'location' : sign === 4 ? 'flag' : sign === -8 || sign === 8 ? 'return-down-back' : sign < 0 ? 'arrow-back' : sign > 0 ? 'arrow-forward' : 'arrow-up'; }

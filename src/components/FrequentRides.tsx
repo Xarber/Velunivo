@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {View,Pressable} from 'react-native';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {Fix} from '../core/types';
 import {frequentRides,FrequentRide} from '../core/frequentRides';
 import {useCompletedRides} from '../services/store';

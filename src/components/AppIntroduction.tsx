@@ -4,7 +4,7 @@ import {AppState, Modal, Platform, ScrollView, View, useWindowDimensions} from '
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {router, useGlobalSearchParams, usePathname} from 'expo-router';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {APP_VERSION} from '../core/appVersion';
 import {welcomePages, releaseHighlights, initialIntroduction} from '../core/appIntroduction';
 import {acknowledgeIntroduction, announcementItems, type IntroductionKind} from '../core/firstRun';

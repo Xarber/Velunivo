@@ -6,7 +6,8 @@ import PressMotion from './PressMotion';
 import {motionProps, useReducedMotion} from './WebMotion';
 import Animated, {Easing, useSharedValue, useAnimatedStyle, withRepeat, withTiming, cancelAnimation, ReduceMotion} from 'react-native-reanimated';
 import {AppState, Keyboard, ActivityIndicator, StyleSheet, useColorScheme, View, TextInput, TextInputProps} from 'react-native';
-import {Ionicons,MaterialCommunityIcons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {t} from '../i18n/core';
 import {useLanguage} from '../i18n/react';
 

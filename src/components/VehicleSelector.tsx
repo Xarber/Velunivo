@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{memo,useRef,useState} from 'react';
 import {Image,Platform,Pressable,StyleSheet,View} from 'react-native';
-import {Ionicons,MaterialCommunityIcons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {displaySpeed} from '../core/rideView';
 import type {Vehicle} from '../core/types';
 import {t} from '../i18n/core';

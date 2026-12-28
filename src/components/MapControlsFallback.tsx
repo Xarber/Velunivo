@@ -5,7 +5,7 @@ import {t} from '../i18n/core';
 import Text from './LocalizedText';
 import React from 'react';
 import {Platform, View, useWindowDimensions} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import GlassSurface from './GlassSurface';
 import PressMotion from './PressMotion';
 import { usePalette } from './ui';

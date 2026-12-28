@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React,{useEffect,useState} from 'react';
 import {Alert,Platform,Switch,View} from 'react-native';
 import {lockedCredentialAccessEnabled} from '../bluetooth/persistence';

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React,{memo,useMemo} from 'react';
 import {Image,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import type {RideMemory} from '../core/memories';

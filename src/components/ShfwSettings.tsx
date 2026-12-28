@@ -2,7 +2,7 @@
 import {changePair} from '../bluetooth/plugins/rideProfiles';
 import {StationarySettings,StationarySlider} from './StationaryControls';
 import {freshReading} from '../bluetooth/telemetry';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React,{useState} from 'react';
 import {Keyboard,StyleSheet,Switch,View} from 'react-native';
 import type {Pro2Controls,ShfwState} from '../bluetooth/plugins/pro2Controls';

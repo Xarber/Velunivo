@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Switch, View } from 'react-native';
 import { archiveEnabled, archiveKinds, type ArchiveKind } from '../core/accountArchive';

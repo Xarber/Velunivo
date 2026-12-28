@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useEffect,useState,useSyncExternalStore} from 'react';
 import {View} from 'react-native';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {accountSyncState,lastSyncReceipt,runAccountSync,subscribeAccountSync} from '../services/accountSyncRun';
 import type {SyncReceipt} from '../core/syncReceipt';
 import IncompleteRideReview from './IncompleteRideReview';

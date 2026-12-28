@@ -4,7 +4,7 @@ import { View, TextInput, Switch, Share } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { releaseHighlights } from '../../core/appIntroduction';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Text from '../../components/LocalizedText';
 import { Button, IconButton, styles, usePalette } from '../../components/ui';
 import { t } from '../../i18n/core';

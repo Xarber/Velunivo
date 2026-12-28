@@ -2,7 +2,7 @@
 import React,{useState} from 'react';
 import {Modal,View,Pressable,StyleSheet,useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import InformationCard,{infoLabel,type Information} from './InformationCard';
 import PressMotion from './PressMotion';
 import {usePalette} from './ui';

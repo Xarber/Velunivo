@@ -1,6 +1,6 @@
 import TrackedVehicleSettings from './TrackedVehicleSettings';
 import {activateTracking} from '../services/trackedPreferences';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { AccountOverview } from '../vendor/xcenter-id/AccountOverview';
 import { router, useFocusEffect } from 'expo-router';
 import { accountReturnFailed, defaultAccountProfile } from '../core/accountProfile';

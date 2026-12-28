@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useEffect,useState} from 'react';
 import {Keyboard,KeyboardAvoidingView,Platform,Pressable,ScrollView,View,type KeyboardEvent,type ScrollViewProps} from 'react-native';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Text from './LocalizedText';
 import {usePalette} from './ui';
 import {useReducedMotion} from './WebMotion';

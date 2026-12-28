@@ -1,4 +1,4 @@
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {useLastBattery} from '../services/lastBattery';import {recentBatteryCharge} from '../core/lastBattery';
 import React,{useEffect,useState} from 'react';
 import {View,ActivityIndicator} from 'react-native';

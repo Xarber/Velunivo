@@ -1,6 +1,6 @@
 import React from 'react';
 import {View} from 'react-native';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {useGroupRide} from '../groups/GroupProvider';
 import {useGroupClock} from '../groups/useGroupClock';
 import {activeRegroup} from '../groups/regroup';

@@ -33,7 +33,7 @@ import VehicleTelemetryPanel from '../../../components/VehicleTelemetryPanel';
 import {rideSpeeds} from '../../../core/rideSpeed';
 import SpeedReadout from '../../../components/SpeedReadout';
 import {recordingDisplaySpeed} from '../../../services/recordingDisplaySpeed';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import DetailRow from '../../../components/DetailRow';
 import MapControls from '../../../components/MapControls';
 import GlassSurface from '../../../components/GlassSurface';

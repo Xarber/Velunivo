@@ -35,7 +35,7 @@ import {View, ScrollView, Switch, Pressable, Platform, Linking} from 'react-nati
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {router,useFocusEffect,useLocalSearchParams} from 'expo-router';
 import {APP_VERSION,APP_COMMIT} from '../core/appVersion';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {useStore} from '../services/store';
 import {setMapKey,hasMapKey} from '../services/mapSettings';
 import {versionTap} from '../core/developerGate';

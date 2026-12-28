@@ -3,7 +3,7 @@ import React from 'react';
 import {ScrollView,View,Pressable} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {router} from 'expo-router';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Text from '../../../components/LocalizedText';
 import {IconButton,styles,usePalette} from '../../../components/ui';
 import {releaseHighlights} from '../../../core/appIntroduction';

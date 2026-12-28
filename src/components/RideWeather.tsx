@@ -2,7 +2,7 @@
 import React,{useCallback,useLayoutEffect,useRef,useState} from 'react';
 import {ActivityIndicator,type GestureResponderEvent,type LayoutChangeEvent,Platform,Pressable,ScrollView,StyleSheet,Switch,View,useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated,{Easing,ReduceMotion,useAnimatedStyle,useSharedValue,withTiming} from 'react-native-reanimated';
 import {t} from '../i18n/core';
 import type {Fix, Vehicle} from '../core/types';

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import SegmentPicker from './SegmentPicker';
 import InfoButton from './InfoButton';
 import ProgressTrack from './ProgressTrack';

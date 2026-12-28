@@ -4,7 +4,7 @@ import MapTabAccessory from '../../components/MapTabAccessory';import {useRideCh
 import React from 'react';
 import {Tabs,router,usePathname} from 'expo-router';
 import {NativeTabs} from 'expo-router/unstable-native-tabs';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import GlassSurface from '../../components/GlassSurface';
 import {usesLiquidGlassTabs} from '../../components/NativeTabSafeOverlay';
 import {Button,usePalette} from '../../components/ui';

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type {Ionicons} from '@expo/vector-icons';
+import type Ionicons from '@expo/vector-icons/Ionicons';
 import type {SyncSection,SyncStep} from '../core/accountSyncStatus';
 import {t} from '../i18n/core';
 

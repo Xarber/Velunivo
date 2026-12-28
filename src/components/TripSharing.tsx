@@ -3,7 +3,7 @@ import {PUBLIC_SERVER_WARNING} from '../sharing/serverSelection';
 import {setHostPresence} from '../sharing/hostPresence';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React,{useEffect,useMemo,useState,useRef} from 'react';
 import {Modal, View} from 'react-native';
 import * as Crypto from 'expo-crypto';

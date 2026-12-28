@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Linking,Platform,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
-import {Ionicons,MaterialCommunityIcons as Symbols} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import Symbols from '@expo/vector-icons/MaterialCommunityIcons';
 import {adjacentHour} from '../core/rideWeather';
 import type {RideConditions,RideGrade,RideOutlook,VehicleKind,WeatherFactor} from '../core/rideWeather';
 import type {Forecast, Sky} from '../core/weatherForecast';

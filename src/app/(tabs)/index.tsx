@@ -48,7 +48,7 @@ import { useNavigationActivity } from '../../services/useNavigationActivity';
 import React, { useState, useEffect, useEffectEvent, useMemo, useRef, useSyncExternalStore } from 'react';
 import {View, ScrollView, Pressable, Modal, Platform, StyleSheet, useWindowDimensions} from 'react-native';
 import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import {useScreenWake} from '../../services/useScreenWake';

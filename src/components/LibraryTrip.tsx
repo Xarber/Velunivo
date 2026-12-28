@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {router} from 'expo-router';
 import React,{memo,useMemo,useState} from 'react';
 import {StyleSheet,View} from 'react-native';

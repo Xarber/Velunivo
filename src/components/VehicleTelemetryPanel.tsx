@@ -2,7 +2,7 @@ import type {Fix} from '../core/types';
 import {rideSpeeds} from '../core/rideSpeed';
 import LiveEnergyWidgets from './LiveEnergyWidgets';
 import {UI_REFINEMENTS} from '../core/uiRefinements';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {bluetoothBridge} from '../bluetooth/service';
 import VehicleLockControls from './VehicleLockControls';
 import {t} from '../i18n/core';

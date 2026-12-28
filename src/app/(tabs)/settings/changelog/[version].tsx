@@ -4,7 +4,7 @@ import React from 'react';
 import {ScrollView,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {router,useLocalSearchParams} from 'expo-router';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Text from '../../../../components/LocalizedText';
 import {Button,IconButton,styles,usePalette} from '../../../../components/ui';
 import {releaseDetails} from '../../../../core/appIntroduction';

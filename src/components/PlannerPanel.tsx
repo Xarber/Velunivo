@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useState,useRef} from 'react';
 import {Pressable,ScrollView,StyleSheet,View} from 'react-native';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {t} from '../i18n/core';
 import {phoneForm} from './KeyboardPage';
 import {motionProps} from './WebMotion';

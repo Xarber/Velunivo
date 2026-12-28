@@ -1,6 +1,6 @@
 import React,{useMemo,useState} from 'react';
 import {View} from 'react-native';
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Text from './LocalizedText';
 import {Button,Field,styles,usePalette} from './ui';
 import {vehicleUsage} from '../core/vehicleUsage';

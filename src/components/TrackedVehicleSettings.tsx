@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Ionicons} from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React,{useState,useSyncExternalStore} from 'react';
 import {Switch,View} from 'react-native';
 import {bluetoothBridge as bridge} from '../bluetooth/service';
