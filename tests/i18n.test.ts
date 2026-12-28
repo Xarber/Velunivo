@@ -7,7 +7,8 @@ import {routeRequest} from '../src/core/routing';
 import {defaultProfile} from '../src/core/types';
 import {settingsGroups} from '../src/core/settingsGroups';
 import {readFileSync} from 'node:fs';
-import {italian} from '../src/i18n/it';
+import {createItalian} from '../src/i18n/it';
+const italian=createItalian();
 test('system language resolves Italian variants and falls back to English',()=>{assert.equal(resolveLanguage('system','it-IT'),'it');assert.equal(resolveLanguage('system','it-CH'),'it');assert.equal(resolveLanguage('system','de-DE'),'de');assert.equal(resolveLanguage('en','it-IT'),'en');setLanguageChoice('it');assert.equal(getLanguageChoice(),'it');setLanguageChoice('system');});
 test('Italian messages preserve unknown names and interpolate dashboard values',()=>{assert.equal(translate('Start ride','it'),'Avvia navigazione');assert.equal(translate('Via Casilina 512, Monte Compatri','it'),'Via Casilina 512, Monte Compatri');assert.equal(translate('Road route starts 54 m from the selected start.','it'),'Il percorso stradale inizia a 54 m dal punto di partenza scelto.');assert.equal(translate('3 watching','it'),'3 spettatori');assert.equal(translate('Start ride','en'),'Start ride');});
 test('voice choice prioritizes installed premium voices and rejects a selected foreign voice',()=>{const voices=[{identifier:'en',language:'en-US',name:'English',quality:'Premium'},{identifier:'it-basic',language:'it-IT',name:'Italian',quality:'Default'},{identifier:'it-enhanced',language:'it-IT',name:'Italian enhanced',quality:'Enhanced'},{identifier:'it-premium',language:'it-IT',name:'Italian premium',quality:'Premium'}];assert.equal(preferredVoice(voices,'it-IT')?.identifier,'it-premium');assert.equal(preferredVoice(voices,'it-IT','en')?.identifier,'it-premium');assert.equal(preferredVoice(voices,'it-IT','it-basic')?.identifier,'it-basic');assert.equal(matchingVoices(voices,'fr-FR').length,0);});
@@ -51,5 +52,14 @@ test('a screen shares one device language read until a system change or foregrou
  } finally {
   setDeviceLocaleReader(undefined);
   setLanguageChoice(previous);
+ }
+});
+
+test('changing the selected dictionary preserves template order, whitespace and user-authored names',()=>{
+ for(const lang of ['it','fr','pt','es','de','it'] as const){
+  assert.notEqual(translate('Step {step} of {total}',lang),'Step {step} of {total}');
+  assert.equal(translate('Step 1 of 4',lang),translate('Step {step} of {total}',lang).replace('{step}','1').replace('{total}','4'));
+  for(const name of ['constructor','__proto__','toString','Velunivo 189'])assert.equal(translate(name,lang),name);
+  assert.equal(translate('  Start ride  ',lang),'  '+translate('Start ride',lang)+'  ');
  }
 });

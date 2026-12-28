@@ -21,3 +21,5 @@ Native System language is read synchronously through Expo SDK 57 `expo-localizat
 0.1.31 adds natural Italian strings for the welcome tour, release highlights, portable backups, symmetric device-transfer consent/status, voice-list expansion and inline tests. Dynamic voice names and XXXX-XXXX codes remain unchanged; counts use the existing parameterized translation convention.
 
 1.0.0 adds complete Spanish/French/German/Portuguese JSON catalogs. Initial translations were machine-assisted; all keys and placeholders are covered by tests, but native-speaker copy review remains desirable. No online translation service runs in the app.
+
+At startup the app keeps the locale-specific dictionaries synchronous and offline. The Italian factory and the four JSON resources are evaluated on first use of that language. The shared catalog applies feature-specific overrides in the original order, then prepares one set of message templates. Each template tests its fixed prefix before using a regular expression. A key such as a vehicle named “constructor” is never inherited from an object prototype. No user-authored text is stored in this cache.

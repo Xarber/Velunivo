@@ -1,5 +1,6 @@
 /** English source messages are stable keys. User-authored content is never stored translated. */
-export const italian:Record<string,string>={
+export function createItalian(){
+const italian:Record<string,string>={
 "Sign in or create an account":"Accedi o crea un account",
 "Manage account & data →":"Gestisci account e dati →",
 "Open dashboard":"Apri la dashboard",
@@ -1260,3 +1261,5 @@ Object.assign(italian,{"Movement detected. Open Velunivo to connect your scooter
 Object.assign(italian,{"Wakes on significant location changes, then checks your saved scooter. Coarse wake events are not recorded as rides. Timing depends on iOS.": "Si riattiva con cambiamenti significativi della posizione e controlla il monopattino salvato. Questi eventi approssimativi non vengono registrati come viaggi. I tempi dipendono da iOS.", "Could not disable all wake services. Open the app and try again.": "Impossibile disattivare tutti i servizi di riattivazione. Apri l’app e riprova."});
 
 Object.assign(italian,{"Native location wake for automatic ride detection.": "Riattivazione tramite posizione per il rilevamento automatico dei viaggi."});
+return italian;
+}
