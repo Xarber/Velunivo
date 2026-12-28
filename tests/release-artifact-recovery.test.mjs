@@ -29,7 +29,7 @@ test('missing notes rebuild identically from Git and mismatched or untrusted met
  const root=join(base,'source');
  mkdirSync(join(root,'scripts'),{recursive:true});
  mkdirSync(join(root,'src/core'),{recursive:true});
- for(const name of ['generate-developer-changelog','resolve-release-metadata']){
+ for(const name of ['generate-developer-changelog','resolve-release-metadata','release-anchors']){
   const file='scripts/'+name+'.mjs';copyFileSync(file,join(root,file));
  }
  const env={...process.env,APP_VERSION:'2.9.1',GIT_AUTHOR_NAME:'Test',GIT_AUTHOR_EMAIL:'release@example.invalid',GIT_COMMITTER_NAME:'Test',GIT_COMMITTER_EMAIL:'release@example.invalid'};
