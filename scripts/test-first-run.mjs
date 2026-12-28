@@ -105,7 +105,29 @@ async function visit(theme, mode) {
         .waitFor();
       assert.equal(await requests(), 0);
       assert.deepEqual(errors, []);
-      console.log('Direct links and gated developer notes passed');
+      await go('/settings/whats-new');
+      const openVersion = (v) => button('Show full changelog · ' + v);
+      await openVersion(version).waitFor();
+      assert.ok(
+        (await page.getByRole('button', {name: /Show full changelog/}).count()) < 35,
+        'History should mount a window of release cards'
+      );
+      await openVersion('2.11.3').click();
+      await page.waitForURL('**/settings/changelog/2.11.3');
+      await page.getByText('Velunivo 2.11.3', {exact: true}).last().waitFor();
+      await button('Developer release notes').click();
+      await page.waitForURL('**/settings/changelog/developer/2.11.3');
+      await page
+        .getByText(/^cdad922[a-f0-9]{33}$/i)
+        .first()
+        .waitFor();
+      await page
+        .getByText('No developer notes for this version.', {exact: true})
+        .count()
+        .then((count) => assert.equal(count, 0));
+      assert.equal(await requests(), 0);
+      assert.deepEqual(errors, []);
+      console.log('Direct links, virtualized archive and gated, version-specific developer notes passed');
       return;
     }
     await go('/');

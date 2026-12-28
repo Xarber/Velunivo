@@ -6,6 +6,7 @@ import {Redirect, useLocalSearchParams} from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {APP_COMMIT, APP_VERSION} from '../../../../../core/appVersion';
 import {lazyResource} from '../../../../../core/lazyResource';
+import BuildRecordLine from '../../../../../components/BuildRecordLine';
 import type {TechnicalChange} from '../../../../../core/technicalNotes';
 import {useLazyResource} from '../../../../../services/useLazyResource';
 import {useStore} from '../../../../../services/store';
@@ -76,9 +77,7 @@ export default function DeveloperReleaseNotes() {
                 <Text accessibilityRole="header" style={[styles.title, {color: p.text}]}>
                   Developer release notes
                 </Text>
-                <Text translate={false} style={{color: p.muted}}>
-                  Velunivo {version}
-                </Text>
+                <BuildRecordLine version={version} />
               </View>
             </View>
             {!!revision && <Revision commit={revision} />}
