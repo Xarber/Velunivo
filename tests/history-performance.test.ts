@@ -252,3 +252,74 @@ test('optional history work waits for a paint and stops on a vehicle change',asy
   await new Promise(resolve=>setTimeout(resolve,10));
   assert.equal(count,2);
 });
+
+import {readLocalPaces,paceWindowKey,paceSourceKey} from '../src/core/paceWindowCache';
+import {commitDataEntries,transferableKey} from '../src/core/dataStorage';
+
+test('a second launch reuses twenty legacy paces without mutating or exporting history',async()=>{
+  const {db,data,calls}=fixture(25);
+  const rides=Array.from({length:25},(_,i)=>row(String(i)));
+  const before=[...data];
+  let reads=0;
+  const read=async(r:RecordedRide)=>{reads++;return measuredPace(r,samples);};
+  const get=(rows:RecordedRide[])=>readLocalPaces(db,rows,vehicle.id,25,read,()=>false);
+  const first=await get(rides);
+  assert.equal(first.length,20);
+  assert.equal(reads,20);
+  assert.deepEqual(await get(structuredClone(rides)),first);
+  assert.equal(reads,20);
+  assert.equal(calls.batches,2);
+  assert.deepEqual([...data].filter(([key])=>transferableKey(key)),before);
+  assert.doesNotMatch(data.get(paceWindowKey)!,/Trip|coordinate|fix|preview|Label/);
+  const saved=rides.map((r)=>({...r,etaPaceV1:measuredPace(r,samples)}));
+  assert.deepEqual(await get(saved),first);
+  assert.equal(calls.batches,2);
+  await get([row('0',{meters:401})]);
+  assert.equal(reads,21);
+  const pending=data.get(paceWindowKey)!;
+  await createRideArchive(db).deleteRecordedRide(rides[0]);
+  assert.ok(data.get(paceSourceKey));
+  assert.ok(!data.get(paceWindowKey));
+  // An old reader can finish late, after a deletion or an archive replacement.
+  data.set(paceWindowKey,pending);
+  await get(rides);
+  assert.equal(reads,41);
+  const store={...db,getAllKeys:async()=>[...data.keys()]};
+  const version=data.get(paceSourceKey);
+  await commitDataEntries(store,[['places-v1','[]']],key=>key==='places-v1');
+  assert.equal(data.get(paceSourceKey),version);
+  await commitDataEntries(store,[['ride-samples-v1:1:0','[]']],key=>key==='ride-samples-v1:1:0');
+  assert.notEqual(data.get(paceSourceKey),version);
+  await get(rides);
+  assert.equal(reads,61);
+  await assert.rejects(commitDataEntries(store,[[paceWindowKey,'fake']]),/Invalid backup/);
+});
+
+test('legacy pace reuse rejects broken values and never retains partial reads',async()=>{
+  const {data,db}=fixture();
+  const ride=row('0'),pace=measuredPace(ride,samples)!;
+  let reads=0;
+  const read=async()=>{reads++;return pace;};
+  const get=()=>readLocalPaces(db,[ride],vehicle.id,25,read,()=>false);
+  await readLocalPaces(db,[ride],vehicle.id,25,async()=>undefined,()=>false);
+  assert.equal(data.has(paceWindowKey),false);
+  for(const junk of ['{','[null]', 'x'.repeat(70000)]){
+    data.set(paceWindowKey,junk);
+    assert.deepEqual(await get(),[pace]);
+  }
+  assert.equal(reads,3);
+  data.set(paceWindowKey,data.get(paceWindowKey)!.replace(String(pace.seconds)+']','-2]'));
+  assert.deepEqual(await get(),[pace]);
+  assert.equal(reads,4);
+  const broken={...db,multiGet:async()=>{throw Error('offline');},setItem:async()=>{throw Error('full');}};
+  assert.deepEqual(await readLocalPaces(broken,[ride],vehicle.id,25,read,()=>false),[pace]);
+  data.delete(paceWindowKey);
+  assert.deepEqual(await readLocalPaces({...db,setItem:broken.setItem},[ride],vehicle.id,25,read,()=>false),[pace]);
+  assert.equal(data.has(paceWindowKey),false);
+  let stop=false;
+  await readLocalPaces(db,[ride],vehicle.id,25,async()=>{stop=true;return pace;},()=>stop);
+  assert.equal(data.has(paceWindowKey),false);
+  await readLocalPaces(db,[ride],vehicle.id,25,async()=>null,()=>false);
+  assert.deepEqual(await get(),[]);
+  assert.equal(reads,6);
+});

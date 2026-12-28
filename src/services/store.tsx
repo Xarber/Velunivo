@@ -24,7 +24,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Vehicle, Route, NavigationOptions, defaultNavigationOptions } from '../core/types';
 import { createVehicle, defaultGarage, removeVehicle, restoreGarage } from '../core/vehicles';
 import { SavedPlace, Journey, restorePlaces, renameSavedPlace } from '../core/places';
-import { learnedPace, readPaceWindow, RidePace } from '../core/learnedEta';
+import { learnedPace, RidePace } from '../core/learnedEta';
+import {readLocalPaces} from '../core/paceWindowCache';
 import { confidentBluetoothRange, learnedBatteryRange } from '../core/batteryLearning';
 import { RecordedRide } from '../core/recordings';
 import { presentationRides, readArchivedPace, subscribeRideResults } from './rideHistory';
@@ -134,18 +135,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const orderedVehicles=useMemo(()=>sortVehicles(
     garage.vehicles.filter(v=>navigationOptions.showSharingVehicle||v.id!=='sharing-scooter'),
     batteryRides),[garage.vehicles,navigationOptions.showSharingVehicle,batteryRides]);
-  const [paceCache]=useState(()=>new WeakMap<RecordedRide,RidePace|null>());
   const cap=Math.min(baseProfile.maxSpeed,baseProfile.ridingLimit);
   useEffect(()=>{
     if(!ready||!navigationOptions.learnedEta)return;
     let cancelled=false;
     const stop=afterFirstPaint(()=>{
-      void readPaceWindow(batteryRides,baseProfile.id,cap,readArchivedPace,paceCache,()=>cancelled).then(next=>{
+      void readLocalPaces(AsyncStorage,batteryRides,baseProfile.id,cap,readArchivedPace,()=>cancelled).then(next=>{
         if(!cancelled)setPaces(previous=>previous.length===next.length&&previous.every((r,i)=>r===next[i])?previous:next);
       });
     });
     return ()=>{cancelled=true;stop();};
-  },[batteryRides,baseProfile.id,cap,navigationOptions.learnedEta,paceCache,ready]);
+  },[batteryRides,baseProfile.id,cap,navigationOptions.learnedEta,ready]);
   const learned = useMemo(() => navigationOptions.learnedEta ? learnedPace(paces, baseProfile) : null, [paces, baseProfile, navigationOptions.learnedEta]);
   const energyContext=useSyncExternalStore(bluetoothBridge.subscribe,()=>{const b=bluetoothBridge.getSnapshot();if(b.vehicleId!==baseProfile.id||b.simulated||b.state!=='connected')return '';const mode=freshReading(b.fields,'ridingMode'),voltage=freshReading(b.fields,'voltage');return JSON.stringify({mode:typeof mode?.value==='string'?mode.value:undefined,voltage:typeof voltage?.value==='number'?Math.round(voltage.value/2)*2:undefined});},()=> '');
   const battery = useMemo(() => baseProfile.id==='sharing-scooter'?null:learnedBatteryRange(batteryRides, baseProfile,energyContext?JSON.parse(energyContext):undefined), [batteryRides, baseProfile,energyContext]);

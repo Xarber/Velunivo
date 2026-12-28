@@ -1,3 +1,4 @@
+import {resetLocalPaces} from './paceWindowCache';
 import {measuredPace,paceMeter} from './learnedEta';
 import {diagnostic} from './diagnosticEvents';
 import {rideReliability} from './rideReliability';
@@ -173,7 +174,7 @@ async function rideSamples(ride: RecordedRide): Promise<RideSample[]> {
   return samples;
 }
 function deleteRecordedRide(ride: RecordedRide) { return queue(async () => {
-  const ids = await readIds(); await AsyncStorage.setItem(indexKey, JSON.stringify(ids.filter(id => id !== ride.id)));
+  const ids = await readIds(); await AsyncStorage.multiSet([...resetLocalPaces(), [indexKey, JSON.stringify(ids.filter(id => id !== ride.id))]]);
   await AsyncStorage.multiRemove([summaryKey(ride.id), ...Array.from({ length: ride.chunks }, (_, i) => chunkKey(ride.id, i))]);
   notify();
 }); }

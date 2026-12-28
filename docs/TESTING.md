@@ -50,6 +50,8 @@ The unit suites `history-performance`, `historical-telemetry`, `telemetry-plot`,
 
 ### Startup and first use
 
+For an unmodified legacy history the first session can read sample blocks for the learning window. On a subsequent page load with the same archive the `cached.samples` field should be zero. Confirm the cache does not travel in a backup and that replacing history, even with matching IDs, requires fresh measurements. See `tests/history-performance.test.ts`.
+
 Run `CHROME_CHANNEL=chrome TRIALS=5 RIDES=305 node scripts/measure-startup.mjs https://velunivo.xcenter.it` with Playwright available as for `scripts/test-interface.mjs`. Pass an already served staged origin to test a candidate. The probe generates isolated, unsigned guest contexts, grants a synthetic location, times the landing action, tour, home controls, first interactive tabs and reload, and watches for the marker installed by the actual map load handler. A missing marker or absent service worker controller means that part was **not verified**. It counts browser storage requests by category without retaining their values. The archive fixture is about 84 MB of generated, in-memory sample strings before IndexedDB overhead. It is never attached to a real account.
 
 Use medians from repeated runs under comparable network and CPU conditions. The tour and home readings include browser automation delays, map readiness depends on the tile service, and a warm browser run is not native evidence. To vary the load, set `SCENARIOS=archive`, `CPU=4` or `RIDES=100`. The previous 2.11.3 baseline and current regression checks are recorded in the queue.
