@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 // The normal Expo export uses a single deferred entry. Keep its exact URLs,
 // integrity metadata and order inside the inert template. The same browser
 // bootstrap also supports multiple initial Metro chunks.
-export async function withEntryShell(html) {
+export async function withEntryShell(html,chunks=[]) {
   const original = html
     .replace(/<!-- velunivo:boot -->[\s\S]*?<!-- velunivo:end -->/g, '')
     .replace(/<template id="velunivo-entry">([\s\S]*?)<\/template>/g, '$1');
@@ -16,6 +16,7 @@ export async function withEntryShell(html) {
     return original;
   }
   if (!original.includes('</body>')) throw Error('Missing document body in web export');
+  const mapChunk=chunks.find(path=>/^\/_expo\/static\/js\/web\/MapSurface(?:\.web)?-[a-f0-9]+\.js$/.test(path))??'';
   const bundled = await build({
     entryPoints: [fileURLToPath(new URL('../src/services/webLaunch.ts', import.meta.url))],
     bundle: true,
@@ -24,7 +25,7 @@ export async function withEntryShell(html) {
     target: 'es2022',
     write: false,
     minify: true,
-    define: {__DEV__: 'false'},
+    define: {__DEV__: 'false',__VELUNIVO_MAP_CHUNK__:JSON.stringify(mapChunk)},
     legalComments: 'none',
   });
   const source = bundled.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Order matches languages in core.ts (excluding English, the lookup key).
 const phrases:Record<string,[string,string,string,string,string]>={
+  "Loading map":["Caricamento della mappa","Cargando el mapa","Chargement de la carte","Karte wird geladen","Carregando o mapa"],
+  "No developer notes for this version.":["Nessuna nota per sviluppatori per questa versione.","No hay notas para desarrolladores en esta versión.","Aucune note pour les développeurs pour cette version.","Keine Entwicklerhinweise für diese Version.","Não há notas para desenvolvedores nesta versão."],
   "Step {step} of {total}":["Passaggio {step} di {total}","Paso {step} de {total}","Étape {step} sur {total}","Schritt {step} von {total}","Passo {step} de {total}"],
   "Ride history":["Cronologia dei viaggi","Historial de viajes","Historique des trajets","Fahrtenverlauf","Histórico de viagens"],
   "Clearer ride cards, easier chart navigation and less waiting on long ride histories.":["Schede dei viaggi più chiare, grafici più facili da consultare e meno attese con una cronologia lunga.","Tarjetas de viaje más claras, gráficos más fáciles de consultar y menos esperas en historiales largos.","Des fiches plus claires, des graphiques plus faciles à parcourir et moins d’attente pour les longs historiques.","Übersichtlichere Fahrtkarten, einfachere Diagrammsteuerung und kürzere Wartezeiten bei langen Verläufen.","Cartões de viagem mais claros, gráficos mais fáceis de explorar e menos espera em históricos longos."],

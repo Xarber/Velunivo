@@ -6,6 +6,7 @@ import {readPreviousWebEntry} from './webEntryMarker';
 import {startPwa} from './pwa.web';
 import {APP_READY, bindLandingFrame, readEntryMarker, rememberOpen} from './landingFrame.web';
 
+declare const __VELUNIVO_MAP_CHUNK__:string;
 const scripts = document.querySelector<HTMLTemplateElement>('#velunivo-entry')!;
 let starting = false;
 function start(frame?: HTMLIFrameElement) {
@@ -44,6 +45,15 @@ function start(frame?: HTMLIFrameElement) {
     document.body.appendChild(script);
   }
   scripts.remove();
+  // Start the fetch alongside React on the Explore tab. Other tabs do not
+  // have to download, parse or initialize the renderer to become usable.
+  if (__VELUNIVO_MAP_CHUNK__ && ['/', '/index.html'].includes(location.pathname)) {
+    const link=document.createElement('link');
+    link.rel='preload';
+    link.as='script';
+    link.href=__VELUNIVO_MAP_CHUNK__;
+    document.head.appendChild(link);
+  }
 }
 
 function landing() {

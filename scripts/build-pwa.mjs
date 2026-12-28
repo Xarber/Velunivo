@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises';import crypto from 'node:crypto';
 import {withEntryShell} from './entry-shell.mjs';
 const dir=process.argv[2] || 'dist';
-const html=await withEntryShell(await fs.readFile(`${dir}/index.html`,'utf8'));
+const chunks=await exported('_expo/static/js/web',/\.js$/);
+const html=await withEntryShell(await fs.readFile(`${dir}/index.html`,'utf8'),chunks);
 await fs.writeFile(`${dir}/index.html`,html);
 // Older workers serve the cache first for the original asset names. Make the
 // requested URLs change together even while a previous tab is still open.
@@ -26,7 +27,6 @@ async function exported(folder,pattern){
  });
  return names.filter(f=>f.isFile()&&pattern.test(f.name)).map(f=>'/'+folder+'/'+f.name).sort();
 }
-const chunks=await exported('_expo/static/js/web',/\.js$/);
 const tourImages=await exported('assets/assets/onboarding',/^web-(?:desktop|mobile)-.*\.png$/);
 const worker=(await fs.readFile('public/sw.js','utf8'))
  .replace('/* EXPO_CHUNKS */',chunks.map(url=>JSON.stringify(url)+',').join(''))

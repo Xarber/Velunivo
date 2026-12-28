@@ -134,3 +134,10 @@ test('app and sharing routes avoid landing even if storage is locked and a broke
   assert.equal(disabled.location.search, '?openApp=1');
   assert.equal(disabled.dom[1].tag, 'script');
 });
+
+test('only known content-hashed map entries become candidates for early fetch',async()=>{
+ const html=await withEntryShell(processed,['/_expo/static/js/web/MapSurface.web-01ab.js','/other.js','/_expo/static/js/web/technicalNotes-01ab.js']);
+ assert.ok(html.includes('MapSurface.web-01ab.js'));
+ assert.ok(!html.includes('technicalNotes-01ab.js'));
+ assert.ok(!html.includes('/other.js'));
+});
