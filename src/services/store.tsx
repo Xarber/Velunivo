@@ -1,3 +1,5 @@
+import {type LaunchInfo,welcomeKey} from '../core/firstRun';
+import {LaunchContext} from './introduction';
 import {stableRides,initialWrite,readStartupData} from '../core/startupData';
 import { defaultAccountProfile, type AccountProfile } from '../core/accountProfile';
 import {configureDiagnostics} from './diagnostics';
@@ -32,6 +34,7 @@ export const useStore = () => useContext(Context);
 const CompletedRides = createContext<readonly RecordedRide[]>([]);
 export const useCompletedRides = () => useContext(CompletedRides);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [launch,setLaunch]=useState<LaunchInfo|null>(null);
   const initial=useRef<Partial<Record<'garage'|'navigation'|'places',string|null>>>({});
   const writable=useRef({garage:false,navigation:false,places:false});
   const readable=(raw:string|null)=>{try{if(raw!==null)JSON.parse(raw);return true;}catch{return false;}};
@@ -53,6 +56,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           loadSavedRoutes().catch(()=>[]), loadMapSettings().catch(console.warn),
         ]);
         if(!active)return;
+        // Preserve the fresh-install decision across interruption, even once
+        // the initial garage has been written. This is not an acknowledgment.
+        if (raw.markWelcomePending) {
+          await AsyncStorage.setItem(welcomeKey,'pending').catch(()=>{});
+          if(!active)return;
+        }
+        setLaunch(raw.launch);
         const garage = restoreGarage(raw.garage, raw.legacyProfile);
         const vehicle = garage.vehicles.find(v=>v.id===garage.activeId) || garage.vehicles[0];
         const preferences=restorePreferences(raw.navigation,vehicle,
@@ -149,5 +159,5 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return defaults ? { ...current, ...defaults } : current;
     });
   }
-  return <Context.Provider value={{ importDefaultAccountProfile, places, addPlace: p => {const id=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;void noteEntityEdit('place:'+id);editPlaces(v=>[...v,{...p,id}]);}, deletePlace: id => {void noteEntityEdit('place:'+id,true);editPlaces(v=>v.filter(p=>p.id!==id));}, renamePlace: (id,name) => {void noteEntityEdit('place:'+id);editPlaces(v=>renameSavedPlace(v,id,name));}, pendingJourney, requestJourney, navigationOptions, updateNavigationOptions: p => {writable.current.navigation=true;void recordSettingEdits(Object.fromEntries(Object.entries(p).map(([key,value])=>['navigation.'+key,value??null]))).catch(console.warn); if (p.showSharingVehicle === false && garage.activeId === 'sharing-scooter') { if (vehicleLocked) return; editGarage(g => ({...g, activeId:g.vehicles.find(v => v.id !== 'sharing-scooter')?.id || g.activeId})); } setNavigationOptions(v => ({ ...v, ...p })); }, profile, vehicles: orderedVehicles, vehicleLocked, lockVehicle, chooseVehicle: id => !vehicleLocked && editGarage(g => g.vehicles.some(v => v.id === id) ? { ...g, activeId: id } : g), addVehicle: kind => { if (vehicleLocked) return; const v = createVehicle(kind);void noteEntityEdit('vehicle:'+v.id); editGarage(g => ({ ...g, vehicles: [...g.vehicles, v] })); return v.id; }, deleteVehicle: async id => { if(vehicleLocked)return;const next=await removeVehicleAndPairing(garage,id,key=>bluetoothBridge.forget(key));if(next!==garage){await noteEntityEdit('vehicle:'+id,true);editGarage(g=>removeVehicle(g,id));} }, updateProfile: (p, id) => {if(vehicleLocked)return;void noteEntityEdit('vehicle:'+(id||garage.activeId));editGarage(g => ({ ...g, vehicles: g.vehicles.map(v => v.id === (id || g.activeId) ? { ...v, ...p, id: v.id, ...(v.id === 'sharing-scooter' ? {name:'Sharing E-Scooter',photo:null,photos:[],icon:'sharing-scooter',rangeKm:null,batteryWh:undefined} : {}) } : v) }));}, routes, setRoutes, selected, select, saved, save, remove, ready }}><CompletedRides.Provider value={batteryRides}>{children}</CompletedRides.Provider></Context.Provider>;
+  return <Context.Provider value={{ importDefaultAccountProfile, places, addPlace: p => {const id=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;void noteEntityEdit('place:'+id);editPlaces(v=>[...v,{...p,id}]);}, deletePlace: id => {void noteEntityEdit('place:'+id,true);editPlaces(v=>v.filter(p=>p.id!==id));}, renamePlace: (id,name) => {void noteEntityEdit('place:'+id);editPlaces(v=>renameSavedPlace(v,id,name));}, pendingJourney, requestJourney, navigationOptions, updateNavigationOptions: p => {writable.current.navigation=true;void recordSettingEdits(Object.fromEntries(Object.entries(p).map(([key,value])=>['navigation.'+key,value??null]))).catch(console.warn); if (p.showSharingVehicle === false && garage.activeId === 'sharing-scooter') { if (vehicleLocked) return; editGarage(g => ({...g, activeId:g.vehicles.find(v => v.id !== 'sharing-scooter')?.id || g.activeId})); } setNavigationOptions(v => ({ ...v, ...p })); }, profile, vehicles: orderedVehicles, vehicleLocked, lockVehicle, chooseVehicle: id => !vehicleLocked && editGarage(g => g.vehicles.some(v => v.id === id) ? { ...g, activeId: id } : g), addVehicle: kind => { if (vehicleLocked) return; const v = createVehicle(kind);void noteEntityEdit('vehicle:'+v.id); editGarage(g => ({ ...g, vehicles: [...g.vehicles, v] })); return v.id; }, deleteVehicle: async id => { if(vehicleLocked)return;const next=await removeVehicleAndPairing(garage,id,key=>bluetoothBridge.forget(key));if(next!==garage){await noteEntityEdit('vehicle:'+id,true);editGarage(g=>removeVehicle(g,id));} }, updateProfile: (p, id) => {if(vehicleLocked)return;void noteEntityEdit('vehicle:'+(id||garage.activeId));editGarage(g => ({ ...g, vehicles: g.vehicles.map(v => v.id === (id || g.activeId) ? { ...v, ...p, id: v.id, ...(v.id === 'sharing-scooter' ? {name:'Sharing E-Scooter',photo:null,photos:[],icon:'sharing-scooter',rangeKm:null,batteryWh:undefined} : {}) } : v) }));}, routes, setRoutes, selected, select, saved, save, remove, ready }}><CompletedRides.Provider value={batteryRides}><LaunchContext.Provider value={launch}>{children}</LaunchContext.Provider></CompletedRides.Provider></Context.Provider>;
 }

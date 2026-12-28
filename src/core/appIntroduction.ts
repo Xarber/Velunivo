@@ -192,4 +192,4 @@ export const releaseDetails=[
 ] as const;
 /** Keep the complete release history independently of the three-item introduction. */
 export const releaseHighlights=releaseDetails.map(release=>curateRelease<(typeof releaseDetails)[number]['items'][number]>(release));
-export function initialIntroduction(welcomed:boolean,existingData:boolean,seen:string[],version:string){return !welcomed&&!existingData?'welcome':!seen.includes(version)?'news':null;}
+export {initialIntroduction} from './firstRun';

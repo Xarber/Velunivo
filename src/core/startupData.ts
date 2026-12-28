@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {welcomeKey,releaseKey,launchInfo} from './firstRun';
 import type {RecordedRide} from './recordings';
 
-export const startupKeys = ['profile-v1', 'vehicles-v1', 'navigation-v1', 'places-v1'] as const;
+export const startupKeys = ['profile-v1', 'vehicles-v1', 'navigation-v1', 'places-v1',welcomeKey,releaseKey] as const;
 type StartupKey = (typeof startupKeys)[number];
 type StartupStorage = {
   multiGet(keys: readonly string[]): Promise<readonly (readonly [string, string | null])[]>;
@@ -21,6 +22,8 @@ export async function readStartupData(storage: StartupStorage) {
     garage: required('vehicles-v1'),
     navigation: required('navigation-v1'),
     places: required('places-v1'),
+    launch: launchInfo(required(welcomeKey),required(releaseKey),!!required('vehicles-v1')),
+    markWelcomePending:required(welcomeKey)===null&&!required('vehicles-v1'),
   };
 }
 

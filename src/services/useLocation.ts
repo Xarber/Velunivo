@@ -1,10 +1,14 @@
+import {previewLifecycle,sharePermissionRequest} from '../core/firstRun';
+import {usePreviewReady} from './introduction';
 import {watchLocation} from './watchLocation';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 import {displayableFix} from '../core/rideView';
 import { Fix } from '../core/types';
-export function useLocation(enabled: boolean) {
+const requestForeground=sharePermissionRequest(()=>Location.requestForegroundPermissionsAsync());
+export function useLocation(requested: boolean) {
+  const enabled=usePreviewReady() && requested;
   const [fix, setFix] = useState<Fix | null>(null);
   const [status, setStatus] = useState('Finding your location…');
   useEffect(() => {
@@ -16,7 +20,7 @@ export function useLocation(enabled: boolean) {
       setStatus('Finding your location…');
       locationTimeout = setTimeout(() => { if (!cancelled && token === generation) setStatus('GPS is taking longer · you can choose a start on the map'); }, 20000);
       try {
-        const permission = await Location.requestForegroundPermissionsAsync();
+        const permission = await requestForeground();
         if (cancelled || token !== generation) return;
         if (!permission.granted) { if (locationTimeout) clearTimeout(locationTimeout); setStatus('Location off · allow it in device settings or choose a start on the map'); return; }
         const watch = await watchLocation({ accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 0 }, p => {
@@ -31,8 +35,9 @@ export function useLocation(enabled: boolean) {
         if (cancelled || token !== generation) watch.remove(); else subscription = watch;
       } catch { if (!cancelled && token === generation) { if (locationTimeout) clearTimeout(locationTimeout); setStatus('Location unavailable · choose a start on the map'); } }
     }
-    if (AppState.currentState !== 'background') void start();
-    const app = AppState.addEventListener('change', state => { stop(); if (state === 'active') void start(); });
+    const change=previewLifecycle(()=>void start(),stop);
+    const app = AppState.addEventListener('change', change);
+    change(AppState.currentState);
     return () => { cancelled = true; stop(); app.remove(); };
   }, [enabled]);
   return { fix, status };

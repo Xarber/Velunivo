@@ -1,20 +1,283 @@
-import TourDevice from './TourDevice';
-import React,{useEffect,useState} from 'react';
-import {Modal,ScrollView,View,Platform,useWindowDimensions} from 'react-native';
+// SPDX-License-Identifier: AGPL-3.0-only
+import React, {useCallback, useContext, useEffect, useRef, useState} from 'react';
+import {AppState, Modal, Platform, ScrollView, View, useWindowDimensions} from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {APP_VERSION} from '../core/appVersion';
+import {router, useGlobalSearchParams, usePathname} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
-import {SafeAreaView,SafeAreaProvider} from 'react-native-safe-area-context';
+import {APP_VERSION} from '../core/appVersion';
+import {welcomePages, releaseHighlights, initialIntroduction} from '../core/appIntroduction';
+import {acknowledgeIntroduction, announcementItems, type IntroductionKind} from '../core/firstRun';
+import {LaunchContext, PreviewContext, subscribeIntroduction} from '../services/introduction';
 import {useStore} from '../services/store';
-import {subscribeIntroduction} from '../services/introduction';
-import {welcomePages,releaseHighlights,initialIntroduction} from '../core/appIntroduction';
-import Text from './LocalizedText';
-import {Button,IconButton,styles,usePalette} from './ui';
 import {t} from '../i18n/core';
-export default function AppIntroduction(){const p=usePalette(),{ready,vehicleLocked}=useStore(),[kind,setKind]=useState<'welcome'|'news'|null>(null),[page,setPage]=useState(0);const version=APP_VERSION;const {width,height}=useWindowDimensions(),compact=width>height&&height<500;
- useEffect(()=>{let live=true;void AsyncStorage.multiGet(['welcome-seen-v1','release-seen-v1','vehicles-v1']).then(values=>{let seen:string[]=[];try{const parsed=JSON.parse(values[1][1]||'[]');if(Array.isArray(parsed))seen=parsed;}catch{}if(live)setKind(initialIntroduction(values[0][1]==='true',!!values[2][1],seen,version));}).catch(()=>{});const unsub=subscribeIntroduction(value=>{setPage(0);setKind(value);});return()=>{live=false;unsub();};},[version]);
- async function finish(){const closing=kind;setKind(null);try{if(closing==='welcome')await AsyncStorage.setItem('welcome-seen-v1','true');let seen:string[]=[];try{seen=JSON.parse(await AsyncStorage.getItem('release-seen-v1')||'[]');}catch{}await AsyncStorage.setItem('release-seen-v1',JSON.stringify([...new Set([...(Array.isArray(seen)?seen:[]),version])].slice(-100)));}catch{/* No modal should prevent using the app when storage is unavailable. */}}
- if(!kind||!ready||vehicleLocked)return null;
- const welcome=welcomePages[page],news=releaseHighlights.find(v=>v.version===version)?.items || [];
- return <Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} key={kind} visible presentationStyle={kind==='welcome'?'fullScreen':'overFullScreen'} transparent={kind!=='welcome'} animationType="fade" onRequestClose={()=>void finish()}><SafeAreaProvider><SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:kind==='welcome'?p.bg:'#0008'}}><View style={{flex:1,justifyContent:'center',backgroundColor:kind==='welcome'?p.bg:'transparent',padding:kind==='welcome'?0:20}}><View style={[styles.card,{backgroundColor:kind==='welcome'?p.bg:p.card,maxWidth:kind==='welcome'?920:520,width:'100%',alignSelf:'center',maxHeight:kind==='welcome'||compact?'100%':'90%',...(kind==='welcome'?{flex:1,borderRadius:0,padding:24}:{})}]}>{kind==='welcome'&&<View style={{position:'absolute',top:4,right:4,zIndex:2}}><IconButton label={t('Skip tour')} icon="close" onPress={()=>void finish()}/></View>}<ScrollView style={[{flexShrink:1,minHeight:0},Platform.OS==='web'?{outlineWidth:0}:undefined]} contentContainerStyle={{gap:compact?12:20,padding:6,flexGrow:1}}><View style={{alignItems:'center',gap:compact?8:16,paddingTop:compact?0:12}}><Ionicons name={kind==='welcome'?welcome.icon:'sparkles-outline'} size={kind==='welcome'||compact?36:70} color={p.accent}/><Text style={[styles.title,{color:p.text,textAlign:'center',...(compact?{fontSize:24}:{})}]}>{kind==='welcome'?welcome.title:'What’s new'}</Text>{kind==='news'&&<Text style={{color:p.muted}}>Velunivo {version}</Text>}</View>{kind==='welcome'&&<TourDevice page={page}/>}{kind==='welcome'?<Text style={{color:p.muted,lineHeight:25,fontSize:17,textAlign:'center'}}>{welcome.text}</Text>:news.map(item=><View key={item.title} style={{flexDirection:'row',gap:16}}><Ionicons name={item.icon} size={30} color={p.accent}/><View style={{flex:1,gap:4}}><Text style={{color:p.text,fontWeight:'700',fontSize:17}}>{item.title}</Text><Text style={{color:p.muted,lineHeight:22}}>{item.text}</Text></View></View>)}{kind==='welcome'&&<View style={{flexDirection:'row',justifyContent:'center',gap:7}}>{welcomePages.map((_,i)=><View key={i} style={{width:7,height:7,borderRadius:4,backgroundColor:i===page?p.accent:p.line}}/>)}</View>}<Button title={t(kind==='welcome'&&page<welcomePages.length-1?'Continue':'Let’s ride')} icon="arrow-forward-outline" onPress={()=>{if(kind==='welcome'&&page<welcomePages.length-1)setPage(i=>i+1);else void finish();}}/></ScrollView></View></View></SafeAreaView></SafeAreaProvider></Modal>;
+import Text from './LocalizedText';
+import {BrandIcon} from './Brand';
+import {Button, IconButton, styles, usePalette} from './ui';
+import {useReducedMotion} from './WebMotion';
+import MotionView from './MotionView';
+import TourDevice from './TourDevice';
+
+function Welcome({dismiss}: {dismiss: () => void}) {
+  const p = usePalette();
+  const [page, setPage] = useState(0);
+  const {width, height, fontScale} = useWindowDimensions();
+  const wide = width >= 640 && width > height && fontScale < 1.6;
+  const compact = height < 510;
+  const step = welcomePages[page];
+  const final = page === welcomePages.length - 1;
+  const progress = t('Step {step} of {total}')
+    .replace('{step}', String(page + 1))
+    .replace('{total}', String(welcomePages.length));
+  const actions = (
+    <View style={{gap: compact ? 8 : 14}}>
+      <View
+        accessible
+        accessibilityLabel={progress}
+        accessibilityLiveRegion="polite"
+        style={{alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6}}
+      >
+        {welcomePages.map((_, i) => (
+          <View
+            key={i}
+            style={{
+              width: page === i ? 18 : 7,
+              height: 7,
+              borderRadius: 4,
+              backgroundColor: page === i ? p.accent : p.line,
+            }}
+          />
+        ))}
+      </View>
+      <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+        {page > 0 && <IconButton icon="chevron-back" label={t('Back')} onPress={() => setPage(page - 1)} />}
+        <View style={{flex: 1}}>
+          <Button
+            title={final ? 'Let’s ride' : 'Continue'}
+            icon="arrow-forward-outline"
+            onPress={final ? dismiss : () => setPage(page + 1)}
+          />
+        </View>
+      </View>
+    </View>
+  );
+  const inline = height < 310 || fontScale > 1.7;
+  return (
+    <View
+      style={{
+        flex: 1,
+        alignSelf: 'center',
+        width: '100%',
+        maxWidth: wide ? 960 : 620,
+        paddingHorizontal: compact ? 16 : 24,
+        paddingBottom: compact ? 8 : 18,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingVertical: compact ? 0 : 8,
+        }}
+      >
+        <BrandIcon size={compact ? 32 : 40} />
+        <IconButton label={t('Skip tour')} icon="close" onPress={dismiss} />
+      </View>
+      <ScrollView
+        key={page}
+        style={{flex: 1, minHeight: 0}}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          gap: 16,
+          paddingVertical: compact ? 6 : 14,
+        }}
+      >
+        <MotionView
+          style={{
+            flexDirection: wide ? 'row' : 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: compact ? 16 : 22,
+          }}
+        >
+          <TourDevice page={page} sideBySide={wide} />
+          <View
+            style={{
+              alignItems: wide ? 'flex-start' : 'center',
+              gap: compact ? 8 : 12,
+              ...(wide ? {flex: 1} : {width: '100%'}),
+            }}
+          >
+            <Ionicons name={step.icon} color={p.accent} size={compact ? 22 : 28} />
+            <Text
+              accessibilityRole="header"
+              style={[
+                styles.title,
+                {textAlign: wide ? 'left' : 'center', fontSize: compact ? 23 : 27, color: p.text},
+              ]}
+            >
+              {step.title}
+            </Text>
+            <Text
+              style={{
+                color: p.muted,
+                fontSize: 17,
+                lineHeight: 24,
+                maxWidth: 440,
+                textAlign: wide ? 'left' : 'center',
+              }}
+            >
+              {step.text}
+            </Text>
+          </View>
+        </MotionView>
+        {inline && actions}
+      </ScrollView>
+      {!inline && actions}
+    </View>
+  );
+}
+
+function WhatsNew({dismiss}: {dismiss: (details?: boolean) => void}) {
+  const p = usePalette();
+  const launch = useContext(LaunchContext);
+  const {height} = useWindowDimensions();
+  const items = announcementItems(releaseHighlights, APP_VERSION, launch?.seen ?? []);
+  return (
+    <View style={{flex: 1, justifyContent: 'center', padding: 16}}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: p.card,
+            width: '100%',
+            maxWidth: 500,
+            alignSelf: 'center',
+            maxHeight: height < 500 ? '100%' : '90%',
+            padding: 0,
+            overflow: 'hidden',
+          },
+        ]}
+      >
+        <ScrollView contentContainerStyle={{padding: 20, gap: 18}}>
+          <View style={{flexDirection: 'row', alignItems: 'center', gap: 14}}>
+            <BrandIcon size={46} />
+            <View style={{flex: 1, gap: 3}}>
+              <Text accessibilityRole="header" style={[styles.title, {color: p.text}]}>
+                What’s new
+              </Text>
+              <Text style={{color: p.muted}}>Velunivo {APP_VERSION}</Text>
+            </View>
+          </View>
+          {items.map((item) => (
+            <View key={item.title} style={{flexDirection: 'row', gap: 14}}>
+              <Ionicons name={item.icon} size={26} color={p.accent} />
+              <View style={{flex: 1, gap: 4}}>
+                <Text style={{color: p.text, fontWeight: '700', fontSize: 17}}>{item.title}</Text>
+                <Text style={{color: p.muted, lineHeight: 22}}>{item.text}</Text>
+              </View>
+            </View>
+          ))}
+          <View style={{gap: 8}}>
+            <Button title="Let’s ride" icon="arrow-forward-outline" onPress={() => dismiss()} />
+            <Button title="Full changelog" secondary icon="list-outline" onPress={() => dismiss(true)} />
+          </View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+// Keep the navigator and background workers mounted throughout the tour.
+// The passive map watcher waits for iOS to actually dismiss the modal before
+// asking for permission. An active ride owns a separate location subscription.
+export default function AppIntroduction({children}: {children: React.ReactNode}) {
+  const p = usePalette(),
+    reduced = useReducedMotion();
+  const {ready, vehicleLocked} = useStore();
+  const launch = useContext(LaunchContext);
+  const path = usePathname();
+  const params = useGlobalSearchParams();
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  const [manual, setManual] = useState<IntroductionKind | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const details = useRef(false);
+  const home = path === '/' && !params.plan && !params.capture && !params.ride;
+  const automatic =
+    launch && !dismissed && home
+      ? initialIntroduction(launch.welcomed, launch.existingData, launch.seen, APP_VERSION)
+      : null;
+  const kind = manual ?? automatic;
+  const usable =
+    kind === 'welcome' ||
+    (kind === 'news' &&
+      releaseHighlights.some((item) => item.version === APP_VERSION && item.items.length));
+  const present = ready && !vehicleLocked && usable;
+  const [shown, setShown] = useState<IntroductionKind | null>(null);
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
+    setForeground(AppState.currentState === 'active');
+    return () => listener.remove();
+  }, []);
+  useEffect(() => subscribeIntroduction(setManual), []);
+  useEffect(() => {
+    if (!manual && !home && shown && !closing) {
+      setShown(null);
+      return;
+    }
+    if (!present || !kind || !foreground || closing || shown) return;
+    setShown(kind);
+  }, [present, kind, foreground, closing, shown, manual, home]);
+  const closed = useCallback(() => {
+    setDismissed(true);
+    setClosing(false);
+    setManual(null);
+    setShown(null);
+    if (details.current) {
+      details.current = false;
+      router.push(`/settings/changelog/${APP_VERSION}`);
+    }
+  }, []);
+  useEffect(() => {
+    if (!closing) return;
+    // A native presenter can be interrupted by an OS transition. Don't strand
+    // the map if its dismissal event was lost with the view controller.
+    const fallback = setTimeout(closed, 1200);
+    return () => clearTimeout(fallback);
+  }, [closed, closing]);
+  function dismiss(openDetails = false) {
+    if (!shown || closing) return;
+    details.current = openDetails;
+    void acknowledgeIntroduction(AsyncStorage, shown, APP_VERSION).catch(() => {});
+    if (Platform.OS === 'ios') setClosing(true);
+    else closed();
+  }
+  return (
+    <PreviewContext.Provider value={ready && !present && !shown && !closing}>
+      {children}
+      {shown && !vehicleLocked && (
+        <Modal
+          supportedOrientations={['portrait', 'portrait-upside-down', 'landscape-left', 'landscape-right']}
+          visible={!closing}
+          presentationStyle={shown === 'welcome' ? 'fullScreen' : 'overFullScreen'}
+          transparent={shown !== 'welcome'}
+          animationType={reduced ? 'none' : 'fade'}
+          onDismiss={closing ? closed : undefined}
+          onRequestClose={() => dismiss()}
+        >
+          <SafeAreaProvider>
+            <SafeAreaView
+              edges={['top', 'bottom', 'left', 'right']}
+              style={{flex: 1, backgroundColor: shown === 'welcome' ? p.bg : '#0008'}}
+            >
+              {shown === 'welcome' ? <Welcome dismiss={() => dismiss()} /> : <WhatsNew dismiss={dismiss} />}
+            </SafeAreaView>
+          </SafeAreaProvider>
+        </Modal>
+      )}
+    </PreviewContext.Provider>
+  );
 }
