@@ -19,10 +19,10 @@ on:
         default: all
         options: [all, web-android, apple, web, android, ios, ios-simulator]
       apple_runner:
-        description: 'Artifacts only. Use macOS 26 if the Xcode 27 queue is unavailable.'
+        description: 'Artifacts only. Use macOS 26 Intel when Apple Silicon runners have no capacity.'
         type: choice
         default: xcode-27
-        options: [xcode-27, macos-26]
+        options: [xcode-27, macos-26, macos-26-intel]
       development_build:
         description: 'Development client (Debug), artifacts only; choose any branch above'
         type: boolean
@@ -296,7 +296,7 @@ jobs:
   ios:
     needs: prepare
     if: contains(fromJSON(needs.prepare.outputs.targets || '[]'), 'ios')
-    runs-on: ${{ inputs.release_channel == 'artifacts' && inputs.apple_runner == 'macos-26' && 'macos-26' || 'xcode-27' }}
+    runs-on: ${{ inputs.release_channel == 'artifacts' && (inputs.apple_runner == 'macos-26-intel' && 'macos-26-intel' || inputs.apple_runner == 'macos-26' && 'macos-26') || 'xcode-27' }}
     env:
       CCACHE_DIR: ${{ github.workspace }}/.velunivo-ccache
       CCACHE_MAXSIZE: 2G
@@ -397,6 +397,7 @@ jobs:
           xcodebuild -derivedDataPath "$PWD/.derived-ios" -workspace ios/Velunivo.xcworkspace -scheme Velunivo -configuration "$([[ "$APP_DEVELOPMENT_BUILD" == '1' ]] && echo Debug || echo Release)" -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$PWD/artifacts/Velunivo.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CCACHE_DIR="$CCACHE_DIR" CCACHE_MAXSIZE="$CCACHE_MAXSIZE" CCACHE_BASEDIR="$CCACHE_BASEDIR" CCACHE_COMPILERCHECK="$CCACHE_COMPILERCHECK"
           mkdir -p artifacts/Payload
           cp -R artifacts/Velunivo.xcarchive/Products/Applications/Velunivo.app artifacts/Payload/
+          python3 scripts/check-apple-product.py iphoneos artifacts/Payload/Velunivo.app
           (cd artifacts && zip -qry Velunivo.ipa Payload)
           python3 scripts/ios-metadata.py --app artifacts/Payload/Velunivo.app --ipa artifacts/Velunivo.ipa
           xcodebuild -version > artifacts/ios-build.txt
@@ -427,7 +428,7 @@ jobs:
   ios-simulator:
     needs: prepare
     if: contains(fromJSON(needs.prepare.outputs.targets || '[]'), 'ios-simulator')
-    runs-on: ${{ inputs.release_channel == 'artifacts' && inputs.apple_runner == 'macos-26' && 'macos-26' || 'xcode-27' }}
+    runs-on: ${{ inputs.release_channel == 'artifacts' && (inputs.apple_runner == 'macos-26-intel' && 'macos-26-intel' || inputs.apple_runner == 'macos-26' && 'macos-26') || 'xcode-27' }}
     env:
       EXPO_PUBLIC_CAPTURE_FIXTURES: '1'
       CCACHE_DIR: ${{ github.workspace }}/.velunivo-ccache
@@ -528,6 +529,7 @@ jobs:
           xcodebuild -workspace ios/Velunivo.xcworkspace -scheme Velunivo -configuration "$([[ "$APP_DEVELOPMENT_BUILD" == '1' ]] && echo Debug || echo Release)" -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/work/simulator" build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CCACHE_DIR="$CCACHE_DIR" CCACHE_MAXSIZE="$CCACHE_MAXSIZE" CCACHE_BASEDIR="$CCACHE_BASEDIR" CCACHE_COMPILERCHECK="$CCACHE_COMPILERCHECK"
           configuration=Release; [[ "$APP_DEVELOPMENT_BUILD" != '1' ]] || configuration=Debug
           cp -R "work/simulator/Build/Products/$configuration-iphonesimulator/Velunivo.app" artifacts/Velunivo-simulator.app
+          python3 scripts/check-apple-product.py iphonesimulator artifacts/Velunivo-simulator.app
           ditto -c -k --keepParent artifacts/Velunivo-simulator.app artifacts/Velunivo-simulator.app.zip
       - name: Report compiler cache statistics
         if: always()
