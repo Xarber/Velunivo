@@ -88,14 +88,24 @@ async function check(theme,reducedMotion){
     assert.equal(await button('Route information').getAttribute('aria-expanded'),'true');
     await button('Route information').click();
     await row('Choose ride vehicle').click();
-    const selectedVehicle=page.getByRole('radio',{checked:true});
-    await selectedVehicle.waitFor();
+    const alternatives=page.getByRole('radiogroup',{name:'Choose ride vehicle'});
+    const nextVehicle=alternatives.getByRole('radio',{name:/Sharing E-Scooter/i});
+    await nextVehicle.waitFor();
+    assert.equal(await alternatives.getByRole('radio').count(),1);
+    assert.equal(await nextVehicle.getAttribute('tabindex'),'0');
+    assert.equal(await alternatives.getByRole('radio',{checked:true}).count(),0);
     assert.equal(await row('Choose ride vehicle').getAttribute('aria-expanded'),'true');
     await capture('vehicles-picker');
     await fits(button('Open external maps'));
     await fits(button('Plan bicycle & car routes'));
-    await selectedVehicle.press('Space');
-    await selectedVehicle.waitFor({state:'hidden'});
+    await nextVehicle.press('Space');
+    await alternatives.waitFor({state:'hidden'});
+    const picker=row('Choose ride vehicle');
+    assert.match(await picker.innerText(),/Sharing E-Scooter/i);
+    await picker.click();
+    assert.equal(await nextVehicle.count(),0);
+    await alternatives.getByRole('radio',{name:/E-scooter/i}).press('Space');
+    assert.doesNotMatch(await picker.innerText(),/Sharing E-Scooter/i);
     assert.equal(await row('Choose ride vehicle').getAttribute('aria-expanded'),'false');
     // The same station can have distinct entrances with identical labels.
     const coordinates = [[12.501,41.90],[12.504,41.90]];

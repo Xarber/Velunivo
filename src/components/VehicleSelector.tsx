@@ -70,11 +70,13 @@ export const VehicleSummary=memo(function VehicleSummary({vehicle,unit,garage=fa
 });
 
 export default function VehicleSelector({disabled=false,outlined=false}:{disabled?:boolean;outlined?:boolean}) {
-  const [expanded,setExpanded]=useState(false);
+  const [open,setExpanded]=useState(false);
   const trigger=useRef<View>(null);
   const {profile,vehicles,chooseVehicle,vehicleLocked,navigationOptions}=useStore();
   const p=usePalette();
-  const locked=disabled || vehicleLocked;
+  const alternatives=vehicles.filter(vehicle=>vehicle.id!==profile.id);
+  const locked=disabled || vehicleLocked || !alternatives.length;
+  const expanded=open && !locked;
   return <View style={{gap:8}}>
     <Pressable ref={trigger} {...motionProps('row')} accessibilityRole="button" disabled={locked} aria-expanded={expanded}
       accessibilityLabel={Platform.OS==='web'?undefined:t('Choose ride vehicle')} accessibilityValue={{text:t(profile.name)}}
@@ -86,17 +88,15 @@ export default function VehicleSelector({disabled=false,outlined=false}:{disable
     </Pressable>
     {expanded && <MotionView style={[s.options,{backgroundColor:p.card}]} accessibilityRole="radiogroup"
         accessibilityLabel={t('Choose ride vehicle')}>
-      {vehicles.map((v,index)=>{
-        const selected=v.id===profile.id;
-        return <Pressable {...motionProps('row')} key={v.id} accessibilityRole="radio" {...choiceInput(selected,locked)}
-          accessibilityLabel={Platform.OS==='web'?undefined:t(`Use ${v.name}`)} accessibilityState={{checked:selected,disabled:locked}}
+      {alternatives.map((v,index)=>(
+        <Pressable {...motionProps('row')} key={v.id} accessibilityRole="radio" {...choiceInput(false,locked,index===0)}
+          accessibilityLabel={Platform.OS==='web'?undefined:t(`Use ${v.name}`)} accessibilityState={{checked:false,disabled:locked}}
           disabled={locked} onPress={()=>{chooseVehicle(v.id);setExpanded(false);if(Platform.OS==='web')trigger.current?.focus();}}
           style={({pressed})=>[s.row,s.option,pressed&&{backgroundColor:p.line}]}>
           {index>0&&<View style={[s.rule,{backgroundColor:p.line}]}/>}
           <VehicleSummary vehicle={v} unit={navigationOptions.unit}/>
-          <View style={{width:22}}>{selected&&<Ionicons aria-hidden name="checkmark" size={22} color={p.accent}/>}</View>
-        </Pressable>;
-      })}
+        </Pressable>
+      ))}
     </MotionView>}
   </View>;
 }

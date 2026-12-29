@@ -96,11 +96,11 @@ export function RouteActions({ready,exploring,retrying,exploration,start,share,e
   </View>;
 }
 const s=StyleSheet.create({
-  row:{flexDirection:'row'},header:{flexDirection:'row',alignItems:'center',paddingHorizontal:6,paddingBottom:8},
+  row:{flexDirection:'row'},header:{flexDirection:'row',alignItems:'center',paddingHorizontal:10,paddingTop:4,paddingBottom:10},
   track:{flex:1,borderRadius:18,padding:4},pill:{position:'absolute',top:0,bottom:0,borderRadius:14,borderWidth:1.5},
   tab:{flex:1,minHeight:48,paddingHorizontal:4,paddingVertical:5,flexDirection:'row',gap:7,alignItems:'center',justifyContent:'center'},
   time:{fontSize:15,fontWeight:'700',fontVariant:['tabular-nums']},distance:{fontSize:12,fontWeight:'500',fontVariant:['tabular-nums']},
   control:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
   disclosure:{minHeight:50,flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:14,paddingVertical:10},
-  actions:{borderTopWidth:StyleSheet.hairlineWidth,paddingHorizontal:12,paddingTop:10,paddingBottom:12,flexDirection:'row',gap:8,alignItems:'center',flexShrink:0},
+  actions:{borderTopWidth:StyleSheet.hairlineWidth,paddingHorizontal:18,paddingTop:13,paddingBottom:16,flexDirection:'row',gap:10,alignItems:'center',flexShrink:0},
 });

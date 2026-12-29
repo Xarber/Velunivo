@@ -3,10 +3,10 @@ import {Platform} from 'react-native';
 import type {KeyboardEvent} from 'react';
 
 // RN Web accepts explicit aria attributes. Keep native accessibilityState
-// intact and let the browser tab into a group at its current selection.
-export function choiceInput(checked:boolean|undefined,disabled=false) {
+// intact and let the browser tab into a group at its selection or first available alternative.
+export function choiceInput(checked:boolean|undefined,disabled=false,tabStop=checked) {
   if(Platform.OS!=='web'||checked===undefined)return {};
-  return {'aria-checked':checked,tabIndex:checked&&!disabled?0 as const:-1 as const,
+  return {'aria-checked':checked,tabIndex:tabStop&&!disabled?0 as const:-1 as const,
     onKeyDown:disabled?undefined:chooseWithKeyboard};
 }
 function chooseWithKeyboard(event:KeyboardEvent<HTMLElement>) {
