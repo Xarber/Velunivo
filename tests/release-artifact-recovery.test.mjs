@@ -159,3 +159,23 @@ test('optional native cache setup cannot consume the Intel recovery jobs',t=>{
    }
  }
 });
+
+test('failed uploads retry the same verified files once, with a mandatory last attempt',()=>{
+ const workflow=YAML.parse(readFileSync('.github/workflows/release.yml','utf8'));
+ const action='./.github/actions/persist-artifact';
+ const [first,delay,retry]=YAML.parse(readFileSync(action+'/action.yml','utf8')).runs.steps;
+ assert.equal(first['continue-on-error'],true);
+ assert.equal(first.id,'upload');
+ assert.equal(first.with['if-no-files-found'],'error');
+ assert.equal(delay.run,'sleep 30');
+ assert.equal(retry.if,delay.if);
+ assert.equal(retry.if,"${{ !cancelled() && steps.upload.outcome == 'failure' }}");
+ assert.equal(first.uses,retry.uses);
+ assert.deepEqual(retry.with,{...first.with,overwrite:true});
+ assert.equal(retry['continue-on-error'],undefined);
+ for(const platform of ['web','android','ios','ios-simulator']){
+   const step=workflow.jobs[platform].steps.find(s=>s.with?.name===platform && s.uses===action);
+   assert.ok(step?.with?.path,platform);
+   assert.equal(step['continue-on-error'],undefined);
+ }
+});

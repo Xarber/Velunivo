@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Save compiled product
+description: Retry one failed artifact upload while the verified files are still on the runner.
+inputs:
+  name:
+    description: Unique product name in this workflow run
+    required: true
+  path:
+    description: Paths to the existing compiled output
+    required: true
+  retention-days:
+    description: Use the repository default unless specified
+    default: '0'
+runs:
+  using: composite
+  steps:
+    - name: Save product
+      id: upload
+      uses: actions/upload-artifact@v4
+      continue-on-error: true
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        if-no-files-found: error
+        retention-days: ${{ inputs.retention-days }}
+    - name: Give the artifact service time to recover
+      if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
+      shell: bash
+      run: sleep 30
+    - name: Retry saving the same files
+      if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        if-no-files-found: error
+        retention-days: ${{ inputs.retention-days }}
+        # The service may already have reserved the name before timing out.
+        overwrite: true

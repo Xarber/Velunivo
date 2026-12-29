@@ -147,7 +147,7 @@ jobs:
       - run: node scripts/build-pwa.mjs dist
       - run: node scripts/check-startup.mjs dist
       - run: cd dist && zip -qr ../web.zip .
-      - uses: actions/upload-artifact@v4
+      - uses: ./.github/actions/persist-artifact
         with:
           name: web
           path: web.zip
@@ -289,7 +289,7 @@ jobs:
           cp "android/app/build/outputs/apk/$variant/app-$variant.apk" artifacts/Velunivo.apk
           "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify artifacts/Velunivo.apk
           printf 'Android API %s; build-tools %s\n' "$ANDROID_COMPILE_SDK" "$ANDROID_BUILD_TOOLS" > artifacts/android-build.txt
-      - uses: actions/upload-artifact@v4
+      - uses: ./.github/actions/persist-artifact
         with:
           name: android
           path: artifacts/*
@@ -407,16 +407,15 @@ jobs:
           python3 scripts/ios-metadata.py --app artifacts/Payload/Velunivo.app --ipa artifacts/Velunivo.ipa
           xcodebuild -version > artifacts/ios-build.txt
       - name: Upload unsigned iPhone IPA immediately
-        uses: actions/upload-artifact@v4
+        uses: ./.github/actions/persist-artifact
         with:
           name: ios-unsigned-early
           path: artifacts/Velunivo.ipa
-          if-no-files-found: error
           retention-days: 1
       - name: Report compiler cache statistics
         if: always()
         run: if command -v ccache >/dev/null; then ccache --show-stats; fi
-      - uses: actions/upload-artifact@v4
+      - uses: ./.github/actions/persist-artifact
         if: always()
         with:
           name: ios
@@ -544,11 +543,10 @@ jobs:
       - name: Report compiler cache statistics
         if: always()
         run: if command -v ccache >/dev/null; then ccache --show-stats; fi
-      - uses: actions/upload-artifact@v4
+      - uses: ./.github/actions/persist-artifact
         with:
           name: ios-simulator
           path: artifacts/Velunivo-simulator.app.zip
-          if-no-files-found: error
   publish:
     if: ${{ inputs.development_build != true && needs.prepare.outputs.publish == 'true' && always() && needs.prepare.result == 'success' && needs.web.result == 'success' && needs.android.result == 'success' && needs.ios.result == 'success' && needs.ios-simulator.result == 'success' }}
     concurrency:
