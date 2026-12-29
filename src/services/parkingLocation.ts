@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as Location from 'expo-location';
+import {getCurrentPositionAsync} from './positionSource';
 import {Platform} from 'react-native';
 import {createParkingCheck,validatedPosition} from './vehiclePosition';
 
@@ -22,5 +23,5 @@ export async function savedParkingPosition(){
 // when a ride is ending, especially from a background Bluetooth event.
 export const requestParkingLocation=createParkingCheck(async()=>{
   if(!(await Location.getForegroundPermissionsAsync()).granted)return;
-  return Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High,mayShowUserSettingsDialog:false});
+  return getCurrentPositionAsync({accuracy:Location.Accuracy.High,mayShowUserSettingsDialog:false},6000);
 },6500,2);

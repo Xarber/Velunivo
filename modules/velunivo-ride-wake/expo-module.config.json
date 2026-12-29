@@ -1,1 +1,8 @@
-{"platforms":["apple"],"apple":{"modules":["VelunivoRideWakeModule"],"appDelegateSubscribers":["VelunivoRideWakeSubscriber"]}}
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["VelunivoRideWakeModule"],
+    "appDelegateSubscribers": ["VelunivoRideWakeSubscriber"]
+  },
+  "android": { "modules": ["app.velunivo.ridewake.VelunivoSystemLocationModule"] }
+}

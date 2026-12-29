@@ -50,6 +50,7 @@ import {View, ScrollView, Pressable, Modal, Platform, StyleSheet, useWindowDimen
 import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Location from 'expo-location';
+import {getCurrentPositionAsync} from '../../services/positionSource';
 import * as Haptics from 'expo-haptics';
 import {useScreenWake} from '../../services/useScreenWake';
 import { motionProps } from '../../components/WebMotion';
@@ -275,7 +276,7 @@ export default function Explore() {
     if (permission.status !== 'granted') throw new Error('Allow precise location to use your current position.');
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pos: Location.LocationObject;
-    try { pos = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('GPS took too long. Try again or choose a start on the map.')), 20000); })]); } finally { if (timer) clearTimeout(timer); }
+    try { pos = await Promise.race([getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('GPS took too long. Try again or choose a start on the map.')), 20000); })]); } finally { if (timer) clearTimeout(timer); }
     if (pos.coords.accuracy === null || pos.coords.accuracy > 100) throw new Error('GPS is too approximate. Enable precise location or choose a start on the map.');
     if (request !== locationRequest.current) throw new Error('Location request cancelled after the start changed.');
     const coordinate: Coord = [pos.coords.longitude, pos.coords.latitude]; setStart('Current location'); setStartPoint(coordinate); setGpsStart(true); return coordinate;

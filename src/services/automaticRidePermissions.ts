@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {supportsBackground} from './positionSource';
 import * as Location from 'expo-location';
 import {Platform} from 'react-native';
 import {requestLocalNotifications} from './localNotifications';
@@ -8,6 +9,7 @@ export async function prepareAutomaticRide(): Promise<'background'|'foreground'|
   await requestLocalNotifications();
   const foreground = await Location.requestForegroundPermissionsAsync();
   if (!foreground.granted) return 'notifications';
+  if(Platform.OS==='android' && !(await supportsBackground()))return 'foreground';
   const background = await Location.requestBackgroundPermissionsAsync();
   return background.granted ? 'background' : 'foreground';
 }

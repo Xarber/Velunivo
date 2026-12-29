@@ -1,3 +1,4 @@
+import {supportsBackground} from './positionSource';
 import {observeVehiclePosition} from './vehiclePosition';
 import {t} from '../i18n/core';
 import * as Location from 'expo-location';
@@ -20,6 +21,7 @@ if (!TaskManager.isTaskDefined(TASK)) TaskManager.defineTask<{locations:Location
   }
 });
 export async function beginBackgroundLocation(accept: Listener['accept'], error: Listener['error'], isCancelled: () => boolean = () => false, monitoring = false) {
+  if(Platform.OS==='android' && !(await supportsBackground())) throw new Error(t('Background location unavailable · keep the app open'));
   if(!await TaskManager.isAvailableAsync()) throw new Error('Background location needs a native build.');
   let permission=await Location.getBackgroundPermissionsAsync();
   if(permission.status!=='granted') {

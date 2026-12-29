@@ -1,0 +1,13 @@
+plugins { id 'com.android.library'; id 'expo-module-gradle-plugin' }
+group = 'app.velunivo'
+version = '1.0.0'
+android {
+  namespace 'app.velunivo.ridewake'
+  defaultConfig { versionCode 1; versionName '1.0.0' }
+}
+
+// Reuse the Play Services base version provided by expo-location 57.0.24.
+dependencies {
+  implementation 'com.facebook.react:react-android'
+  implementation 'com.google.android.gms:play-services-base:18.1.0'
+}
