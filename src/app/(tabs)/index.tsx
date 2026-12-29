@@ -55,6 +55,7 @@ import * as Haptics from 'expo-haptics';
 import {useScreenWake} from '../../services/useScreenWake';
 import { motionProps } from '../../components/WebMotion';
 import TurnDirection from '../../components/TurnDirection';
+import { RouteActions, RouteDirections, RouteTabs } from '../../components/RoutePicker';
 import ActionMenu, { MenuAction } from '../../components/ActionMenu';
 import { Journey } from '../../core/places';
 import { cumulative , parseCoordinate } from '../../core/geo';
@@ -172,6 +173,7 @@ export default function Explore() {
   useRoutePace(!!selected||!!pendingJourney||planner||busy);
   const canCollapse=Platform.OS!=='web'||!wide||active;
   const expandedPanel = planner || panelOpen || (!canCollapse && !active);
+  const previewing=!!selected&&!active&&!busy&&!pendingJourney&&!planner;
   const panelP = p;
   const deferMap = useDeferredHomeMap() && !active && !planner && !pendingJourney && !selected && !picking;
   const live = useLocation(focused&&ride.mode === 'idle');
@@ -189,7 +191,10 @@ export default function Explore() {
   const sheetLimit=active?expandedMax:narrowBrowser?Math.min(expandedMax,Math.max(128,controlsHeight-headerTop-134)):Math.min(expandedMax,sheet.limit);
   const stackActions=!active&&sheet.stack;
   const summaryLimit=!active&&(fontScale>1.3||sheetLimit<164||stackActions&&landscape)?Math.max(56,sheetLimit-panelHeaderHeight):undefined;
-  const visiblePanelHeight=expandedPanel&&(planner||(!busy&&!pendingJourney))?Math.min(sheetLimit,panelHeaderHeight+(panelContentHeight || sheetLimit)):undefined;
+  // Reserve space for the map while the route header and actions stay fixed.
+  const previewHeight=Math.min(sheetLimit, Math.max(220, controlsHeight*(wide ? .78 : .55)));
+  const visiblePanelHeight=previewing && expandedPanel ? previewHeight :
+    expandedPanel&&(planner||(!busy&&!pendingJourney))?Math.min(sheetLimit,panelHeaderHeight+(panelContentHeight || sheetLimit)):undefined;
   const toolbar=narrowBrowser?browserToolbar(headerTop,controlsHeight,visiblePanelHeight??176):undefined;
   const compass = useHeading((focused||active) && (navigationOptions.compass || (navigationOptions.recordRides && ride.mode === 'gps')) && !!mapPosition);
   const direction = forwardHeading(selected, g?.index, freshFix(mapFix, now) ? mapFix : null);
@@ -241,7 +246,7 @@ export default function Explore() {
       if (request !== planRequest.current) return;
       const good: Route[] = [], failures: string[] = [];
       results.forEach((r, i) => r.status === 'fulfilled' ? good.push({ ...r.value, startLabel:firstLabel,endLabel:lastLabel }) : failures.push(`${i === 0 ? 'Bicycle' : 'Car-road'}: ${r.reason.message}`));
-      if (good.length) { void Promise.all(good.map(enrichElevation)).then(enriched=>{if(request===planRequest.current&&!activeRef.current){setRoutes(enriched);const current=selectedRef.current;if(!current?.exploration)select(enriched.find(r=>r.id===current?.id)||enriched[0]);}});setPreviewPin(undefined);setRoutes(good);select(good.find(r=>r.kind===journey?.preferredKind)??good[0]);setPlanner(false); }
+      if (good.length) { void Promise.all(good.map(enrichElevation)).then(enriched=>{if(request===planRequest.current&&!activeRef.current){setRoutes(enriched);const current=selectedRef.current;if(!current?.exploration)select(enriched.find(r=>r.id===current?.id)||enriched[0]);}});setPreviewPin(undefined);setRoutes(good);select(good.find(r=>r.kind===journey?.preferredKind)??good[0]);setPlanner(false);setPanelOpen(true); }
       else { setExternalJourney({ start: a, end: b, stops:itinerary.map(s=>s.coordinate), errors: failures }); setPlanner(false); }
       setError(failures.join('\n'));
     } catch (e) { if (request === planRequest.current) {
@@ -373,14 +378,19 @@ export default function Explore() {
         </PlannerPanel>
       </PaletteProvider>:<PaletteProvider value={panelP}><SwipeArea onSwipe={setPanelOpen} style={{ paddingTop: 8 }} onLayout={e=>setPanelHeaderHeight(e.nativeEvent.layout.height)}>
       <View style={{ alignItems: 'center', paddingBottom: 6 }}><View style={{ height: 4, width: 38, borderRadius: 2, backgroundColor: panelP.muted, opacity: .4 }} /></View>
+      {previewing && selected ? <RouteTabs routes={routes} selected={selected} baseId={normalCandidate()?.id??selected.id}
+        profile={profile} unit={navigationOptions.unit} disabled={exploring} expanded={expandedPanel}
+        onSelect={route=>{select(route);void Haptics.selectionAsync();}}
+        onBack={()=>{clearRide();setPlanner(true);setPanelOpen(true);}}
+        onToggle={canCollapse?()=>setPanelOpen(v=>!v):undefined}/> : <>
       <View style={{ paddingStart: 16, paddingEnd: 8, paddingBottom: 7, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text accessibilityRole="header" maxFontSizeMultiplier={landscape&&!active?1.6:undefined} style={{ flexShrink:1,color: panelP.text, fontWeight: '700', fontSize: 21,letterSpacing:-.35 }}>{active ? 'Trip' : 'Your ride'}</Text>{canCollapse && <Pressable accessibilityRole="button" accessibilityLabel={t(panelOpen ? 'Collapse ride controls' : 'Expand ride controls')} onPress={() => setPanelOpen(v => !v)} aria-expanded={panelOpen} accessibilityState={{expanded:panelOpen}} style={{width:44,minHeight:44,alignItems:'center',justifyContent:'center'}}><Ionicons name={panelOpen ? 'chevron-down' : 'chevron-up'} color={panelP.accent} size={22} /></Pressable>}</View>
-      {expandedPanel&&!busy&&!pendingJourney&&<VehicleLockControls vehicleId={profile.id} inset/>}
+      {expandedPanel&&!busy&&!pendingJourney&&<VehicleLockControls vehicleId={profile.id} inset/>}</>}
       </SwipeArea>
       {!active && (busy||pendingJourney) ? <View accessibilityLiveRegion="polite" style={{paddingHorizontal:16,paddingBottom:16,gap:8}}>
         <Text numberOfLines={2} style={{color:panelP.muted}}>{pendingJourney?.endLabel||end}</Text>
         <Button loading title={t('Finding routes…')} icon="search" onPress={openPlanner}/>
-      </View> : canCollapse && !panelOpen ? <SummaryArea limit={summaryLimit} onSwipe={setPanelOpen}><MotionView {...motionProps('content')} style={{ paddingHorizontal: 16, paddingBottom:16, gap: 10 }}><VehicleLockControls vehicleId={profile.id}/>{active ? <RideDashboard etaOnly compact simulation={ride.mode === 'simulation'} profile={profile} route={selected} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit} /> : selected && eta ? <Text numberOfLines={2} style={{ color: panelP.muted }}>{selected.name} · {distanceLeft(eta.meters,navigationOptions.unit)} · {minutes(eta.seconds)}</Text> : null}
-        <View style={{flexDirection:stackActions?'column':'row',alignItems:'stretch',gap:10}}><View style={stackActions?undefined:{flex:1}}><Button fillRow={!stackActions} loading={busy} disabled={locating||exploring} title={t(active ? 'Ride controls' : busy ? 'Plan a ride' : selected ? 'Start ride' : 'Plan a ride')} icon={active || selected ? 'navigate' : 'search'} onPress={() => active ? setPanelOpen(true) : selected ? beginRide() : openPlanner()} /></View>{!active && !selected && !endPoint && !end.trim() && <View style={stackActions?undefined:{flex:1}}><Button fillRow={!stackActions} title={t("Record trip")} secondary icon="radio-button-on-outline" disabled={vehicleLocked || busy} onPress={()=>router.push('/offline/record-trip')}/></View>}</View></MotionView></SummaryArea> : <ScrollView {...phoneForm} onContentSizeChange={(_,h)=>setPanelContentHeight(h)} {...motionProps('content')} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 14, paddingBottom: 16 }}>
+      </View> : previewing && !expandedPanel ? null : canCollapse && !panelOpen ? <SummaryArea limit={summaryLimit} onSwipe={setPanelOpen}><MotionView {...motionProps('content')} style={{ paddingHorizontal: 16, paddingBottom:16, gap: 10 }}><VehicleLockControls vehicleId={profile.id}/>{active ? <RideDashboard etaOnly compact simulation={ride.mode === 'simulation'} profile={profile} route={selected} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit} /> : null}
+        <View style={{flexDirection:stackActions?'column':'row',alignItems:'stretch',gap:10}}><View style={stackActions?undefined:{flex:1}}><Button fillRow={!stackActions} loading={busy} disabled={locating||exploring} title={t(active ? 'Ride controls' : 'Plan a ride')} icon={active ? 'navigate' : 'search'} onPress={() => active ? setPanelOpen(true) : openPlanner()} /></View>{!active && !selected && !endPoint && !end.trim() && <View style={stackActions?undefined:{flex:1}}><Button fillRow={!stackActions} title={t("Record trip")} secondary icon="radio-button-on-outline" disabled={vehicleLocked || busy} onPress={()=>router.push('/offline/record-trip')}/></View>}</View></MotionView></SummaryArea> : <ScrollView key={previewing ? selected?.id : "ride"} {...phoneForm} onContentSizeChange={(_,h)=>setPanelContentHeight(h)} {...motionProps('content')} keyboardShouldPersistTaps="handled" style={{ flex: 1,minHeight:0 }} contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 14, paddingBottom: 16 }}>
       {active ? <View style={[styles.card, { backgroundColor: panelP.card }]}>
         <RideDashboard etaOnly simulation={ride.mode === 'simulation'} profile={profile} route={selected} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit} />
         <Text style={{ color: panelP.muted, fontSize: 12 }}>{profile.name} · Cap {displaySpeed(Math.min(profile.maxSpeed, profile.ridingLimit), navigationOptions.unit).toFixed(0)} {navigationOptions.unit === 'mi' ? 'mph' : 'km/h'} · {energyLabel ?? 'Range unknown'}</Text>
@@ -392,32 +402,34 @@ export default function Explore() {
         {g?.offRoute && <Button title={t("End ride & replan")} secondary onPress={() => { ride.stop(); setGpsStart(true); setStart('Current location'); setStartPoint(undefined); setPlanner(true); }} />}
         <Text style={{ color: panelP.muted, fontSize: 12 }}>DIRECTION VOLUME</Text><View style={{ flexDirection: 'row', gap: 6 }}>{(['loud', 'quiet', 'off'] as const).map(volume => <View key={volume} style={{ flex: 1 }}><Button title={t(volume === 'loud' ? 'Loud' : volume === 'quiet' ? 'Quiet' : 'Off')} icon={volume === 'off' ? 'volume-mute-outline' : volume === 'quiet' ? 'volume-low-outline' : 'volume-high-outline'} secondary={navigationOptions.volume !== volume} onPress={() => updateNavigationOptions({ volume })} /></View>)}</View>{!navigationOptions.voice && <Text style={{ color: panelP.muted }}>Spoken directions are off in Settings.</Text>}{!!recorder.error && <Text accessibilityRole="alert" style={{ color: '#D75451' }}>{publicError(recorder.error,navigationOptions.developerMode)}</Text>}<Text style={{ color: panelP.muted, fontSize: 11 }}>{navigationOptions.recordRides ? 'Ride recording on · saved locally to Library' : 'Ride recording off'}</Text>{navigationOptions.developerMode && !!activity.status && Platform.OS==='ios' && <Text style={{color:panelP.muted,fontSize:12}}>{publicError(activity.status,navigationOptions.developerMode)}</Text>}<Button title={t("End ride")} icon="stop-circle-outline" onPress={endNavigation} />
       </View> : <>
+
+        {selected && eta && <View style={[styles.card,{backgroundColor:panelP.card}]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={[s.round, { backgroundColor: panelP.bg }]}><Ionicons name={selected.kind === 'bike' ? 'bicycle' : selected.kind === 'car' ? 'car-outline' : 'trail-sign-outline'} size={24} color={panelP.accent} /></View><View style={{ flex: 1 }}><Text style={{ color: panelP.text, fontSize: 17, fontWeight: '700' }}>{selected.name}</Text><Text style={{ color: panelP.muted, marginTop: 3 }}>{distanceLeft(eta.meters, navigationOptions.unit)} · {selected.source === 'gpx' ? 'Track only' : 'Access unverified'}</Text></View><View style={{ alignItems: 'flex-end' }}><Text style={{ color: panelP.text, fontSize: 25, fontWeight: '800' }}>{minutes(eta.seconds)}</Text><Text style={{ color: panelP.muted, fontSize: 11 }}>minimum {minutes(eta.minimumSeconds)}</Text></View></View>
+          <BatteryPlanWarning route={selected} vehicle={profile}/>
+          {selected.source !== 'gpx' && selected.plannedCap !== Math.min(profile.maxSpeed, profile.ridingLimit) && <Text style={{ color: '#C75A36', fontSize: 12 }}>Speed settings changed. Replan to update road speeds, alternatives and ETA.</Text>}
+        </View>}
+        {!!selected?.warnings.length&&<View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{color:panelP.muted,fontSize:12}}>Route information</Text><InfoButton title={t('Route information')}>{selected.warnings.join('\n\n')}</InfoButton></View>}
+        {error !== '' && <Text accessibilityRole="alert" style={{ color: '#C75A36', lineHeight: 20 }}>{publicError(error,navigationOptions.developerMode)}</Text>}
+        {(!!selected||!!departure||!!profile.learnedSpeedKmh)&&<Text style={{ color: panelP.muted, fontSize: 12 }}>{departure ? scheduleSummary(departure, eta?.seconds, scheduleMode) : 'Depart now'} · ETA excludes traffic.{profile.learnedSpeedKmh ? ` Learned from ${profile.learnedRideCount} rides · ${displaySpeed(profile.learnedSpeedKmh, navigationOptions.unit).toFixed(1)} ${navigationOptions.unit === 'mi' ? 'mph' : 'km/h'} overall pace.` : ''}</Text>}
+        {selected && <RouteDirections steps={selected.steps} unit={navigationOptions.unit}/>}
+        {selected && <VehicleLockControls vehicleId={profile.id} inset/>}
         <VehicleSelector outlined />
         <GroupRiding active={false} onRoute={useGroupRoute}/>
         <PluginCards slot="home"/>
         {routes.length === 0 && <FrequentRides fix={live.fix} onSelect={r=>requestJourney({start:r.start,end:r.end,startCurrent:true,startLabel:r.startLabel,endLabel:r.endLabel,requestedAt:Date.now()})}/>}
-        {routes.map(r => { const candidate=selected?.exploration&&selected.explorationBaseId===r.id?selected:r; const e = estimate(candidate, profile), chosen = r.id === normalCandidate()?.id; return <Pressable {...motionProps('route')} accessibilityRole="button" accessibilityLabel={t(`${r.name}, ${minutes(e.seconds)}`)} accessibilityState={{ selected: chosen,disabled:busy||exploring }} disabled={busy||exploring} key={r.id} onPress={() => { select(r); void Haptics.selectionAsync(); }} style={[styles.card, { backgroundColor: panelP.card, borderWidth: 2, borderColor: chosen ? panelP.accent : 'transparent',opacity:busy||exploring?.4:1 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={[s.round, { backgroundColor: panelP.bg }]}><Ionicons name={r.kind === 'bike' ? 'bicycle' : r.kind === 'car' ? 'car-outline' : 'trail-sign-outline'} size={24} color={panelP.accent} /></View><View style={{ flex: 1 }}><Text style={{ color: panelP.text, fontSize: 17, fontWeight: '700' }}>{r.name}</Text><Text style={{ color: panelP.muted, marginTop: 3 }}>{distanceLeft(e.meters, navigationOptions.unit)} · {r.source === 'gpx' ? 'Track only' : 'Access unverified'}</Text></View><View style={{ alignItems: 'flex-end' }}><Text style={{ color: panelP.text, fontSize: 25, fontWeight: '800' }}>{minutes(e.seconds)}</Text><Text style={{ color: panelP.muted, fontSize: 11 }}>minimum {minutes(e.minimumSeconds)}</Text></View></View>
-          <BatteryPlanWarning route={candidate} vehicle={profile}/>
-          {r.source !== 'gpx' && r.plannedCap !== Math.min(profile.maxSpeed, profile.ridingLimit) && <Text style={{ color: '#C75A36', fontSize: 12 }}>Speed settings changed. Replan to update road speeds, alternatives and ETA.</Text>}
-        </Pressable>; })}
-        {!!selected?.warnings.length&&<View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{color:panelP.muted,fontSize:12}}>Route information</Text><InfoButton title={t('Route information')}>{selected.warnings.join('\n\n')}</InfoButton></View>}
-        {error !== '' && <Text accessibilityRole="alert" style={{ color: '#C75A36', lineHeight: 20 }}>{publicError(error,navigationOptions.developerMode)}</Text>}
-        {(!!selected||!!departure||!!profile.learnedSpeedKmh)&&<Text style={{ color: panelP.muted, fontSize: 12 }}>{departure ? scheduleSummary(departure, eta?.seconds, scheduleMode) : 'Depart now'} · ETA excludes traffic.{profile.learnedSpeedKmh ? ` Learned from ${profile.learnedRideCount} rides · ${displaySpeed(profile.learnedSpeedKmh, navigationOptions.unit).toFixed(1)} ${navigationOptions.unit === 'mi' ? 'mph' : 'km/h'} overall pace.` : ''}</Text>}
         {(!selected || busy) && <Button title={t("Plan bicycle & car routes")} loading={busy} disabled={locating} icon="search" onPress={openPlanner} />}
         {!selected && !endPoint && !end.trim() && <Button title={t("Record trip")} secondary icon="radio-button-on-outline" disabled={vehicleLocked || busy} onPress={()=>router.push('/offline/record-trip')} />}
-        {selected&&!active&&<View style={{flexDirection:'row',gap:10}}><View style={{flex:1}}><Button title={t('Exploration route')} icon="compass-outline" secondary={!selected.exploration} loading={exploring&&!retryingExploration} disabled={busy||exploring} onPress={()=>void chooseExploration()}/></View>{selected.exploration&&<IconButton label={t('Retry exploration route')} loading={exploring&&retryingExploration} icon="refresh-outline" disabled={busy||exploring} onPress={()=>void chooseExploration(true)}/>}</View>}
-        {selected && <View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Button title={t("Start ride")} icon="navigate" disabled={!ready || busy||exploring} onPress={() => beginRide()} /></View><IconButton label={t("Share route")} icon="share-outline" disabled={busy||exploring} onPress={shareRoute} /></View>}
 
       </>}
       {!!notice && <Text style={{ color: panelP.accent }}>{publicError(notice,navigationOptions.developerMode)}</Text>}
       {!!recorder.error && !active && <Text accessibilityRole="alert" style={{ color: '#D75451' }}>{publicError(recorder.error,navigationOptions.developerMode)}</Text>}
-      {selected && <View style={{ gap: 10 }}>{active && <Button title={t(overview ? 'Return to navigation' : 'Show full route · 15 seconds')} secondary icon="expand-outline" onPress={overview ? resumeFollowing : showOverview} />}{selected && <Button title={t("Clear ride & start new")} secondary icon="refresh" disabled={busy} onPress={clearRide} />}</View>}
+      {active && selected && <View style={{ gap: 10 }}><Button title={t(overview ? 'Return to navigation' : 'Show full route · 15 seconds')} secondary icon="expand-outline" onPress={overview ? resumeFollowing : showOverview} /><Button title={t("Clear ride & start new")} secondary icon="refresh" disabled={busy} onPress={clearRide} /></View>}
 
       {selected?.source === 'gpx' && !active && <><Button title={t("Compare routes between track endpoints")} secondary onPress={() => { manualStart(); const a = selected.coordinates[0], b = selected.coordinates.at(-1)!; setStartPoint(a); setEndPoint(b); setStart(`${a[1]}, ${a[0]}`); setEnd(`${b[1]}, ${b[0]}`); setPlanner(true); }} /><Text style={{ color: panelP.muted, fontSize: 11 }}>Creates new road routes between the endpoints. It does not preserve or upload the original GPX track.</Text></>}
 
-      {selected && selected.steps.length > 0 && !active && <View style={[styles.card, { backgroundColor: panelP.card }]}><Text style={{ fontWeight: '700', color: panelP.text }}>Turn-by-turn directions</Text>{selected.steps.map((step,i)=><TurnDirection key={`${i}-${step.index}`} text={step.text} sign={step.sign} meters={step.distance} unit={navigationOptions.unit} />)}</View>}
     </ScrollView>}
+    {previewing && selected && <RouteActions ready={ready} exploring={exploring} retrying={retryingExploration}
+      exploration={!!selected.exploration} start={()=>beginRide()} share={shareRoute} explore={retry=>void chooseExploration(retry)}/>}
     </PaletteProvider>}</GlassSurface>}
     </NativeTabSafeOverlay>
     {!active && !keyboardPanel && (picking || sheet.keepWeather || Platform.OS==='web' || (!expandedPanel && !summaryLimit)) && (picking?<View pointerEvents="box-none" style={[s.header,{top:headerTop,left:16+webLeft,right:16+webRight}]}>

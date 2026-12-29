@@ -7,6 +7,9 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. You can ride without an account. Sign in to sync your data across devices.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.11.8',items:[
+  {icon:'navigate-outline',title:'Plan a ride',text:'Compare time and distance in the route tabs. Expand directions without losing sight of Start ride.'},
+ ]},
  {version:'2.11.7',items:[
   {icon:'library-outline',title:'Library',text:'Recorded rides show matching distances and elapsed times in the Library and ride report.'},
   {icon:'search-outline',title:'Plan a ride',text:'Tell same-name destinations apart and save each entrance separately. The planner returns to its previous position when you close the keyboard.'},
