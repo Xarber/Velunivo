@@ -1,3 +1,5 @@
+import {Platform} from 'react-native';
+import {offlineSearch,publicMapClient} from './publicMaps';
 import {routePreferences,RoutePreferences} from '../core/routePreferences';
 import {mapAreaName} from '../core/mapAreaName';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -26,24 +28,23 @@ async function onlineRoute(start: Coord, end: Coord, kind: 'bike' | 'car', profi
 
 export async function fetchRoute(start:Coord,end:Coord,kind:'bike'|'car',profile:Profile):Promise<Route>{const preferences=await AsyncStorage.getItem('navigation-v1');let prefer=false,prefs:RoutePreferences={};try{const n=JSON.parse(preferences||'{}');prefer=n.preferOfflineRouting===true;prefs=routePreferences(n);}catch{}if(prefer||typeof navigator!=='undefined'&&navigator.onLine===false){const local=await offlineRoute(start,end,kind,profile,prefs);if(local)return local;}try{return await onlineRoute(start,end,kind,profile,prefs);}catch(error){const local=await offlineRoute(start,end,kind,profile,prefs);if(local)return local;throw error;}}
 
-async function onlineAddresses(query: string): Promise<AddressResult[]> {
+async function onlineAddresses(query: string, signal?: AbortSignal): Promise<AddressResult[]> {
   if (query.trim().length < 3 || query.length > 200) throw new Error('Enter an address or place between 3 and 200 characters.');
-  if (!serverUrl) { const data = await publicJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=5`); return photonResults(data); }
-  const { response, body } = await requestJson(`${serverUrl.replace(/\/$/, '')}/geocode?q=${encodeURIComponent(query.trim())}`, {}, 15000);
+  if (!serverUrl) { const data = await publicJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=5`, undefined, signal); return photonResults(data); }
+  const { response, body } = await requestJson(`${serverUrl.replace(/\/$/, '')}/geocode?q=${encodeURIComponent(query.trim())}`, {signal}, 15000);
   if (!response.ok) throw new Error(body.error || 'Address search unavailable');
   return body.results.map((r: any) => ({...r, name:r.name || r.label.split(',')[0],address:r.address || r.label}));
 }
 
-export async function searchAddresses(query:string):Promise<AddressResult[]>{try{return await onlineAddresses(query);}catch(error){const local=await offlineAddresses(query);if(local.length)return local;throw error;}}
-
-let publicQueue = Promise.resolve();
-const publicCache = new Map<string, { until: number; body: any }>();
-async function publicJson(url: string, payload?: unknown) {
-  const id = url + JSON.stringify(payload || null), cached = publicCache.get(id); if (cached && cached.until > Date.now()) return cached.body;
-  const previous = publicQueue; let release!: () => void; publicQueue = new Promise<void>(r => { release = r; }); await previous;
-  try { const { response, body } = await requestJson(url, payload ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {}, 20000); if (!response.ok) throw new Error(response.status === 429 ? 'Public service is busy. Wait a moment and try again.' : body.error || 'Public routing service unavailable'); if (publicCache.size >= 100) publicCache.delete(publicCache.keys().next().value!); publicCache.set(id, { until: Date.now() + 300000, body }); return body; }
-  finally { setTimeout(release, 1000); }
+export async function searchAddresses(query: string, signal?: AbortSignal): Promise<AddressResult[]> {
+  try {
+    return await onlineAddresses(query, signal);
+  } catch (error) {
+    return offlineSearch(query, error, signal, offlineAddresses);
+  }
 }
+
+const publicJson = publicMapClient(Platform.OS !== 'web');
 
 export async function fetchItinerary(start:Coord,end:Coord,stops:import('../core/itinerary').RouteStop[],kind:'bike'|'car',profile:Profile){if(!stops.length)return fetchRoute(start,end,kind,profile);const {joinLegs}=await import('../core/itinerary');const points=[start,...stops.map(s=>s.coordinate),end],legs:Route[]=[];for(let i=1;i<points.length;i++)legs.push(await fetchRoute(points[i-1],points[i],kind,profile));return joinLegs(legs,stops);}
 

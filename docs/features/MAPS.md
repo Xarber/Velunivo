@@ -78,3 +78,9 @@ The shared camera in MapKit, MapLibre Native and the browser follows live input 
 ### Map colors
 
 The default Liberty map and its Library previews use a dark street palette with the dark appearance. The palette replaces only the paint colors of recognized base layers. It preserves geometry, route and transit overlays, label rules, attribution, satellite imagery, 3D buildings and custom styles. MapKit retains the system appearance. In a browser the loader applies colors before the first frame and keeps the original expressions so the map can change appearance in place. On Android the app shares one style download for the dark palette. If it times out or has an unexpected format the map falls back to the configured URL. Existing offline packs continue to use their installed style. A provider change that renames layers needs a visual review of those layers and a style validation pass.
+
+### Public map lookups
+
+Velunivo identifies requests from its native client by application name, version and public project URL. Web browsers keep their own identification. No installation, account or vehicle ID is added. Searches and elevation lookups use separate queues per public service. The ordinary one-second spacing and five-minute, 100-entry memory cache still apply. The queue checks the cache again before a queued duplicate goes to the network. Editing or leaving a point cancels its pending autocomplete requests.
+
+The address fallback still tries downloaded places on provider failure. A busy service, an invalid query and unavailable search use localizable messages. Unexpected HTML is never shown or logged. Public search is intended for occasional use. A dedicated provider should use the existing configured routing endpoint. Verify this path with `tests/public-maps.test.ts` and an Android build by selecting a real public place, a downloaded match offline and an address on a simulated slow connection.
