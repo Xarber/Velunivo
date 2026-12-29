@@ -7,6 +7,13 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. You can ride without an account. Sign in to sync your data across devices.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.11.6',items:[
+  {icon:'location-outline',title:'Location',text:'On Android without Google Play services, the map can use system GPS while the app is open.'},
+  {icon:'search-outline',title:'Plan a ride',text:'Address results stay above the keyboard in landscape. A new search cancels the previous one.'},
+  {icon:'play-circle-outline',title:'Replay',text:'Tap anywhere on the timeline to jump to that point in a ride or memory.'},
+  {icon:'lock-closed-outline',title:'Scooter controls',text:'Find trusted places in Settings search. On mobile, you can also search for Airlock.'},
+  {icon:'phone-portrait-outline',title:'First launch',text:'Welcome titles fit better when the screen size changes.'},
+ ]},
  {version:'2.11.5',items:[
   {icon:'rocket-outline',title:'First launch',text:'The map waits until you finish the welcome tour. The web app loads only the language you use.'},
   {icon:'albums-outline',title:'Library',text:'Map previews load as you scroll. Dates and battery use help you tell similar rides apart.'},

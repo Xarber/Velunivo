@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 const {chromium} = require('playwright');
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:8082').origin;
 const version = process.env.EXPO_PUBLIC_APP_VERSION || require('../package.json').version;
+const previousBuild = require('../config/development-history.json').filter(row=>row.version!==version).at(-1);
 const output = process.env.VELUNIVO_CHECK_DIR;
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || undefined,
@@ -112,13 +113,14 @@ async function visit(theme, mode) {
         (await page.getByRole('button', {name: /Show full changelog/}).count()) < 35,
         'History should mount a window of release cards'
       );
-      await openVersion('2.11.4').click();
-      await page.waitForURL('**/settings/changelog/2.11.4');
-      await page.getByText('Velunivo 2.11.4', {exact: true}).last().waitFor();
+      assert.ok(previousBuild?.commit && previousBuild?.version);
+      await openVersion(previousBuild.version).click();
+      await page.waitForURL('**/settings/changelog/' + previousBuild.version);
+      await page.getByText('Velunivo ' + previousBuild.version, {exact: true}).last().waitFor();
       await button('Developer release notes').click();
-      await page.waitForURL('**/settings/changelog/developer/2.11.4');
+      await page.waitForURL('**/settings/changelog/developer/' + previousBuild.version);
       await page
-        .getByText(/^862fb90[a-f0-9]{33}$/i)
+        .getByText(previousBuild.commit, {exact: true})
         .first()
         .waitFor();
       await page
