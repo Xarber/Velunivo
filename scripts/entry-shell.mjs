@@ -17,6 +17,11 @@ export async function withEntryShell(html,chunks=[]) {
   }
   if (!original.includes('</body>')) throw Error('Missing document body in web export');
   const mapChunk=chunks.find(path=>/^\/_expo\/static\/js\/web\/MapSurface(?:\.web)?-[a-f0-9]+\.js$/.test(path))??'';
+  const languages=Object.create(null);
+  for(const path of chunks){
+    const match=/^\/_expo\/static\/js\/web\/(it|es|de|pt|fr)(?:\.json)?-[a-f0-9]+\.js$/.exec(path);
+    if(match)languages[match[1]]=path;
+  }
   const bundled = await build({
     entryPoints: [fileURLToPath(new URL('../src/services/webLaunch.ts', import.meta.url))],
     bundle: true,
@@ -25,7 +30,8 @@ export async function withEntryShell(html,chunks=[]) {
     target: 'es2022',
     write: false,
     minify: true,
-    define: {__DEV__: 'false',__VELUNIVO_MAP_CHUNK__:JSON.stringify(mapChunk)},
+    define: {__DEV__: 'false',__VELUNIVO_MAP_CHUNK__:JSON.stringify(mapChunk),
+      __VELUNIVO_LANGUAGE_CHUNKS__:JSON.stringify(languages)},
     legalComments: 'none',
   });
   const source = bundled.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');

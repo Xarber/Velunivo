@@ -93,7 +93,7 @@ export default function SettingsScreen({section}:{section?:string}) {
     {section==='privacy' && card(<WeatherPreference/>,'rideWeather')}
     {section==='privacy' && <SettingsAnchor id="privacy"> <>{card(<><Text style={{color:p.text,fontSize:18,fontWeight:'700'}}>Your ride data</Text><Text style={{color:p.muted,lineHeight:22}}>Recorded GPS, sensor readings and battery feedback stay on your device until you share them. Manage exports and deletion in Library → Recorded Rides. Battery feedback is used only for the same vehicle, and never reads your phone’s battery.</Text><Text style={{color:p.muted,lineHeight:22}}>Address search and route planning use Photon and Valhalla public services unless a GraphHopper server key is configured. Searches and endpoints are sent to these providers. Imported GPX stays on your device unless you explicitly plan a new route from its endpoints. Scheduled ETA never predicts traffic.</Text><Button title={t("Recorded Rides")} icon="recording-outline" secondary onPress={()=>router.push('/offline/rides')} /></>)}<PrivacyDetails/></></SettingsAnchor>}
     {section==='general' && <SettingsAnchor id="language">
-      <ChoiceGroup title="App language" footer="Follow your device language.">
+      <ChoiceGroup title="App language" footer={language.status==='failed'?'Language unavailable. Tap the language to retry.':language.status==='loading'?'Loading language…':'Follow your device language.'}>
         {(['system',...languages] as const).map((value,index)=>
           <ActionRow key={value} separated={index>0} title={value==='system'?'System':languageNames[value]}
             checked={language.choice===value} onPress={()=>language.choose(value)}/>)}

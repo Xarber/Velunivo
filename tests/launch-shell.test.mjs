@@ -141,3 +141,13 @@ test('only known content-hashed map entries become candidates for early fetch',a
  assert.ok(!html.includes('technicalNotes-01ab.js'));
  assert.ok(!html.includes('/other.js'));
 });
+
+test('only allowlisted local hashed language chunks are eligible for a hint',async()=>{
+ const html=await withEntryShell(processed,[
+   '/_expo/static/js/web/it-123abc.js','/_expo/static/js/web/es.json-ab12.js',
+   'https://other.invalid/_expo/static/js/web/it-11.js','/_expo/static/js/web/zz-12.js',
+   '/_expo/static/js/web/de-test.js','/_expo/static/js/web/fr-03.js?x=3']);
+ assert.ok(html.includes('it-123abc.js'));
+ assert.ok(html.includes('es.json-ab12.js'));
+ for(const path of ['other.invalid','zz-12.js','de-test.js','fr-03.js'])assert.ok(!html.includes(path));
+});

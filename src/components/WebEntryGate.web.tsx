@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React, {useEffect, useRef, useSyncExternalStore} from 'react';
+import React, {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {SHOW_WEB_LANDING, webEntryTarget, recoverWebEntry} from '../core/webEntry';
 import {readPreviousWebEntry} from '../services/webEntryMarker';
 import {t} from '../i18n/core';
+import {loadLanguage} from '../i18n/react';
 import {APP_READY, bindLandingFrame, readEntryMarker, rememberOpen} from '../services/landingFrame.web';
 import {startPwa} from '../services/pwa.web';
 type Entry = {showLanding: boolean; appMounted: boolean};
@@ -33,6 +34,17 @@ export function useAppVisible() {
 export default function WebEntryGate({children}: {children: React.ReactNode}) {
   const frame = useRef<HTMLIFrameElement>(null),
     state = useSyncExternalStore(subscribe, snapshot, () => null);
+  const [languageReady,setLanguageReady]=useState(false);
+  useEffect(()=>{
+    // Recover the chosen catalog before the first app screen. An unavailable
+    // asset or storage lock must never block access to the app.
+    if(!state?.appMounted)return;
+    let active=true;
+    const finish=()=>{if(active)setLanguageReady(true);};
+    const limit=setTimeout(finish,450);
+    void loadLanguage().then(finish,finish).finally(()=>clearTimeout(limit));
+    return ()=>{active=false;clearTimeout(limit);};
+  },[state?.appMounted]);
   useEffect(() => {
     if (!state || state.appMounted || state.showLanding) return;
     let active = true;
@@ -55,7 +67,10 @@ export default function WebEntryGate({children}: {children: React.ReactNode}) {
     }
   }, [state?.appMounted]);
   useEffect(() => {
-    window.dispatchEvent(new Event(APP_READY));
+    if(state?.appMounted&&!languageReady)return;
+    if(state)window.dispatchEvent(new Event(APP_READY));
+  },[state,languageReady]);
+  useEffect(() => {
     const show = () => update({showLanding: true, appMounted: snapshot()?.appMounted ?? false});
     window.addEventListener(SHOW_WEB_LANDING, show);
     startPwa();
@@ -70,7 +85,7 @@ export default function WebEntryGate({children}: {children: React.ReactNode}) {
   }, [state?.showLanding]);
   return (
     <>
-      {state?.appMounted && (
+      {state?.appMounted && languageReady && (
         <div
           inert={state.showLanding}
           aria-hidden={state.showLanding}

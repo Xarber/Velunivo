@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {catalog} from './catalog';
+import {available,prepare} from './sources';
 export const languages = ['en', 'it', 'es', 'fr', 'de', 'pt'] as const;
 export const languageNames = {
   en: 'English',
@@ -56,7 +57,15 @@ export function systemLanguage(): string {
 export function getLanguageChoice() {
   return choice;
 }
-export function getLanguage(): Language {
+let previous: Language = 'en';
+let activation=0;
+let loading:'ready'|'loading'|'failed'='ready';
+export const languageStatus=()=>loading;
+export function getLanguage():Language {
+  const language=requestedLanguage();
+  return language==='en'||available(language)?language:previous;
+}
+function requestedLanguage(): Language {
   if (choice !== 'system') return choice;
   return (systemChoice ??= resolveLanguage('system', systemLanguage()));
 }
@@ -65,11 +74,34 @@ export function languageTag() {
 }
 export function setLanguageChoice(value: LanguageChoice) {
   choice = value;
-  notifySystemLanguage();
+  return notifySystemLanguage();
+}
+function changed(){
+  for (const fn of listeners) fn();
 }
 export function notifySystemLanguage() {
   systemChoice = undefined;
-  for (const fn of listeners) fn();
+  const id=++activation;
+  const language=requestedLanguage();
+  const task=language==='en'?undefined:prepare(language);
+  if(!task){
+    previous=language;
+    loading='ready';
+    changed();
+    return;
+  }
+  loading='loading';
+  changed();
+  return task.then(()=>{
+    if(id!==activation)return;
+    previous=language;
+    loading='ready';
+    changed();
+  },()=>{
+    if(id!==activation)return;
+    loading='failed';
+    changed();
+  });
 }
 export function subscribeLanguage(fn: () => void) {
   listeners.add(fn);
@@ -80,7 +112,9 @@ export function subscribeLanguage(fn: () => void) {
 /** Exact UI messages and separated dashboard fragments. Unknown/user text passes through. */
 export function translate(text: string, language: Language = getLanguage()): string {
   if (language === 'en') return text;
-  const {dictionary, templates} = catalog(language);
+  const messages=catalog(language);
+  if(!messages)return text;
+  const {dictionary,templates}=messages;
   const key = text.trim(),
     value = dictionary[key];
   if (value) return text.replace(key, value);

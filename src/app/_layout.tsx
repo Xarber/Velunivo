@@ -28,6 +28,31 @@ import { StoreProvider } from '../services/store';
 import { usePalette } from '../components/ui';
 export default function Layout(){return <WebEntryGate><AppLayout/></WebEntryGate>;}
 function AppLayout() {
-  const [dataEpoch,setDataEpoch]=useState(0);useEffect(()=>subscribeDataChange(()=>setDataEpoch(v=>v+1)),[]);const p = usePalette();const language=useLanguage();useEffect(()=>{void loadLanguage();const state=AppState.addEventListener('change',s=>{if(s==='active')notifySystemLanguage();});if(Platform.OS==='web')window.addEventListener('languagechange',notifySystemLanguage);return()=>{state.remove();if(Platform.OS==='web')window.removeEventListener('languagechange',notifySystemLanguage);};},[]);useEffect(()=>{if(Platform.OS==='web')document.documentElement.lang=language.language;},[language.choice,language.language]);
+  const [dataEpoch,setDataEpoch]=useState(0);
+  useEffect(()=>subscribeDataChange(()=>setDataEpoch(v=>v+1)),[]);
+  const p=usePalette();
+  const {language}=useLanguage();
+  useEffect(()=>{
+    // Web restores language at the public entry boundary. Only native apps
+    // need to request it here, after the providers have mounted.
+    if(Platform.OS!=='web')void loadLanguage();
+    const state=AppState.addEventListener('change',next=>{
+      if(next==='active')void notifySystemLanguage();
+    });
+    if(Platform.OS==='web'){
+      window.addEventListener('languagechange',notifySystemLanguage);
+      window.addEventListener('online',notifySystemLanguage);
+    }
+    return ()=>{
+      state.remove();
+      if(Platform.OS==='web'){
+        window.removeEventListener('languagechange',notifySystemLanguage);
+        window.removeEventListener('online',notifySystemLanguage);
+      }
+    };
+  },[]);
+  useEffect(()=>{
+    if(Platform.OS==='web')document.documentElement.lang=language;
+  },[language]);
   return <GestureHandlerRootView style={{flex:1}}><PairedDeviceSync/><AccountSyncWorker/><StoreProvider key={dataEpoch}><PluginProvider><CosmeticThemeProvider><BluetoothProvider><VehicleTrackingWorker/><GroupProvider><RuntimeScreenDiagnostics/><MapShareInbox/><AppIntroduction><ScratchRecap/><BatteryUsagePrompt /><ShortRideNotice /><PwaLifecycle /><WebMotion /><StatusBar style={p.dark ? 'light' : 'dark'} /><KeyboardPage><Stack screenOptions={{headerShown:false}}><Stack.Screen name="(tabs)"/><Stack.Screen name="share"/></Stack></KeyboardPage></AppIntroduction><AutomaticRideRecorder/></GroupProvider></BluetoothProvider></CosmeticThemeProvider></PluginProvider></StoreProvider></GestureHandlerRootView>;
 }

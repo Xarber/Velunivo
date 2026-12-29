@@ -152,6 +152,8 @@ const phrases:Record<string,[string,string,string,string,string]>={
   'Dismiss actions':['Chiudi azioni','Cerrar acciones','Fermer le menu','Aktionsmenü schließen','Fechar ações'],
   'Show first options':['Mostra le prime opzioni','Mostrar las primeras opciones','Afficher les premières options','Erste Optionen anzeigen','Mostrar as primeiras opções'],
   'Show more options':['Mostra altre opzioni','Mostrar más opciones','Afficher plus d’options','Weitere Optionen anzeigen','Mostrar mais opções'],
+  'Loading language…':['Caricamento lingua…','Cargando idioma…','Chargement de la langue…','Sprache wird geladen…','Carregando idioma…'],
+  'Language unavailable. Tap the language to retry.':['Lingua non disponibile. Tocca la lingua per riprovare.','Idioma no disponible. Toca el idioma para volver a intentarlo.','Langue indisponible. Touchez la langue pour réessayer.','Sprache nicht verfügbar. Zum erneuten Laden auf die Sprache tippen.','Idioma indisponível. Toque no idioma para tentar de novo.'],
   'Search settings':['Cerca nelle impostazioni','Buscar en ajustes','Rechercher dans les réglages','Einstellungen durchsuchen','Buscar nas configurações'],
   'Clear search':['Cancella ricerca','Borrar búsqueda','Effacer la recherche','Suche löschen','Limpar busca'],
   'Show welcome tour':['Mostra la guida iniziale','Ver la introducción','Voir la présentation','Einführung anzeigen','Ver apresentação'],

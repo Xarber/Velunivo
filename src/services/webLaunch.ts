@@ -7,6 +7,14 @@ import {startPwa} from './pwa.web';
 import {APP_READY, bindLandingFrame, readEntryMarker, rememberOpen} from './landingFrame.web';
 
 declare const __VELUNIVO_MAP_CHUNK__:string;
+declare const __VELUNIVO_LANGUAGE_CHUNKS__:Record<string,string>;
+function preloadScript(path:string) {
+  const link=document.createElement('link');
+  link.rel='preload';
+  link.as='script';
+  link.href=path;
+  document.head.appendChild(link);
+}
 const scripts = document.querySelector<HTMLTemplateElement>('#velunivo-entry')!;
 let starting = false;
 function start(frame?: HTMLIFrameElement) {
@@ -48,11 +56,14 @@ function start(frame?: HTMLIFrameElement) {
   // Start the fetch alongside React on the Explore tab. Other tabs do not
   // have to download, parse or initialize the renderer to become usable.
   if (__VELUNIVO_MAP_CHUNK__ && ['/', '/index.html'].includes(location.pathname)) {
-    const link=document.createElement('link');
-    link.rel='preload';
-    link.as='script';
-    link.href=__VELUNIVO_MAP_CHUNK__;
-    document.head.appendChild(link);
+    preloadScript(__VELUNIVO_MAP_CHUNK__);
+  }
+  // The chosen language in the database always wins. The device locale is
+  // only an early download hint while the app itself is still in transit.
+  if(typeof navigator!=='undefined'&&typeof navigator.language==='string'){
+    const code=navigator.language.toLowerCase().split(/[-_]/)[0];
+    const hint=__VELUNIVO_LANGUAGE_CHUNKS__[code];
+    if(typeof hint==='string')preloadScript(hint);
   }
 }
 

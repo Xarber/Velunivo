@@ -40,6 +40,12 @@ The battery prompt is keyed by the pending ride identifier so another ride start
 
 To avoid waiting for a second network round trip, the exported Explore entry preloads the content-hashed web map script in parallel with React when the exporter can identify it. A retryable loader shares the same map module across previews. The developer changelog requests a different, offline-cached module only after preferences are ready and Developer Mode is enabled. Long commit lists render in batches, with full selectable identifiers. Public version highlights remain independent.
 
+### Language assets
+
+On web, `src/i18n/sources.web.ts` requests only the chosen dictionary through a literal Metro import. English needs no dictionary. The entry script can hint a same-origin, content-hashed file for the browser locale while React loads. It never sets the preference. The saved language still wins. The app allows up to 450 ms for language restoration before opening with the last usable language, and can finish loading it later. Requests share a promise, expire after seven seconds and may be retried from General. Returning online rechecks a pending selection. A late response cannot change a different selection.
+
+The service worker includes every language chunk in its regular versioned app shell for offline changes. This reduces bytes required to start, not all background installation traffic. The locale is never included in an account request by this loader. Native and background callers still use synchronous packaged dictionaries. Keep the same keys in both paths and run `scripts/test-web-languages.mjs` on an isolated guest browser against an exported site.
+
 ## Personalized travel time
 
 Once the first frame appears, optional arrival-time learning first checks summaries and the small on-device cache. A miss defers all legacy GPS reads until a route needs a time. Opening the planner or exploration options, receiving a journey, selecting a route or listing saved routes requests those reads for the current vehicle and speed cap. The app does not show a partial estimate from whichever rides happened to be cached. Work starts on the next available idle slice with a 350 ms scheduling timeout where supported. Changing vehicles or disabling the setting cancels that work. This does not delay a requested trip, a live location provider or the recorder.

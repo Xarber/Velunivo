@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep exact lookups synchronous for routing, speech, and native callers.
-// Literal requires let Metro include every locale offline without evaluating
-// five complete dictionaries when only one language is active.
-import type {Language} from './core';
-import {createItalian} from './it';
+import type {Locale} from './localeResource';
+import {source} from './sources';
 import {interfaceMessages} from './interfaceMessages';
 import {weatherMessages} from './weatherMessages';
 import {mapMessages} from './mapMessages';
@@ -11,19 +9,13 @@ import {vehicleMessages} from './vehicleMessages';
 import {insightMessages} from './insightMessages';
 import {pluginMessages} from './pluginMessages';
 
-type Locale = Exclude<Language, 'en'>;
-const dictionaries: Record<Locale, () => Record<string, string>> = {
-  it: createItalian,
-  es: () => require('./es.json'),
-  fr: () => require('./fr.json'),
-  de: () => require('./de.json'),
-  pt: () => require('./pt.json'),
-};
 function createCatalog(language: Locale) {
+  const messages=source(language);
+  if(!messages)return;
   const dictionary: Record<string, string> = Object.assign(
     Object.create(null),
     vehicleMessages[language],
-    dictionaries[language](),
+    messages,
     pluginMessages[language],
     insightMessages[language],
     mapMessages[language],
