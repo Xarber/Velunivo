@@ -7,6 +7,10 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. You can ride without an account. Sign in to sync your data across devices.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.11.7',items:[
+  {icon:'library-outline',title:'Library',text:'Recorded rides show matching distances and elapsed times in the Library and ride report.'},
+  {icon:'search-outline',title:'Plan a ride',text:'Tell same-name destinations apart and save each entrance separately. The planner returns to its previous position when you close the keyboard.'},
+ ]},
  {version:'2.11.6',items:[
   {icon:'location-outline',title:'Location',text:'On Android without Google Play services, the map can use system GPS while the app is open.'},
   {icon:'search-outline',title:'Plan a ride',text:'Address results stay above the keyboard in landscape. A new search cancels the previous one.'},
