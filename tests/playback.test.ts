@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialTransport, transport, replayTime,markerTime} from '../src/core/playback';
-import {replayPanel,replayMapPadding} from '../src/core/replayLayout';
+import {replayPanel,replayMapPadding,replayClipWidth} from '../src/core/replayLayout';
 import type {MemoryLocation,RideMemory} from '../src/core/memories';
 import {readMemoryPoints,memoryTimeline,memoryLocationAt,memoryMediaAt,mediaClock} from '../src/core/memoryReplay';
 
@@ -59,6 +59,23 @@ test('the measured replay viewport always clears Back, the tab bar and phone cut
     const center=[pad.left+(w-pad.left-pad.right)/2,pad.top+(h-pad.top-pad.bottom)/2];
     assert.ok(panel.side?center[0]>left+panel.panelWidth+panel.margin:center[1]<y);
   }
+});
+
+test('short landscapes keep the map tools above replay and one video beside the controls',()=>{
+  const geometry=(w:number,h:number,left=0,right=0)=>replayPanel(w,h,{top:0,bottom:0,left,right});
+  for(const panel of [geometry(812,326),geometry(852,320,58,58),geometry(844,341)]){
+    assert.ok(panel.headerTools);
+    assert.ok(panel.headerWidth>=398);
+    const width=replayClipWidth(panel,1,1);
+    assert.ok(width>=78&&width<=98);
+    assert.ok(panel.panelWidth-28-width-10>=190,'seek and play targets fit');
+    for(const count of [0,2,6])assert.equal(replayClipWidth(panel,count,1),0);
+    assert.equal(replayClipWidth(panel,1,1.35),0);
+  }
+  assert.equal(geometry(580,301,40,40).headerTools,false);
+  assert.equal(replayClipWidth(geometry(600,280),1,1),0);
+  assert.equal(replayClipWidth(geometry(1150,770),1,1),0);
+  assert.equal(replayClipWidth(geometry(390,710),1,1),0);
 });
 
 const memory:RideMemory={

@@ -9,9 +9,22 @@ export function replayPanel(width:number,height:number,insets:Insets) {
   const available=height-insets.top-insets.bottom;
   const column=landscape?Math.min(340,Math.round(space*.44)):390;
   const panelWidth=side?Math.min(column,space-margin*2):space-margin*2;
-  const maxHeight=Math.max(0,available-(side?84:Math.min(284,Math.max(172,available*.46))));
+  // Back takes 44 pt. On a short wide phone, share its row with the
+  // 4 map actions and reserve room on the right for the speed readout.
+  const headerTools=landscape&&space>=556&&available<430;
+  const headerWidth=headerTools?Math.max(0,space-158):panelWidth;
+  const mapRoom=available<580?Math.min(228,Math.max(172,available*.44)):Math.min(284,available*.46);
+  const maxHeight=Math.max(0,available-(side?84:mapRoom));
   return {side,landscape,margin,panelWidth,maxHeight,expandedHeight:Math.min(maxHeight,540),
-    inlineTools:landscape||(!side&&available<580)};
+    headerTools,headerWidth,inlineTools:landscape||(!side&&available<580)};
+}
+
+/** On short displays give one playing clip the space beside the transport.
+ * Keep enough room for both seek buttons and fall back to the full-width
+ * scroll layout for larger text or a group of simultaneous clips. */
+export function replayClipWidth(panel:ReturnType<typeof replayPanel>,videos:number,fontScale:number) {
+  if(videos!==1||!panel.landscape||panel.maxHeight>360||panel.panelWidth<306||fontScale>1.3)return 0;
+  return Math.min(98,panel.panelWidth-228);
 }
 
 /** Keep the camera target in the area left uncovered by the measured controls. */

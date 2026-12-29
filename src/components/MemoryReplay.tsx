@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{useEffect,useMemo,useState} from 'react';
-import {View,Image,StyleSheet} from 'react-native';
+import {View,Image,StyleSheet,useWindowDimensions} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type {RideMemory,MemoryLocation} from '../core/memories';
 import {memoryTimeline,memoryLocationAt,memoryMediaAt} from '../core/memoryReplay';
+import {replayClipWidth} from '../core/replayLayout';
 import {replayLocations} from '../services/memories';
 import {sampleMemoryLocations} from '../core/sampleData';
 import {riderInitials} from '../groups/model';
@@ -49,17 +50,18 @@ export default function MemoryReplay({memory,onBack}:{memory:RideMemory;onBack()
   },[timeline,memory]);
   const routes=useMemo(()=>route?[route]:[],[route]);
   const media=useMemo(()=>timeline.tracks.flatMap(track=>memoryMediaAt(track.media,at)),[timeline,at]);
+  const {fontScale}=useWindowDimensions();
+  const clipWidth=replayClipWidth(layout.panel,media.filter(clip=>clip.mime.startsWith('video/')).length,fontScale);
   const playback=useMemo(()=>({at,playing,rate}),[at,playing,rate]);
   return <View style={{flex:1,backgroundColor:p.bg}} onLayout={layout.onLayout}>
     {focused&&<RideMap toolsTop={layout.insets.top+16} routes={routes} selected={route}
       groupRiders={riders} follow={false} fitPadding={layout.padding}/>}
     <ReplayDock title={memory.name} clock={clock} layout={layout} backLabel="Back to Memories" onBack={onBack}
+      clipWidth={clipWidth}
+      playbackMedia={active&&media.length>0?<MemoryTrackPlayback media={media} playback={playback} compact={!!clipWidth}/>:null}
       loading={!locations&&!error} error={error} retry={()=>{setError('');retry(v=>v+1);}}>
       {sample&&<Text style={{color:p.muted,fontSize:12}}>Sample data · stored only on this device</Text>}
       {locations?.incomplete&&<Text accessibilityRole="alert" style={{color:p.muted}}>Some recorded locations are missing.</Text>}
-      {active&&media.length>0&&<View style={!layout.expanded?s.hidden:undefined} aria-hidden={!layout.expanded}>
-        <MemoryTrackPlayback media={media} playback={playback}/>
-      </View>}
       {layout.expanded&&<View style={{gap:4}}>
         <Text accessibilityRole="header" style={{color:p.text,fontSize:16,fontWeight:'700'}}>{t('Group riders')} · {timeline.tracks.length}</Text>
         {timeline.tracks.map(({rider,media})=><View key={rider.id} style={[s.person,{borderBottomColor:p.line}]}>
@@ -79,7 +81,6 @@ export default function MemoryReplay({memory,onBack}:{memory:RideMemory;onBack()
   </View>;
 }
 const s=StyleSheet.create({
-  hidden:{position:'absolute',width:1,height:1,opacity:0,overflow:'hidden'},
   photo:{width:36,height:36,borderRadius:18,overflow:'hidden',alignItems:'center',justifyContent:'center'},
   person:{paddingVertical:10,flexDirection:'row',alignItems:'center',gap:10,borderBottomWidth:StyleSheet.hairlineWidth},
 });

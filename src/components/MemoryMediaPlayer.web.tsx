@@ -12,7 +12,7 @@ type Props={media:MemoryMedia;playback?:MemoryPlayback};
 function sync(player:HTMLMediaElement|null,media:MemoryMedia,clock?:MemoryPlayback){
   if(!player||!clock)return;
   const time=mediaClock(media,clock.at);
-  if(player.readyState>0&&Math.abs(player.currentTime-time)>.4)player.currentTime=time;
+  if(player.readyState>0&&Math.abs(player.currentTime-time)>(clock.playing ? .4 : .03))player.currentTime=time;
   if(player.playbackRate!==clock.rate)player.playbackRate=clock.rate;
   if(!clock.playing&&!player.paused)player.pause();
   else if(clock.playing&&player.paused&&!player.ended)void player.play().catch(()=>{});

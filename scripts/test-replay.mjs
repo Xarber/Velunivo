@@ -149,6 +149,12 @@ try {
   if(!baseline)await assertReachable(button('Back to recorded rides'));
   await button('Collapse replay').click();
   await capture('min');
+  if(!baseline){
+    const overview=button('Show full route');
+    await assertReachable(overview);
+    const top=await overview.boundingBox(),play=await button('Replay').boundingBox();
+    assert.ok(top.y+top.height<=play.y,'Map actions fit on the upper row');
+  }
   await button('Expand replay').click();
   await page.setViewportSize({width:320,height:568});
   await capture('small');
@@ -168,10 +174,17 @@ try {
   if(!baseline)await assertReachable(button('Back to Memories'));
   await button('Replay').click();
   await button('Pause').waitFor();
+  const original=await page.locator('video').elementHandle();
   await page.setViewportSize({width:844,height:390});
   await capture('memory-wide');
   if(!baseline){
     await assertReachable(button('Back to Memories'));
+    await assertReachable(button('Pause'));
+    assert.ok(await original.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return el.isConnected&&r.width>65&&r.height>42&&
+        [r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)));
+    }),'The same movie remains visible while using playback controls in landscape');
     await page.waitForFunction(()=>document.querySelector('video')?.currentTime>0.1);
     await button('Collapse replay').click();
     await page.locator('video').waitFor({state:'detached'});

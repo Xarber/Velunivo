@@ -32,24 +32,34 @@ export function useReplayLayout() {
 type DockProps={
   title:string;clock:ReplayClock;layout:ReturnType<typeof useReplayLayout>;distance?:string;
   onBack():void;backLabel:string;controls?:React.ReactNode;children:React.ReactNode;
-  loading?:boolean;error?:string;retry?():void;
+  loading?:boolean;error?:string;retry?():void;playbackMedia?:React.ReactNode;clipWidth?:number;
 };
-export default function ReplayDock({title,distance,clock,layout,onBack,backLabel,children,controls,loading,error,retry}:DockProps) {
+export default function ReplayDock({title,distance,clock,layout,onBack,backLabel,children,controls,playbackMedia,clipWidth=0,loading,error,retry}:DockProps) {
   const p=usePalette(),ref=useRef<ScrollView>(null);
   const {insets,panel,onPanelLayout,expanded,setExpanded}=layout;
   return <>
-    <View pointerEvents="box-none" style={[s.back,{top:insets.top+12,left:insets.left+12,maxWidth:panel.panelWidth}]}>
+    <View pointerEvents="box-none" style={[s.back,{top:insets.top+12,left:insets.left+12,maxWidth:controls&&panel.headerTools?panel.headerWidth:panel.panelWidth}]}>
       <IconButton label={t(backLabel)} icon="chevron-back" onPress={onBack}/>
       <Text numberOfLines={1} style={[s.source,{backgroundColor:p.card,color:p.text}]}>Replay · recorded data</Text>
+      {panel.headerTools&&controls}
     </View>
     <GlassSurface expanded={expanded} onLayout={onPanelLayout} style={[s.panel,{
       left:insets.left+panel.margin,bottom:insets.bottom+12,width:panel.panelWidth,
       height:expanded?panel.expandedHeight:undefined,maxHeight:panel.maxHeight,
     }]}>
       <ScrollView ref={ref} style={s.scroll} contentContainerStyle={s.contents} keyboardShouldPersistTaps="handled">
-        <ReplayTimeline clock={clock} title={title} width={panel.panelWidth-28} expanded={expanded} loading={loading}
-          distance={distance} toggle={()=>{ref.current?.scrollTo({y:0,animated:false});setExpanded(v=>!v);}}/>
-        {controls}
+        <View style={clipWidth&&expanded?s.transport:s.full}>
+          <View style={clipWidth&&expanded?s.flex:s.full}>
+            <ReplayTimeline clock={clock} title={title}
+              width={panel.panelWidth-28-(clipWidth&&expanded?clipWidth+10:0)} expanded={expanded} loading={loading}
+              distance={distance} toggle={()=>{ref.current?.scrollTo({y:0,animated:false});setExpanded(v=>!v);}}/>
+          </View>
+          {playbackMedia&&<View aria-hidden={!expanded} pointerEvents={expanded?'auto':'none'}
+            style={!expanded?s.hidden:clipWidth?{width:clipWidth}:s.full}>
+            {playbackMedia}
+          </View>}
+        </View>
+        {!panel.headerTools&&controls}
         {loading&&<ActivityIndicator accessibilityLabel={t('Loading replay')} color={p.accent}/>}
         {!!error&&<View style={{gap:8}}>
           <Text style={{color:p.dark?'#FFABA6':'#AC2822'}} accessibilityRole="alert">{error}</Text>
@@ -63,6 +73,10 @@ export default function ReplayDock({title,distance,clock,layout,onBack,backLabel
 }
 
 const s=StyleSheet.create({
+  full:{gap:12},
+  transport:{flexDirection:'row',alignItems:'center',gap:10},
+  flex:{flex:1,minWidth:0},
+  hidden:{position:'absolute',width:1,height:1,opacity:0,overflow:'hidden'},
   back:{position:'absolute',flexDirection:'row',alignItems:'center',gap:10},
   source:{flexShrink:1,borderRadius:14,fontWeight:'700',fontSize:14,paddingHorizontal:12,paddingVertical:10,overflow:'hidden'},
   panel:{position:'absolute',borderRadius:26},

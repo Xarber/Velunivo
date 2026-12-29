@@ -16,7 +16,7 @@ export default function ReplayTimeline({clock,expanded,toggle,title,width,distan
   const p=usePalette(),{fontScale}=useWindowDimensions();
   const disabled=!duration||!!loading;
   const action=t(playing?'Pause':'Replay');
-  const short=width<222||duration<30000;
+  const short=width<182||duration<30000;
   const withText=(width-(short?0:104)-46)/fontScale>action.length*9+32;
   const onAccent=p.dark?'#102A28':'#FFFFFF';
   return <View style={{gap:2}}>
