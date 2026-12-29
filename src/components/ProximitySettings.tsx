@@ -23,7 +23,7 @@ const s=StyleSheet.create({
   choice:{minWidth:48,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:13,borderWidth:1,paddingHorizontal:8},
   group:{padding:12,borderRadius:16,gap:8},
 });
-export default function ProximitySettings({id}:{id:string}){
+export default function ProximitySettings({id,section}:{id:string;section?:'airlock'|'trusted'}){
   const p=usePalette(),{places}=useStore();
   const session=bluetoothBridge.verifiedM365(id),serial=bluetoothBridge.association(id)?.identity.serial;
   const {store,state:{value,ready,saving,error}}=useProximitySettings(serial);
@@ -59,7 +59,7 @@ export default function ProximitySettings({id}:{id:string}){
     void store?.save({...value,trusted});
   }
   return <>
-    {Platform.OS!=='web'&&<View style={[styles.card,{backgroundColor:p.card}]}>
+    {section!=='trusted'&&Platform.OS!=='web'&&<View style={[styles.card,{backgroundColor:p.card}]}>
       <View style={s.row}>
         <Ionicons name="bluetooth-outline" size={22} color={p.accent}/>
         <Text style={[s.title,{color:p.text}]}>Airlock · Experimental</Text>
@@ -104,7 +104,7 @@ export default function ProximitySettings({id}:{id:string}){
       <Text style={[s.note,{color:p.muted}]}>Works outside rides while connected. The signal must stay strong or weak for several readings.</Text>
       <Text style={[s.note,{color:p.dark?'#FFB56D':'#994200'}]}>{caution}</Text>
     </View>}
-    <View style={[styles.card,{backgroundColor:p.card}]}>
+    {section!=='airlock'&&<View style={[styles.card,{backgroundColor:p.card}]}>
       <View style={s.row}>
         <Ionicons name="location-outline" size={22} color={p.accent}/>
         <Text style={[s.title,{color:p.text}]}>Trusted places</Text>
@@ -155,7 +155,7 @@ export default function ProximitySettings({id}:{id:string}){
           <Text translate={false} style={{flex:1,color:p.text}}>{place.name}</Text>
         </PressMotion>)}
       </MotionView>}
-      {!!error&&<Text accessibilityRole="alert" style={{color:p.text}}>{error}</Text>}
-    </View>
+    </View>}
+    {!!error&&<Text accessibilityRole="alert" style={{color:p.text}}>{error}</Text>}
   </>;
 }

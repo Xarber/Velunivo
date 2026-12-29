@@ -3,6 +3,8 @@ import {settingsGroups,settingOptions} from './settingsGroups';
 export interface SettingsEntry {id:string;title:string;section:string;anchor:string;aliases:string[];}
 const aliases:Record<string,string[]>={navigationHaptics:['vibration','vibrate','turn feedback','vibrazione','aptica'],automaticRerouting:['reroute','off route','recalculate','ricalcolo'],backgroundNavigation:['background','locked screen','gps','location','posizione','schermo spento'],liveActivities:['dynamic island','lock screen','live updates','isola dinamica'],voice:['tts','speech','spoken','siri','voce','audio'],motion:['accelerometer','gyroscope','sensors','sensori'],transit:['train','metro','tram','rail','treno','trasporti'],traffic:['traffic','traffico'],downloadedMaps:['offline','download','cache','mappe'],preferOfflineRouting:['offline routes','network','rete stradale'],recordRides:['history','recording','registrazione','cronologia'],learnedEta:['arrival','time','estimate','tempo','arrivo'],preferBikeLanes:['bike lanes','cycleway','piste ciclabili'],preferQuietRoads:['busy roads','quiet','strade tranquille'],preferFewerHills:['hill','slope','elevation','salite'],showSharingVehicle:['rental','sharing','noleggio'],pedestrianLabel:['eco','pedestrian','pedonale'],explorationRoutes:['explore','esplora']};
 export const settingsEntries:SettingsEntry[]=[...(['speed','batteryPercent','voltage','current','power','batteryTemperature','odometer','tripDistance','ridingMode'] as const).map(metric=>({id:'ble-'+metric,title:metricLabels[metric],section:'bluetooth',anchor:'ble-'+metric,aliases:['telemetry','display','bluetooth','show','dati','mostra']})),...settingOptions.map(option=>({id:option.key,title:option.title,section:settingsGroups.find(g=>(g.keys as readonly string[]).includes(option.key))?.id||'navigation',anchor:option.key,aliases:aliases[option.key]||[]})),...[
+ ['airlock','Airlock · Experimental','proximity','airlock','airlock sensitivity lock unlock proximity walking signal nearby close automatic blocco sblocco vicinanza prossimità sensibilità segnale verriegeln entsperren nähe verrouillage déverrouillage proximité bloqueo desbloqueo cercanía proximidad bloquear desbloquear proximidade'],
+ ['trustedPlaces','Trusted places','proximity','trusted','trusted places saved home lock parking sicuri casa luoghi parcheggio confiance casa confianza vertrauenswürdige locais confiança'],
  ['source','Open source','open-source','','source code licenses licences github open-source codice licenze código licencias quellcode lizenz licence licenças'],
  ['account','X-Center ID','xcenter-id','','xcenter account sign in login cloud sync profilo accesso sincronizzazione anmelden connexion cuenta sincronizar compte'],
  ['lastBattery','Use the last vehicle battery reading','recording','battery','recent charge last reading disconnected historical scooter ultima lettura batteria recente'],
@@ -23,12 +25,12 @@ const directory:SettingsEntry[] = [
 
 /** Defer indexing until the first search. Each open directory owns a small,
  * language-specific index that can be discarded when the screen closes. */
-export function createSettingsSearch(translate:(s:string)=>string,includePlugins=true) {
+export function createSettingsSearch(translate:(s:string)=>string,includePlugins=true,nativeProximity=true) {
   let index:SearchRow[]|undefined;
   return (query:string) => {
     const phrase=normalize(query);
     if(!phrase)return [];
-    index??=directory.filter(entry=>includePlugins || entry.section!=='plugins').map(entry=>{
+    index??=directory.filter(entry=>(includePlugins || entry.section!=='plugins') && (nativeProximity || entry.id!=='airlock')).map(entry=>{
       const title=normalize(translate(entry.title));
       return {entry,title,terms:normalize([entry.title,title,...entry.aliases].join(' '))};
     });

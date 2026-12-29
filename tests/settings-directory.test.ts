@@ -42,3 +42,16 @@ test('settings sections and detailed options stay discoverable in every language
   }
   assert.equal(searchSettings('extension',s=>s)[0].section,'plugins');
 });
+
+test('proximity shortcuts expose supported controls without opening the Bluetooth dashboard',()=>{
+  for(const lang of languages){
+    const tr=(s:string)=>t(s,lang);
+    const find=createSettingsSearch(tr,false);
+    assert.equal(find('Airlock')[0].anchor,'airlock');
+    assert.equal(find(tr('Trusted places'))[0].anchor,'trusted');
+    assert.equal(find('sblocco vicinanza')[0].section,'proximity');
+    const web=createSettingsSearch(tr,false,false);
+    assert.deepEqual(web('Airlock'),[]);
+    assert.equal(web(tr('Trusted places'))[0].anchor,'trusted');
+  }
+});

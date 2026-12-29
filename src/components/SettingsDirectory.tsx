@@ -18,7 +18,7 @@ const extensions:Section={id:'plugins',title:'Plugins',description:'Installed ap
 const sections:Section[]=[...settingsGroups,extensions];
 const symbols:Record<string,Icon>={
   ...Object.fromEntries(settingOptions.map(o=>[o.key,o.icon])),
-  source:'code-slash-outline',account:'id-card-outline',lastBattery:'battery-half-outline',preferredSpeed:'speedometer-outline',rideWeather:'partly-sunny-outline',autoBluetoothRecording:'bluetooth-outline',
+  airlock:'lock-closed-outline',trustedPlaces:'home-outline',source:'code-slash-outline',account:'id-card-outline',lastBattery:'battery-half-outline',preferredSpeed:'speedometer-outline',rideWeather:'partly-sunny-outline',autoBluetoothRecording:'bluetooth-outline',
   localNotifications:'notifications-outline',groupPins:'location-outline',groupJoinApproval:'person-add-outline',
   groupVoice:'mic-outline',groupVideo:'videocam-outline',autoReconnect:'repeat-outline',language:'language-outline',
   units:'speedometer-outline',welcome:'sparkles-outline',changelog:'gift-outline',data:'swap-horizontal-outline',
@@ -27,6 +27,10 @@ const symbols:Record<string,Icon>={
 
 function open(section:string,setting?:string) {
   Keyboard.dismiss();
+  if (section === 'proximity') {
+    router.push({pathname:'/settings/proximity',params:{setting:setting??'trusted'}});
+    return;
+  }
   if (section === 'open-source') {
     router.push('/settings/open-source');
     return;
@@ -55,7 +59,7 @@ function Result({entry,separated}:{entry:SettingsEntry;separated:boolean}) {
   const section=sections.find(g=>g.id===entry.section);
   const title=Platform.OS==='android'&&entry.id==='liveActivities'?'Live Updates':entry.title;
   return <ActionRow separated={separated} title={title}
-    subtitle={section?.title===title?undefined:section?.title}
+    subtitle={entry.section==='proximity'?'Scooter controls':section?.title===title?undefined:section?.title}
     icon={symbols[entry.id]??section?.icon??'options-outline'}
     onPress={()=>open(entry.section,entry.anchor)}/>;
 }
@@ -70,7 +74,7 @@ export default function SettingsDirectory({showPlugins,overview,onSearchStart,ch
   const input=useRef<TextInput>(null);
   const [query,setQuery]=useState('');
   const [focused,setFocused]=useState(false);
-  const search=useMemo(()=>createSettingsSearch(text=>t(text,language),showPlugins),[language,showPlugins]);
+  const search=useMemo(()=>createSettingsSearch(text=>t(text,language),showPlugins,Platform.OS!=='web'),[language,showPlugins]);
   const filtered=useMemo(()=>search(query),[query,search]);
   const searching=!!query.trim();
   const clear=()=>{setQuery('');input.current?.focus();};
