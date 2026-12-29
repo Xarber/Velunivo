@@ -24,7 +24,7 @@ import { RecordedRide } from '../core/recordings';
 import { rideSamples, deleteRecordedRide } from '../services/rideHistory';
 import { Route , Coord } from '../core/types';
 import { Button, Field, IconButton, styles, usePalette } from '../components/ui';
-import { useStore } from '../services/store';
+import { useStore, useRoutePace } from '../services/store';
 import { packs, download, waitForMapDownload, deletePack, resumePack, listen, unlisten, PackView } from '../services/offline';
 import { downloadStyle } from '../services/mapSettings';
 import EndpointPicker from './EndpointPicker';
@@ -41,6 +41,7 @@ export default function Library({ section }: { section: string }) {
   const {items:history,failed,loaded}=useRideSummaries(section==='rides');
   const routeList=useCollection(loadSavedRoutes,subscribeRoutes,ready&&section==='routes');
   const saved=routeList.items;
+  useRoutePace(section==='routes'&&saved.length>0);
   const attached = useRef<string[]>([]), mounted = useRef(true);
   const refresh = useCallback(async () => {
     const all = await packs(); if (!mounted.current) return; setRegions(all);

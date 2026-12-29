@@ -131,6 +131,17 @@ async function trial(mode, run) {
       )
       .catch(() => {});
     result.cached = await read();
+    if (mode === 'archive' && process.env.BASELINE !== '1') {
+      assert.equal(result.first.samples, 0, 'startup must leave legacy GPS samples on disk');
+      assert.equal(result.after.samples, 0, 'switching main tabs must not require raw GPS');
+      assert.equal(result.cached.samples, 0, 'a warm start must keep the same boundary');
+      await button('Plan a ride').filter({hasText: 'Plan a ride'}).click();
+      await button('Plan bicycle & car routes').waitFor();
+      const expected = Math.min(20, count) * 2;
+      await page.waitForFunction(n => window.trial.reads['ride-samples-v1'] >= n, expected);
+      result.planner = await read();
+      assert.equal(result.planner.samples, expected, 'only read the selected vehicle’s pace window');
+    }
     assert.deepEqual(errors, []);
     console.log(JSON.stringify(result));
   } finally {

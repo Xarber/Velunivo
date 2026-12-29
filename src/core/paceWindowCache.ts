@@ -48,10 +48,13 @@ export async function readLocalPaces(
   rides: readonly RecordedRide[],
   vehicleId: string,
   cap: number,
-  read: (ride: RecordedRide, cancelled: () => boolean) => Promise<RidePace | null | undefined>,
+  read: ((ride: RecordedRide, cancelled: () => boolean) => Promise<RidePace | null | undefined>) | null,
   cancelled: () => boolean
 ) {
   let snapshot: Awaited<ReturnType<typeof restore>> | null | undefined;
+  // A null reader is the startup path. A partial window would bias the
+  // estimate toward rides already cached, so stop at the first missing one.
+  let deferred = false;
   let changed = false;
   async function legacy(ride: RecordedRide) {
     if (snapshot === undefined) snapshot = await restore(storage).catch(() => null);
@@ -66,6 +69,10 @@ export async function readLocalPaces(
       }});
       if (derived) return derived;
     }
+    if (!read) {
+      deferred = true;
+      return;
+    }
     const pace = await read(ride, cancelled);
     if (snapshot && pace !== undefined && !cancelled() && key.length <= 640) {
       changed = true;
@@ -74,7 +81,8 @@ export async function readLocalPaces(
     }
     return pace;
   }
-  const paces = await readPaceWindow(rides,vehicleId,cap,legacy,new WeakMap(),cancelled);
+  const paces = await readPaceWindow(rides,vehicleId,cap,legacy,new WeakMap(),()=>deferred||cancelled());
+  if (deferred) return [];
   if (changed && snapshot && !cancelled()) {
     const raw = JSON.stringify({generation:snapshot.generation,items:[...snapshot.items]});
     if (raw.length <= characterLimit) await storage.setItem(paceWindowKey, raw).catch(() => {});

@@ -29,9 +29,15 @@ import {readLocalPaces} from '../core/paceWindowCache';
 import { confidentBluetoothRange, learnedBatteryRange } from '../core/batteryLearning';
 import { RecordedRide } from '../core/recordings';
 import { presentationRides, readArchivedPace, subscribeRideResults } from './rideHistory';
-interface Store { importDefaultAccountProfile: (profile: AccountProfile, photo?: string) => Promise<void>; places: SavedPlace[]; addPlace: (p: Omit<SavedPlace, 'id'>) => void; deletePlace: (id: string) => void; renamePlace: (id: string, name: string) => void; pendingJourney: Journey | null; requestJourney: (j: Journey | null) => void;  navigationOptions: NavigationOptions; updateNavigationOptions: (p: Partial<NavigationOptions>) => void; profile: Vehicle; vehicles: Vehicle[]; chooseVehicle: (id: string) => void; addVehicle: (kind: Vehicle['kind']) => string | undefined; deleteVehicle: (id: string) => Promise<void>; updateProfile: (p: Partial<Vehicle>, id?: string) => void; vehicleLocked: boolean; lockVehicle: (locked: boolean) => void; routes: Route[]; setRoutes: (r: Route[]) => void; selected: Route | null; select: (r: Route | null) => void; save: (r: Route) => Promise<void>; remove: (id: string) => Promise<void>; ready: boolean; }
+interface Store { requestPace: () => void; importDefaultAccountProfile: (profile: AccountProfile, photo?: string) => Promise<void>; places: SavedPlace[]; addPlace: (p: Omit<SavedPlace, 'id'>) => void; deletePlace: (id: string) => void; renamePlace: (id: string, name: string) => void; pendingJourney: Journey | null; requestJourney: (j: Journey | null) => void;  navigationOptions: NavigationOptions; updateNavigationOptions: (p: Partial<NavigationOptions>) => void; profile: Vehicle; vehicles: Vehicle[]; chooseVehicle: (id: string) => void; addVehicle: (kind: Vehicle['kind']) => string | undefined; deleteVehicle: (id: string) => Promise<void>; updateProfile: (p: Partial<Vehicle>, id?: string) => void; vehicleLocked: boolean; lockVehicle: (locked: boolean) => void; routes: Route[]; setRoutes: (r: Route[]) => void; selected: Route | null; select: (r: Route | null) => void; save: (r: Route) => Promise<void>; remove: (id: string) => Promise<void>; ready: boolean; }
 const Context = createContext<Store>(null!);
 export const useStore = () => useContext(Context);
+// Old histories may require raw GPS to recover a personalized ETA. Read
+// these chunks only after the user opens a surface that needs travel times.
+export function useRoutePace(visible:boolean){
+  const {requestPace}=useStore();
+  useEffect(()=>{ if(visible)requestPace(); },[visible,requestPace]);
+}
 // Home, maintenance and prompts need the same completed rows. Keep live
 // checkpoints and full-resolution samples with their existing owners.
 const CompletedRides = createContext<readonly RecordedRide[]>([]);
@@ -136,16 +142,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     garage.vehicles.filter(v=>navigationOptions.showSharingVehicle||v.id!=='sharing-scooter'),
     batteryRides),[garage.vehicles,navigationOptions.showSharingVehicle,batteryRides]);
   const cap=Math.min(baseProfile.maxSpeed,baseProfile.ridingLimit);
+  const [paceRequest,setPaceRequest]=useState<{id:string;cap:number}>();
+  const requestPace=useCallback(()=>{
+    setPaceRequest(current=>current?.id===baseProfile.id&&current.cap===cap?current:{id:baseProfile.id,cap});
+  },[baseProfile.id,cap]);
+  const needsHistory=paceRequest?.id===baseProfile.id&&paceRequest.cap===cap;
   useEffect(()=>{
     if(!ready||!navigationOptions.learnedEta)return;
     let cancelled=false;
     const stop=afterFirstPaint(()=>{
-      void readLocalPaces(AsyncStorage,batteryRides,baseProfile.id,cap,readArchivedPace,()=>cancelled).then(next=>{
+      void readLocalPaces(AsyncStorage,batteryRides,baseProfile.id,cap,needsHistory?readArchivedPace:null,()=>cancelled).then(next=>{
         if(!cancelled)setPaces(previous=>previous.length===next.length&&previous.every((r,i)=>r===next[i])?previous:next);
       });
     });
     return ()=>{cancelled=true;stop();};
-  },[batteryRides,baseProfile.id,cap,navigationOptions.learnedEta,ready]);
+  },[batteryRides,baseProfile.id,cap,navigationOptions.learnedEta,needsHistory,ready]);
   const learned = useMemo(() => navigationOptions.learnedEta ? learnedPace(paces, baseProfile) : null, [paces, baseProfile, navigationOptions.learnedEta]);
   const energyContext=useSyncExternalStore(bluetoothBridge.subscribe,()=>{const b=bluetoothBridge.getSnapshot();if(b.vehicleId!==baseProfile.id||b.simulated||b.state!=='connected')return '';const mode=freshReading(b.fields,'ridingMode'),voltage=freshReading(b.fields,'voltage');return JSON.stringify({mode:typeof mode?.value==='string'?mode.value:undefined,voltage:typeof voltage?.value==='number'?Math.round(voltage.value/2)*2:undefined});},()=> '');
   const battery = useMemo(() => baseProfile.id==='sharing-scooter'?null:learnedBatteryRange(batteryRides, baseProfile,energyContext?JSON.parse(energyContext):undefined), [batteryRides, baseProfile,energyContext]);
@@ -160,5 +171,5 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return defaults ? { ...current, ...defaults } : current;
     });
   }
-  return <Context.Provider value={{ importDefaultAccountProfile, places, addPlace: p => {const id=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;void noteEntityEdit('place:'+id);editPlaces(v=>[...v,{...p,id}]);}, deletePlace: id => {void noteEntityEdit('place:'+id,true);editPlaces(v=>v.filter(p=>p.id!==id));}, renamePlace: (id,name) => {void noteEntityEdit('place:'+id);editPlaces(v=>renameSavedPlace(v,id,name));}, pendingJourney, requestJourney, navigationOptions, updateNavigationOptions: p => {writable.current.navigation=true;void recordSettingEdits(Object.fromEntries(Object.entries(p).map(([key,value])=>['navigation.'+key,value??null]))).catch(console.warn); if (p.showSharingVehicle === false && garage.activeId === 'sharing-scooter') { if (vehicleLocked) return; editGarage(g => ({...g, activeId:g.vehicles.find(v => v.id !== 'sharing-scooter')?.id || g.activeId})); } setNavigationOptions(v => ({ ...v, ...p })); }, profile, vehicles: orderedVehicles, vehicleLocked, lockVehicle, chooseVehicle: id => !vehicleLocked && editGarage(g => g.vehicles.some(v => v.id === id) ? { ...g, activeId: id } : g), addVehicle: kind => { if (vehicleLocked) return; const v = createVehicle(kind);void noteEntityEdit('vehicle:'+v.id); editGarage(g => ({ ...g, vehicles: [...g.vehicles, v] })); return v.id; }, deleteVehicle: async id => { if(vehicleLocked)return;const next=await removeVehicleAndPairing(garage,id,key=>bluetoothBridge.forget(key));if(next!==garage){await noteEntityEdit('vehicle:'+id,true);editGarage(g=>removeVehicle(g,id));} }, updateProfile: (p, id) => {if(vehicleLocked)return;void noteEntityEdit('vehicle:'+(id||garage.activeId));editGarage(g => ({ ...g, vehicles: g.vehicles.map(v => v.id === (id || g.activeId) ? { ...v, ...p, id: v.id, ...(v.id === 'sharing-scooter' ? {name:'Sharing E-Scooter',photo:null,photos:[],icon:'sharing-scooter',rangeKm:null,batteryWh:undefined} : {}) } : v) }));}, routes, setRoutes, selected, select, save, remove, ready }}><CompletedRides.Provider value={batteryRides}><LaunchContext.Provider value={launch}>{children}</LaunchContext.Provider></CompletedRides.Provider></Context.Provider>;
+  return <Context.Provider value={{ requestPace, importDefaultAccountProfile, places, addPlace: p => {const id=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;void noteEntityEdit('place:'+id);editPlaces(v=>[...v,{...p,id}]);}, deletePlace: id => {void noteEntityEdit('place:'+id,true);editPlaces(v=>v.filter(p=>p.id!==id));}, renamePlace: (id,name) => {void noteEntityEdit('place:'+id);editPlaces(v=>renameSavedPlace(v,id,name));}, pendingJourney, requestJourney, navigationOptions, updateNavigationOptions: p => {writable.current.navigation=true;void recordSettingEdits(Object.fromEntries(Object.entries(p).map(([key,value])=>['navigation.'+key,value??null]))).catch(console.warn); if (p.showSharingVehicle === false && garage.activeId === 'sharing-scooter') { if (vehicleLocked) return; editGarage(g => ({...g, activeId:g.vehicles.find(v => v.id !== 'sharing-scooter')?.id || g.activeId})); } setNavigationOptions(v => ({ ...v, ...p })); }, profile, vehicles: orderedVehicles, vehicleLocked, lockVehicle, chooseVehicle: id => !vehicleLocked && editGarage(g => g.vehicles.some(v => v.id === id) ? { ...g, activeId: id } : g), addVehicle: kind => { if (vehicleLocked) return; const v = createVehicle(kind);void noteEntityEdit('vehicle:'+v.id); editGarage(g => ({ ...g, vehicles: [...g.vehicles, v] })); return v.id; }, deleteVehicle: async id => { if(vehicleLocked)return;const next=await removeVehicleAndPairing(garage,id,key=>bluetoothBridge.forget(key));if(next!==garage){await noteEntityEdit('vehicle:'+id,true);editGarage(g=>removeVehicle(g,id));} }, updateProfile: (p, id) => {if(vehicleLocked)return;void noteEntityEdit('vehicle:'+(id||garage.activeId));editGarage(g => ({ ...g, vehicles: g.vehicles.map(v => v.id === (id || g.activeId) ? { ...v, ...p, id: v.id, ...(v.id === 'sharing-scooter' ? {name:'Sharing E-Scooter',photo:null,photos:[],icon:'sharing-scooter',rangeKm:null,batteryWh:undefined} : {}) } : v) }));}, routes, setRoutes, selected, select, save, remove, ready }}><CompletedRides.Provider value={batteryRides}><LaunchContext.Provider value={launch}>{children}</LaunchContext.Provider></CompletedRides.Provider></Context.Provider>;
 }

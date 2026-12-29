@@ -10,6 +10,9 @@ import {restoreReportedBatteries,type LastBattery} from '../src/core/lastBattery
 import {rideReliability} from '../src/core/rideReliability';
 import {createVehicle,sharingVehicle} from '../src/core/vehicles';
 
+import {readLocalPaces,paceWindowKey,paceSourceKey} from '../src/core/paceWindowCache';
+import {commitDataEntries,transferableKey} from '../src/core/dataStorage';
+
 const vehicle={...createVehicle('ebike','commute'),maxSpeed:25,ridingLimit:25};
 const samples:RideSample[]=Array.from({length:11},(_,i)=>({
   fix:{coordinate:[0,i*.00033],speed:3.6,accuracy:4,timestamp:i*10000},
@@ -253,9 +256,6 @@ test('optional history work waits for a paint and stops on a vehicle change',asy
   assert.equal(count,2);
 });
 
-import {readLocalPaces,paceWindowKey,paceSourceKey} from '../src/core/paceWindowCache';
-import {commitDataEntries,transferableKey} from '../src/core/dataStorage';
-
 test('a second launch reuses twenty legacy paces without mutating or exporting history',async()=>{
   const {db,data,calls}=fixture(25);
   const rides=Array.from({length:25},(_,i)=>row(String(i)));
@@ -337,4 +337,32 @@ test('a failed sample replacement restores existing local estimates and their ge
   }};
   await assert.rejects(commitDataEntries(store,[['ride-samples-v1:0:0','new']],key=>key==='ride-samples-v1:0:0'),/interrupted/);
   assert.deepEqual(data,before);
+});
+
+test('cold launch waits until planning before reading old chunks, then reuses a complete pace window',async()=>{
+  const {db,data,calls}=fixture(25);
+  const rides=Array.from({length:25},(_,i)=>row(String(i)));
+  const before=[...data];
+  const cold=(rows:RecordedRide[])=>readLocalPaces(db,rows,vehicle.id,25,null,()=>false);
+  assert.deepEqual(await cold(rides),[]);
+  assert.equal(calls.batches,1);
+  assert.deepEqual([...data],before);
+  let reads=0;
+  const read=async(r:RecordedRide)=>{reads++;return measuredPace(r,samples);};
+  const get=(rows:RecordedRide[])=>readLocalPaces(db,rows,vehicle.id,25,read,()=>false);
+  const partial=await get(rides.slice(0,4));
+  assert.equal(partial.length,4);
+  assert.deepEqual(await cold(rides),[],'no partial ETA from just the older cached subset');
+  assert.equal(reads,4);
+  const complete=await get(rides);
+  assert.equal(reads,20);
+  assert.equal(complete.length,20);
+  assert.deepEqual(await cold(rides),complete);
+  const newRides=rides.map(r=>({...r,etaPaceV1:measuredPace(r,samples)}));
+  const baseline=calls.batches;
+  assert.deepEqual(await cold(newRides),complete);
+  assert.equal(calls.batches,baseline);
+  assert.deepEqual(learnedPace(complete,vehicle),learnedPace((await cold(newRides)),vehicle));
+  assert.deepEqual(await cold([row('0',{meters:401}),...newRides]),[]);
+  assert.equal(reads,20);
 });

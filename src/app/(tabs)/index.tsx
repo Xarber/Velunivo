@@ -83,7 +83,7 @@ import EndpointPicker from '../../components/EndpointPicker';
 import PlannerPanel from '../../components/PlannerPanel';
 import {InlineAction} from '../../components/InsetRows';
 import { Button, IconButton, styles, usePalette, PaletteProvider } from '../../components/ui';
-import { useStore } from '../../services/store';
+import { useStore, useRoutePace } from '../../services/store';
 import { serverUrl, fetchItinerary, enrichElevation } from '../../services/api';
 import { shareTrack } from '../../services/files';
 import { useRideRecorder } from '../../services/useRideRecorder';
@@ -167,6 +167,7 @@ export default function Explore() {
     captureStarted.current=true;ride.start(true);
   },[capture,selected,ride]);
 
+  useRoutePace(!!selected||!!pendingJourney||planner||busy);
   const canCollapse=Platform.OS!=='web'||!wide||active;
   const expandedPanel = planner || panelOpen || (!canCollapse && !active);
   const panelP = p;
