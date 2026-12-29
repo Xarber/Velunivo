@@ -121,9 +121,18 @@ async function check(theme,reducedMotion){
     await capture('directory');
     await search.fill('nosuchsetting');
     await page.getByText('No settings found.').waitFor();
+    assert.equal(await button('App version').count(),0);
+    await search.fill('xcenter sync');
+    await row('X-Center ID').waitFor();
+    await search.press('Enter');
+    await button('Back to Settings').click();
+    await search.waitFor();
     await search.fill('dual');
     await row('Displayed speed').waitFor();
     assert.equal(await row('General').count(),0);
+    assert.ok((await search.boundingBox()).y < 145,'results are below account card');
+    assert.equal(await button('App version').count(),0);
+    assert.equal(await page.getByText('Install Velunivo',{exact:true}).isVisible(),false);
     await capture('filter');
     await search.press('Enter');
     await page.getByText('Show both speeds side by side',{exact:true}).waitFor();
@@ -131,6 +140,7 @@ async function check(theme,reducedMotion){
     await button('Back to Settings').click();
     await search.waitFor();
     if(await search.inputValue())await button('Clear search').click();
+    await button('App version').waitFor();
     await button('General Language, units and Sharing E-Scooter visibility').click();
     const miles=page.getByRole('radio',{name:'Miles · mph'});
     await miles.click();

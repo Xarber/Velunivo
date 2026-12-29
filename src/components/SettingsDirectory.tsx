@@ -18,7 +18,7 @@ const extensions:Section={id:'plugins',title:'Plugins',description:'Installed ap
 const sections:Section[]=[...settingsGroups,extensions];
 const symbols:Record<string,Icon>={
   ...Object.fromEntries(settingOptions.map(o=>[o.key,o.icon])),
-  preferredSpeed:'speedometer-outline',rideWeather:'partly-sunny-outline',autoBluetoothRecording:'bluetooth-outline',
+  account:'id-card-outline',lastBattery:'battery-half-outline',preferredSpeed:'speedometer-outline',rideWeather:'partly-sunny-outline',autoBluetoothRecording:'bluetooth-outline',
   localNotifications:'notifications-outline',groupPins:'location-outline',groupJoinApproval:'person-add-outline',
   groupVoice:'mic-outline',groupVideo:'videocam-outline',autoReconnect:'repeat-outline',language:'language-outline',
   units:'speedometer-outline',welcome:'sparkles-outline',changelog:'gift-outline',data:'swap-horizontal-outline',
@@ -27,6 +27,10 @@ const symbols:Record<string,Icon>={
 
 function open(section:string,setting?:string) {
   Keyboard.dismiss();
+  if (section === 'xcenter-id') {
+    router.push('/settings/xcenter-id');
+    return;
+  }
   router.push({pathname:'/settings/[section]',params:setting?{section,setting}:{section}});
 }
 
@@ -54,7 +58,9 @@ function Result({entry,separated}:{entry:SettingsEntry;separated:boolean}) {
 
 // The account overview, updates and developer entry never need to rerender
 // for a search keystroke. Keep the field mounted while browsing or filtering.
-export default function SettingsDirectory({showPlugins}:{showPlugins:boolean}) {
+export default function SettingsDirectory({showPlugins,overview,onSearchStart,children}:{
+  showPlugins: boolean; overview: React.ReactNode; onSearchStart: () => void; children: React.ReactNode;
+}) {
   const {language}=useLanguage();
   const p=usePalette();
   const input=useRef<TextInput>(null);
@@ -62,13 +68,21 @@ export default function SettingsDirectory({showPlugins}:{showPlugins:boolean}) {
   const [focused,setFocused]=useState(false);
   const search=useMemo(()=>createSettingsSearch(text=>t(text,language),showPlugins),[language,showPlugins]);
   const filtered=useMemo(()=>search(query),[query,search]);
+  const searching=!!query.trim();
   const clear=()=>{setQuery('');input.current?.focus();};
+  const change=(value:string)=>{
+    if(!searching && value.trim())onSearchStart();
+    setQuery(value);
+  };
+  // Preserve account state, update requests and focus. Only the search results
+  // belong in the short area between the keyboard and the navigation header.
   return <>
+    <View style={searching && s.hidden}>{overview}</View>
     <View {...motionProps('directory-field')} style={[s.search,{backgroundColor:p.card,borderColor:focused?p.accent:'transparent'}]}>
-      <Ionicons name="search" size={20} color={p.muted}/>
+      <Ionicons aria-hidden name="search" size={20} color={p.muted}/>
       <TextInput {...motionProps('directory-search')} ref={input} role="searchbox" accessibilityLabel={t('Search settings')}
         placeholder={t('Search settings')} placeholderTextColor={p.muted} returnKeyType="search"
-        autoCapitalize="none" autoCorrect={false} value={query} onChangeText={setQuery}
+        autoCapitalize="none" autoCorrect={false} value={query} onChangeText={change}
         onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onKeyPress={e=>{
           if(e.nativeEvent.key==='Escape'){if(query)clear();else input.current?.blur();}
         }}
@@ -79,9 +93,13 @@ export default function SettingsDirectory({showPlugins}:{showPlugins:boolean}) {
         <Ionicons name="close-circle" size={19} color={p.muted}/>
       </Pressable>}
     </View>
-    {!query.trim()?<Browse showPlugins={showPlugins}/>:filtered.length?
+    {!searching?<Browse showPlugins={showPlugins}/>:filtered.length?
       <RowGroup>{filtered.map((entry,i)=><Result key={entry.id} entry={entry} separated={i>0}/>)}</RowGroup>:
-      <Text accessibilityLiveRegion="polite" style={[s.empty,{color:p.muted}]}>No settings found.</Text>}
+      <View style={s.empty}>
+        <Ionicons aria-hidden name="search-outline" size={30} color={p.muted} />
+        <Text accessibilityLiveRegion="polite" style={{textAlign:'center',color:p.muted,fontSize:16,fontWeight:'600'}}>No settings found.</Text>
+      </View>}
+    <View style={searching ? s.hidden : s.footer}>{children}</View>
   </>;
 }
 
@@ -89,5 +107,7 @@ const s=StyleSheet.create({
   search:{flexDirection:'row',alignItems:'center',paddingStart:13,gap:8,borderRadius:15,borderWidth:1},
   input:{flex:1,minWidth:0,minHeight:44,fontSize:16,paddingVertical:9,paddingHorizontal:0},
   clear:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
-  empty:{textAlign:'center',fontSize:15,paddingVertical:12},
+  empty:{alignItems:'center',gap:10,paddingVertical:28},
+  hidden:{display:'none'},
+  footer:{gap:20},
 });

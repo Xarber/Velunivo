@@ -101,3 +101,7 @@ Recorded ride previews include a localized date to distinguish repeated trips. B
 ### Scrolling choices and analytics
 
 A scrolling set of options offers an extra paging control only if the labels exceed the available width. It exposes the first partially hidden option and returns to the beginning at the end. Moving the view never selects a different time range or series. Selecting a label reveals only the part that was off screen. Keyboard arrows, Home and End select options, and Reduce Motion disables animated scrolling. The analytics overview and insight screens use shared icon and value rows. Report values keep their original precision and use the selected language’s number formatting.
+
+### Settings search
+
+Settings keeps X-Center ID at the top when browsing. A non-empty search moves results up to the field, temporarily hiding the overview, installation, update and version surfaces without unmounting them. Clearing restores those surfaces and the grouped list. Search supports the X-Center ID details page and remembered charge in Recording & battery. A single result opens with the keyboard Search / Enter key. `scripts/test-interface.mjs` checks the field, hiding and restoring unrelated content and the two return paths.

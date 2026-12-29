@@ -26,6 +26,9 @@ test('settings sections and detailed options stay discoverable in every language
     for(const group of settingsGroups)assert.equal(search(tr(group.title))[0]?.section,group.id,lang+': '+group.title);
     assert.equal(search('plugin').length,0);
     assert.equal(search('dual')[0].anchor,'preferredSpeed');
+    assert.equal(search('xcenter sync')[0].section,'xcenter-id');
+    assert.equal(search('ultima batteria')[0].anchor,'battery');
+    assert.equal(search('last charge')[0].section,'recording');
     assert.equal(search('background gps')[0].anchor,'backgroundNavigation');
     assert.ok(search('  VÉLÓCITA   ').some(s=>s.anchor==='preferredSpeed'));
     if(lang==='it')assert.equal(search('velocità')[0].id,'ble-speed');
