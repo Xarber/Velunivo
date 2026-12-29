@@ -357,11 +357,16 @@ jobs:
           path: ${{ env.CCACHE_DIR }}
           key: ios-ccache-${{ runner.arch }}-${{ env.XCODE_CACHE_ID }}-${{ github.sha }}
           restore-keys: ios-ccache-${{ runner.arch }}-${{ env.XCODE_CACHE_ID }}-
+      - name: Prepare optional C++ cache on Apple Silicon
+        if: runner.arch == 'ARM64'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: command -v ccache >/dev/null || brew install ccache
       - name: Enable C++ cache when available on the runner
         run: |
-          if ! command -v ccache >/dev/null; then
-            brew install ccache || true
-          fi
           if command -v ccache >/dev/null; then
             echo 'VELUNIVO_CCACHE=1' >> "$GITHUB_ENV"
           else
@@ -490,11 +495,16 @@ jobs:
           path: ${{ env.CCACHE_DIR }}
           key: simulator-ccache-${{ runner.arch }}-${{ env.XCODE_CACHE_ID }}-${{ github.sha }}
           restore-keys: simulator-ccache-${{ runner.arch }}-${{ env.XCODE_CACHE_ID }}-
+      - name: Prepare optional C++ cache on Apple Silicon
+        if: runner.arch == 'ARM64'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: command -v ccache >/dev/null || brew install ccache
       - name: Enable C++ cache when available on the runner
         run: |
-          if ! command -v ccache >/dev/null; then
-            brew install ccache || true
-          fi
           if command -v ccache >/dev/null; then
             echo 'VELUNIVO_CCACHE=1' >> "$GITHUB_ENV"
           else

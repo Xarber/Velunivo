@@ -136,3 +136,26 @@ test('Android prepares the pinned NDK once, retries damaged downloads, and stops
  assert.equal(trial(1).match(/request/g).length,2);
  assert.throws(()=>trial(4),/after three attempts/);
 });
+
+test('optional native cache setup cannot consume the Intel recovery jobs',t=>{
+ const flow=YAML.parse(readFileSync('.github/workflows/release.yml','utf8'));
+ const base=mkdtempSync(join(tmpdir(),'velunivo-ccache-'));
+ t.after(()=>rmSync(base,{recursive:true,force:true}));
+ const file=join(base,'env');
+ for(const id of ['ios','ios-simulator']){
+   const steps=flow.jobs[id].steps;
+   const install=steps.filter(step=>step.run?.includes('brew install ccache'));
+   assert.equal(install.length,1);
+   assert.equal(install[0].if,"runner.arch == 'ARM64'");
+   assert.equal(install[0]['continue-on-error'],true);
+   assert.equal(install[0]['timeout-minutes'],2);
+   const probe=steps[steps.indexOf(install[0])+1];
+   assert.ok(!probe.if&&!probe['continue-on-error']);
+   for(const installed of [false,true]){
+     writeFileSync(file,'');
+     const code=(installed?'function ccache(){ return 0; }\n':'')+'PATH=/nonexistent\n'+probe.run;
+     execFileSync('bash',['-eu','-c',code],{env:{...process.env,GITHUB_ENV:file}});
+     assert.equal(readFileSync(file,'utf8').trim(),installed?'VELUNIVO_CCACHE=1':'');
+   }
+ }
+});
