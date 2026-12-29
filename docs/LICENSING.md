@@ -10,7 +10,7 @@ This adoption is not a complete dependency or asset license audit. The lockfile 
 
 ## Offline notices and supplementary icons
 
-Settings → General → Open source links to the build's exact Git revision when supplied by CI. It also lets a reader expand the app license and the notices retained here. The data loads on that screen only on web and ships with native. This is a selection of notices, not a complete bill of materials. Run `node scripts/software-notices.mjs` after changing those originals. `tests/ride-symbols.test.mjs` compares the generated file with them.
+Settings → General → Open source links to the build's exact Git revision when supplied by CI. The browser link opens in its own tab and keeps the app in place. The row passes one flat style to Expo Router's link slot, which merges styles as objects. Confirm the final anchor, target and notice disclosure in `scripts/test-interface.mjs` after changing this row. It also lets a reader expand the app license and the notices retained here. The data loads on that screen only on web and ships with native. This is a selection of notices, not a complete bill of materials. Run `node scripts/software-notices.mjs` after changing those originals. `tests/ride-symbols.test.mjs` compares the generated file with them.
 
 RideSymbol uses 20 unmodified Material Design Icons vector paths from [Pictogrammers](https://pictogrammers.com/docs/general/license/), distributed with [their license](licenses/Pictogrammers.txt) and the [Apache 2.0 text](licenses/Apache-2.0.txt). Only the path strings and their Velunivo lookup names are embedded. This keeps the separate icon font and thousands of unrelated names out of the route planner, call controls and first weather render.
 

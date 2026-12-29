@@ -129,6 +129,8 @@ async function check(theme,reducedMotion){
     await row('Open source').click();
     const repoLink=page.getByRole('link',{name:'View source on GitHub'});
     await repoLink.waitFor();
+    assert.equal(await repoLink.getAttribute('target'),'_blank');
+    assert.equal(await repoLink.getAttribute('rel'),'noopener noreferrer');
     assert.match(await repoLink.getAttribute('href'),/^https:\/\/github\.com\/Xarber\/Velunivo(?:\/tree\/[a-f0-9]{40})?$/);
     const icons=page.getByRole('button',{name:/^Material Design Icons 7\.4\.47/});
     await icons.click();
