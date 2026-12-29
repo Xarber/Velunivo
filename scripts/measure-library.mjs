@@ -127,8 +127,9 @@ async function run(iteration) {
       await page.getByRole('radio',{name:'Overview',exact:true}).waitFor();
     });
     if (!observeOnly) {
-      await page.getByText('13:20', {exact:true}).first().waitFor();
-      await page.getByText('3.9 km', {exact:true}).first().waitFor();
+      // The stack keeps the list mounted under the report. Require both visible readouts.
+      await page.getByText('13:20', {exact:true}).filter({visible:true}).first().waitFor();
+      await page.getByText('3.9 km', {exact:true}).filter({visible:true}).first().waitFor();
     }
     const back=await measure('return',async()=>{
       await button('Back').first().click();
