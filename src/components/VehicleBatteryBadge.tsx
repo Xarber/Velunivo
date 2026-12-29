@@ -7,7 +7,7 @@ import {BridgeSnapshot} from '../bluetooth/types';
 import React from 'react';
 import {View} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {useBluetoothVehicle, useBluetoothPreferences} from '../bluetooth/react';
+import {useBluetoothDisplay, useBluetoothPreferences} from '../bluetooth/react';
 import {dashboardReading, canPairVehicle} from '../bluetooth/policy';
 import {retainedReading} from '../bluetooth/telemetry';
 import {metricVisible} from '../bluetooth/preferences';
@@ -24,7 +24,7 @@ export default function VehicleBatteryBadge({
   snapshot?: BridgeSnapshot;
 }) {
   const p = usePalette(),
-    live = useBluetoothVehicle(vehicleId),
+    live = useBluetoothDisplay(vehicleId, !recorded && 'battery'),
     snapshot = recorded || live,
     {preferences} = useBluetoothPreferences();
   const retained =

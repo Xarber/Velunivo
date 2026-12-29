@@ -3,11 +3,12 @@ import {diagnostic} from '../core/diagnosticEvents';
 import {startLiveElectrical} from '../services/liveElectrical';
 import {startBatteryMemory} from '../services/lastBattery';
 import {recordSettingEdits} from '../services/syncSettings';
-import React,{createContext,useContext,useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import React,{createContext,useContext,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {AppState} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useStore} from '../services/store';
 import {canPairVehicle} from './policy';
+import {displaySnapshot,type DisplayInterest} from './displaySnapshot';
 import {vehicleType} from './types';
 import {bluetoothBridge,proximityWake} from './service';
 import {BluetoothPreferences,defaultBluetoothPreferences,restoreBluetoothPreferences,setBluetoothPreferencesSnapshot} from './preferences';
@@ -46,3 +47,9 @@ export const useBluetoothPreferences=()=>useContext(Context);
 export function useBluetoothVehicle(vehicleId:string,active=false){const {ready}=useBluetoothPreferences();useEffect(()=>{if(active && ready)return bluetoothBridge.acquire(vehicleId);},[vehicleId,active,ready]);return useSyncExternalStore(bluetoothBridge.subscribe,bluetoothBridge.getSnapshot,bluetoothBridge.getSnapshot);}
 /** A ride owns a lease, not a per-screen connection. It need not rerender on every packet. */
 export function useBluetoothLease(vehicleId:string,active:boolean){const {ready}=useBluetoothPreferences();useEffect(()=>{if(active && ready){return bluetoothBridge.acquire(vehicleId);}},[vehicleId,active,ready]);}
+
+const noDisplaySubscription = () => () => {};
+export function useBluetoothDisplay(vehicleId: string, interest: DisplayInterest) {
+  const snapshot = useMemo(() => displaySnapshot(bluetoothBridge.getSnapshot, vehicleId, interest), [vehicleId, interest]);
+  return useSyncExternalStore(interest ? bluetoothBridge.subscribe : noDisplaySubscription, snapshot, snapshot);
+}

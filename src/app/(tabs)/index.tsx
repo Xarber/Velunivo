@@ -75,7 +75,7 @@ import RideDashboard from '../../components/RideDashboard';
 import { useHeading } from '../../services/useHeading';
 import FrequentRides from '../../components/FrequentRides';
 import VehicleSelector from '../../components/VehicleSelector';
-import {useBluetoothLease,useBluetoothPreferences,useBluetoothVehicle} from '../../bluetooth/react';
+import {useBluetoothLease,useBluetoothPreferences,useBluetoothDisplay} from '../../bluetooth/react';
 import {routeEnergyLabel} from '../../core/energy';
 import ScheduleControl from '../../components/ScheduleControl';
 import { scheduleSummary } from '../../core/schedule';
@@ -210,13 +210,16 @@ export default function Explore() {
     return { top: active ? 145 : 115, bottom: bottomObstruction + (active ? 205 : Math.min((visiblePanelHeight ?? 176) + 25, controlsHeight * .5)), left: 24, right: 70 };
   }, [insets.top,insets.bottom,insets.left,insets.right,width,wide,sheet.mapLeft, active, picking, visiblePanelHeight, controlsHeight, bottomObstruction]);
   const followPadding = useMemo(() => ({ ...fitPadding, top: fitPadding.top + (landscape?0:Math.max(0, (mapHeight - fitPadding.top - fitPadding.bottom) * .42)) }), [fitPadding, mapHeight,landscape]);
-  const eta = selected ? estimate(selected, profile, active && g && !g.offRoute ? g.along : 0) : null;
+  const along = active && g && !g.offRoute ? g.along : 0;
+  const eta = useMemo(() => selected ? estimate(selected, profile, along) : null, [selected, profile, along]);
+  const energyLabel = useMemo(() => selected && eta ? routeEnergyLabel(selected, profile, along) : null, [selected, profile, along, eta]);
   useGroupActivity(active,async()=>{if(await recorder.finish()===false)return false;ride.stop();lockVehicle(false);return true;});
   const groupRide=useRideGroup(active,mapPosition??null,selected,mapFix?.timestamp);
-  const bluetoothSnapshot=useBluetoothVehicle(profile.id);
+  const activityEnabled = active && !g?.arrived && navigationOptions.liveActivities;
+  const bluetoothSnapshot = useBluetoothDisplay(profile.id, activityEnabled && Platform.OS !== 'web' && 'activity');
   const sharingPresence=useSyncExternalStore(subscribeHostPresence,getHostPresence,getHostPresence);
   const activityProps = useMemo<import('../../core/liveActivity').NavigationActivity>(()=>({...(ride.mode==='gps'?profileActivityFields(profile.id,now):{}),...activityExtras(bluetoothSnapshot,bluetoothPreferences,profile.id,sharingPresence,now),...(groupRide.code?{groupCount:groupRide.snapshot?.members.length}:{}),updatedAt:ride.mode==='simulation'?now:ride.fix?.timestamp,turn:(ride.mode === 'simulation' ? 'Simulation · ' : '') + (g?.offRoute ? 'Off route · stop safely to replan' : g?.next?.text || 'Follow the route'),symbol:g?.next?.sign === 4 || g?.next?.sign===5 ? 'flag.fill' : g?.next?.sign && g.next.sign < 0 ? 'arrow.turn.up.left' : g?.next?.sign && g.next.sign > 0 ? 'arrow.turn.up.right' : 'arrow.up',distance:g?.maneuverMeters === undefined ? '—' : maneuverDistance(g.maneuverMeters,navigationOptions.unit),arrival:eta ? arrivalTime(eta.seconds,now) : '—',minutes:eta ? minutes(eta.seconds) : '—',remaining:eta ? distanceLeft(eta.meters,navigationOptions.unit) : '—'}),[g,eta,now,navigationOptions.unit,ride.mode,bluetoothSnapshot,bluetoothPreferences,profile.id,sharingPresence,ride.fix?.timestamp,groupRide.code,groupRide.snapshot]);
-  const activity = useNavigationActivity(active && !g?.arrived && navigationOptions.liveActivities, activityProps);
+  const activity = useNavigationActivity(activityEnabled, activityProps);
   const run = async (task: () => Promise<unknown>) => { try { await task(); } catch (e) { setNotice(e instanceof Error ? e.message : String(e)); } };
   async function plan(journey?: Journey) {
     const request = ++planRequest.current;explorationRequest.current++;explorationCache.current.clear();explorationAttempts.current.clear();setExploring(false); setError(''); setExternalJourney(null); setBusy(true);
@@ -377,7 +380,7 @@ export default function Explore() {
         <View style={{flexDirection:stackActions?'column':'row',alignItems:'stretch',gap:10}}><View style={stackActions?undefined:{flex:1}}><Button fillRow={!stackActions} loading={busy} disabled={locating||exploring} title={t(active ? 'Ride controls' : busy ? 'Plan a ride' : selected ? 'Start ride' : 'Plan a ride')} icon={active || selected ? 'navigate' : 'search'} onPress={() => active ? setPanelOpen(true) : selected ? beginRide() : openPlanner()} /></View>{!active && !selected && !endPoint && !end.trim() && <View style={stackActions?undefined:{flex:1}}><Button fillRow={!stackActions} title={t("Record trip")} secondary icon="radio-button-on-outline" disabled={vehicleLocked || busy} onPress={()=>router.push('/offline/record-trip')}/></View>}</View></MotionView></SummaryArea> : <ScrollView {...phoneForm} onContentSizeChange={(_,h)=>setPanelContentHeight(h)} {...motionProps('content')} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 14, paddingBottom: 16 }}>
       {active ? <View style={[styles.card, { backgroundColor: panelP.card }]}>
         <RideDashboard etaOnly simulation={ride.mode === 'simulation'} profile={profile} route={selected} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit} />
-        <Text style={{ color: panelP.muted, fontSize: 12 }}>{profile.name} · Cap {displaySpeed(Math.min(profile.maxSpeed, profile.ridingLimit), navigationOptions.unit).toFixed(0)} {navigationOptions.unit === 'mi' ? 'mph' : 'km/h'} · {eta ? routeEnergyLabel(selected!, profile,active&&g&&!g.offRoute?g.along:0) : 'Range unknown'}</Text>
+        <Text style={{ color: panelP.muted, fontSize: 12 }}>{profile.name} · Cap {displaySpeed(Math.min(profile.maxSpeed, profile.ridingLimit), navigationOptions.unit).toFixed(0)} {navigationOptions.unit === 'mi' ? 'mph' : 'km/h'} · {energyLabel ?? 'Range unknown'}</Text>
         <Text style={{ color: panelP.muted, fontSize: 11 }}>{headingSource}{active && navigationOptions.compass && !compassFresh ? ` · ${compass.status}` : ''}{!precise ? ' · Waiting for a precise GPS fix' : ''}</Text>
 
         {ride.mode==='gps'&&<ShfwRideControls vehicleId={profile.id}/>}<PluginCards slot="ride"/><RideBookmarkButton fix={ride.fix} onBookmark={recorder.bookmark}/><VehicleTelemetryPanel timestamp={now} rideFix={ride.fix} simulation={ride.mode==='simulation'} vehicleId={profile.id} meters={recorder.record?.meters}/>

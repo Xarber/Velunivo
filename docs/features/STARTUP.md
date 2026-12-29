@@ -68,3 +68,9 @@ The route planner separates its fields from the two actions. It keeps both actio
 
 
 On wide home maps the camera reserves the actual width of the ride card and horizontal safe areas. Its two actions stretch to the height of the taller label at larger Dynamic Type sizes. The wordmark and the 2D/3D glyph keep a bounded size within their existing controls and have independent accessible names. Body text and action labels can continue to scale. This camera adjustment is for planning and the home map. Ride guidance retains its own offsets.
+
+### Ride display workload
+
+The home screen listens for the complete Bluetooth snapshot for an active native navigation activity, including controller shortcuts. Small speed and battery views use `src/bluetooth/displaySnapshot.ts` to subscribe just to their respective readings, connection and source. Reading timestamps still invalidate the display so a new identical value refreshes a stale label. Replay uses its archived readings. The bridge, recorder and safety checks continue to consume live data independently.
+
+The route picker calculates terrain and return costs per vehicle and route. `batteryReserve` applies the current charge and reserve against those costs on subsequent renders. A changed route, return trip or vehicle invalidates that work. The charge must be a percentage from the selected vehicle to qualify as a live measurement. `tests/ride-display-work.test.ts` checks identity across 10,000 unrelated packets, value freshness, disconnects, charge bounds and route geometry access.

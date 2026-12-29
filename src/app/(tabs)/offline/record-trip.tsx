@@ -27,7 +27,7 @@ import {publicError} from '../../../core/publicErrors';
 import {t} from '../../../i18n/core';
 import Text from '../../../components/LocalizedText';
 import VehicleBatteryBadge from '../../../components/VehicleBatteryBadge';
-import {useBluetoothLease,useBluetoothVehicle,useBluetoothPreferences} from '../../../bluetooth/react';
+import {useBluetoothLease,useBluetoothDisplay,useBluetoothPreferences} from '../../../bluetooth/react';
 import ShfwRideControls from '../../../components/ShfwRideControls';
 import VehicleTelemetryPanel from '../../../components/VehicleTelemetryPanel';
 import {rideSpeeds} from '../../../core/rideSpeed';
@@ -82,7 +82,7 @@ export default function RecordTrip(){
   useRememberMapPosition(position);
   useM365RideControls(manualActive,profile.id,localLocation.fix);
   useBluetoothLease(profile.id,active);
-  const bluetooth=useBluetoothVehicle(profile.id),{preferences:bluetoothPreferences}=useBluetoothPreferences();
+  const bluetooth=useBluetoothDisplay(profile.id,active&&'speed'),{preferences:bluetoothPreferences}=useBluetoothPreferences();
   const speeds=rideSpeeds(n,bluetoothPreferences,profile.id,fix,active?bluetooth:undefined,now);
   const currentSpeed=speeds.primary?.kmh??null;
   useGroupActivity(manualActive,async()=>{if(await recorder.finish()===false)return false;leaving.current=true;setActive(false);lockVehicle(false);return true;});
