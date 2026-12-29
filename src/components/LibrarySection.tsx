@@ -15,6 +15,7 @@ import {View, SectionList, Platform, ActivityIndicator, Alert, Modal, KeyboardAv
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import RideInsights from '../components/RideInsights';
+import {usePreviewWindow,PreviewRow} from './PreviewWindow';
 import LibraryTrip from './LibraryTrip';
 import {useCollection,useRideSummaries} from '../services/useCollection';
 import {loadSavedRoutes,subscribeRoutes} from '../services/routeLibrary';
@@ -29,6 +30,7 @@ import { downloadStyle } from '../services/mapSettings';
 import EndpointPicker from './EndpointPicker';
 import type {SavedPlace} from '../core/places';
 export default function Library({ section }: { section: string }) {
+  const previewsInView=usePreviewWindow();
   const {preferences:bluetoothPreferences}=useBluetoothPreferences();
   const offlineEnabled=!!downloadStyle();
   const p = usePalette(), { save, ready, vehicleLocked, selected, select, setRoutes, remove, profile, navigationOptions, places, addPlace, deletePlace, renamePlace, requestJourney } = useStore();
@@ -84,11 +86,12 @@ export default function Library({ section }: { section: string }) {
     </View>;
   }
   return <SafeAreaView edges={['top','left','right']} style={{flex:1,backgroundColor:p.bg}}>
-    <SectionList<Route|RecordedRide|SavedPlace> {...phoneForm}
+    <SectionList<Route|RecordedRide|SavedPlace> {...phoneForm} {...previewsInView.props}
       sections={section==='routes'?[{data:saved}]:section==='rides'?[{data:history}]:section==='places'?[{data:places}]:[]}
       stickySectionHeadersEnabled={false} initialNumToRender={section==='places'?6:2}
       maxToRenderPerBatch={section==='places'?6:2} windowSize={3}
-      keyExtractor={item=>item.id} renderItem={({item})=>'address' in item?placeCard(item):tripCard(item)}
+      keyExtractor={item=>item.id} renderItem={({item,index})=>'address' in item?placeCard(item):
+        <PreviewRow rows={previewsInView.rows} index={index}>{tripCard(item)}</PreviewRow>}
       contentContainerStyle={{padding:16,width:'100%',maxWidth:720,alignSelf:'center',paddingBottom:110}}
       ListHeaderComponent={<View style={{gap:14,marginBottom:18}}>
         <View style={{flexDirection:'row',gap:12,alignItems:'center'}}>

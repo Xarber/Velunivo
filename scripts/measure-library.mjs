@@ -41,7 +41,8 @@ async function run(iteration) {
     await page.waitForTimeout(420);
     const record = await page.evaluate(() => ({
       ...window.libraryTrial,
-      visibleMaps: document.querySelectorAll('.velunivo-preview canvas').length,
+      visibleMaps: document.querySelectorAll('.velunivo-preview canvas,.velunivo-thumbnail').length,
+      snapshots: document.querySelectorAll('.velunivo-thumbnail[style*="opacity: 1"]').length,
       cards: document.querySelectorAll('[aria-label^="Details · "]').length,
       overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     }));
@@ -92,10 +93,31 @@ async function run(iteration) {
       await heading.waitFor();
       await page.getByRole('button',{name:/Replay$/}).first().waitFor();
     });
+    if (!observeOnly) {
+      // Prove actual provider rendering and legal links. Do not satisfy a
+      // renderer-count limit with a blank rectangle or only a polyline.
+      const credit=page.locator('summary[aria-label="Map credits"]').first();
+      await credit.waitFor({timeout:18000});
+      await credit.click();
+      const links=page.locator('details[open] [href^="http"]');
+      await links.first().waitFor({timeout:3000});
+      assert.ok(await links.count()>0);
+      await page.keyboard.press('Escape');
+      await links.first().waitFor({state:'hidden',timeout:3000});
+      const image=await page.locator('.velunivo-thumbnail').first().evaluate(canvas=>{
+        const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+        const colors=new Set();
+        for(let i=0;i<data.length;i+=40) if(data[i+3])colors.add(data[i]*65536+data[i+1]*256+data[i+2]);
+        return {width:canvas.width,colors:colors.size};
+      });
+      assert.ok(image.width>=100 && image.colors>8,'Visible map contains actual basemap pixels');
+      if(output && iteration===1)await page.screenshot({path:join(output,'credits-closed.png')});
+    }
     const rides=await measure('rides',async()=>{
       await heading.click();
       await firstTrip.waitFor();
     });
+    if (!observeOnly) await page.locator('summary[aria-label="Map credits"]').first().waitFor({timeout:18000});
     const overview=await measure('report',async()=>{
       await firstTrip.click();
       await page.getByRole('radio',{name:'Overview',exact:true}).waitFor();
@@ -104,7 +126,7 @@ async function run(iteration) {
       await button('Back').first().click();
       await firstTrip.waitFor();
     });
-    await measure('scroll',async()=>{
+    const scroll=await measure('scroll',async()=>{
       await firstTrip.evaluate(el=>{
         let view=el.parentElement;
         while(view && !/(scroll|auto)/.test(getComputedStyle(view).overflowY))view=view.parentElement;
@@ -114,6 +136,10 @@ async function run(iteration) {
       await page.waitForFunction(()=>Array.from(document.querySelectorAll('[aria-label^="Details · "]'))
         .some(el=>{const box=el.getBoundingClientRect();return box.top>=0 && box.bottom<=innerHeight;}));
     });
+    if(!observeOnly) {
+      await page.waitForFunction(()=>Array.from(document.querySelectorAll('summary[aria-label="Map credits"]'))
+        .some(el=>{const box=el.getBoundingClientRect();return box.height>0 && box.top>=0 && box.bottom<=innerHeight;}));
+    }
     await measure('away',async()=>{
       await page.getByText('Settings',{exact:true}).last().click();
       await page.getByPlaceholder('Search settings').waitFor();
@@ -124,6 +150,7 @@ async function run(iteration) {
       assert.equal(rides.summaries,initial.summaries,'Recorded Rides reused the complete history');
       assert.equal(overview.summaries,initial.summaries,'Analytics avoided another full summary read');
       assert.equal(back.summaries,initial.summaries,'Returning kept the same history');
+      assert.ok(scroll.webgl-initial.webgl<=4,'Reused the small WebGL renderer through the list');
       assert.equal(captures.at(-1).visibleMaps,0,'No preview remains on the Settings tab');
     }
   } catch(error) {

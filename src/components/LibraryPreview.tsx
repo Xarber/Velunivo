@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React,{memo,useMemo} from 'react';
+import React,{memo,useMemo,useRef,useState} from 'react';
 import {Image,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import type {RideMemory} from '../core/memories';
 import type {Coord,Route} from '../core/types';
@@ -9,15 +9,14 @@ import {riderInitials} from '../groups/model';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
 import MapPreviewFrame from './MapPreviewFrame';
-import RideMap from './RideMap';
+import {visibleCards} from '../core/previewWindow';
+import {PreviewColumn} from './PreviewWindow';
 import RoutePreview from './RoutePreview';
 import PressMotion from './PressMotion';
 import {motionProps} from './WebMotion';
 import {usePalette} from './ui';
 
 const previewHeight=124;
-const noRoutes:Route[]=[];
-const padding={left:12,right:12,top:12,bottom:12};
 type Icon=keyof typeof Ionicons.glyphMap;
 type Data={
   name:string;
@@ -40,10 +39,7 @@ export const PreviewMap=memo(function PreviewMap({name,route,place,bounds,track}
   if(!place&&!bounds)return <View style={[s.placeholder,{backgroundColor:p.line}]}>
     <Ionicons name="map-outline" size={30} color={p.muted}/>
   </View>;
-  return <MapPreviewFrame label={name} height={previewHeight}>
-    <RideMap tools="preview" routes={noRoutes} selected={null} startPoint={place} mapBounds={bounds}
-      fitPadding={padding} follow={false}/>
-  </MapPreviewFrame>;
+  return <MapPreviewFrame label={name} height={previewHeight} place={place} bounds={bounds}/>;
 });
 
 export function Faces({riders}:{riders:RideMemory['riders']}){
@@ -89,6 +85,9 @@ export function LibraryPreview({title,count,open,items,width,fontScale,icon}:{
   const p=usePalette();
   const cardWidth=previewCardWidth(width,count,fontScale);
   const all=count>previewCount;
+  const scrollOffset=useRef(0);
+  const [offset,setOffset]=useState(0);
+  const columns=visibleCards(offset,cardWidth,width,previewGap);
   return <View style={{gap:6}}>
     <Pressable {...motionProps('row')} accessibilityRole="button" accessibilityLabel={Platform.OS==='web'&&all?t(title)+' '+t('Show All'):t(title)} onPress={open}
       style={({pressed})=>[s.heading,pressed&&{backgroundColor:p.line}]}>
@@ -98,8 +97,18 @@ export function LibraryPreview({title,count,open,items,width,fontScale,icon}:{
       <Ionicons name="chevron-forward" size={17} color={all?p.accent:p.muted}/>
     </Pressable>
     {cardWidth>0&&<ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled
+      onMomentumScrollEnd={e=>setOffset(e.nativeEvent.contentOffset.x)}
+      scrollEventThrottle={64} onScroll={Platform.OS==='web'?undefined:e=>{
+        const next=e.nativeEvent.contentOffset.x;
+        if(visibleCards(next,cardWidth,width,previewGap)!==visibleCards(scrollOffset.current,cardWidth,width,previewGap)){
+          setOffset(next);
+        }
+        scrollOffset.current=next;
+      }}
       snapToInterval={cardWidth+previewGap} decelerationRate="fast" contentContainerStyle={s.cards}>
-      {items.map(item=><Tile key={item.id} width={cardWidth} item={item}/>)}
+      {items.map((item,i)=><PreviewColumn key={item.id} visible={Platform.OS==='web'||!!(columns&(1<<i))}>
+        <Tile width={cardWidth} item={item}/>
+      </PreviewColumn>)}
       {all&&<PressMotion accessibilityRole="button" accessibilityLabel={t('Show All')+' · '+t(title)} onPress={open}
           style={({pressed})=>[s.tile,s.more,{width:cardWidth,backgroundColor:pressed?p.line:p.card}]}>
         <Ionicons name="arrow-forward" size={32} color={p.accent}/>

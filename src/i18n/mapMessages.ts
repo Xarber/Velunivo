@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 const phrases:Record<string,[it:string,es:string,fr:string,de:string,pt:string]>={
+  'Map credits':['Attribuzioni della mappa','Créditos del mapa','Crédits de la carte','Kartennachweise','Créditos do mapa'],
   'Search':['Cerca','Buscar','Rechercher','Suchen','Pesquisar'],
   'Try again':['Riprova','Volver a intentar','Réessayer','Erneut versuchen','Tentar novamente'],
   'Use satellite map':['Vista satellitare','Vista de satélite','Vue satellite','Satellitenansicht','Vista de satélite'],

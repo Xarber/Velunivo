@@ -3,6 +3,7 @@ import React,{useMemo,useState} from 'react';
 import {FlatList,Platform,StyleSheet,useWindowDimensions,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {router} from 'expo-router';
+import {usePreviewWindow,PreviewRow} from '../../../components/PreviewWindow';
 import {ActionRow,RowGroup} from '../../../components/InsetRows';
 import {LibraryPreview,type PreviewItem} from '../../../components/LibraryPreview';
 import Text from '../../../components/LocalizedText';
@@ -36,6 +37,7 @@ export default function Library(){
   const p=usePalette();
   const {places,ready,vehicleLocked,setRoutes,select,requestJourney,navigationOptions:n}=useStore();
   const {enabled}=useSampleData();
+  const previewsInView=usePreviewWindow();
   const rides=useRideSummaries();
   const routeList=useFocusedResource({routes:[],count:0},loadRoutePreviews,subscribeRoutes,ready);
   const saved=routeList.items.routes;
@@ -100,17 +102,17 @@ export default function Library(){
   }
   const failed=sections.some(s=>availability[s.key].failed);
   return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
-    <FlatList data={groups} keyExtractor={group=>group[0].key} initialNumToRender={2}
+    <FlatList {...previewsInView.props} data={groups} keyExtractor={group=>group[0].key} initialNumToRender={2}
       maxToRenderPerBatch={1} windowSize={3} contentInsetAdjustmentBehavior="never"
       automaticallyAdjustContentInsets={false} contentContainerStyle={s.list}
       ListHeaderComponent={<View onLayout={e=>setWidth(Math.floor(e.nativeEvent.layout.width))}>
         <Text accessibilityRole="header" style={[styles.title,{color:p.text}]}>Library</Text>
       </View>}
       ListFooterComponent={failed?<Text accessibilityRole="alert" style={{color:p.dark?'#FFA79E':'#A12820'}}>Library could not be loaded.</Text>:null}
-      renderItem={({item:group})=>{
+      renderItem={({item:group,index})=>{
         const section=group[0];
-        if(count[section.key])return <LibraryPreview {...{width,fontScale}} title={section.title} icon={section.icon}
-          count={count[section.key]} items={previews(section.key)} open={()=>open(section.key)}/>;
+        if(count[section.key])return <PreviewRow rows={previewsInView.rows} index={index}><LibraryPreview {...{width,fontScale}} title={section.title} icon={section.icon}
+          count={count[section.key]} items={previews(section.key)} open={()=>open(section.key)}/></PreviewRow>;
         return <RowGroup>{group.map(({key,title,icon,hint},index)=>
           <ActionRow key={key} separated={index>0} title={title} icon={icon}
             subtitle={availability[key].loaded&&!availability[key].failed?hint:undefined} onPress={()=>open(key)}/>

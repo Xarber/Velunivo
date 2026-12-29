@@ -5,6 +5,7 @@ import {ActivityIndicator,FlatList,StyleSheet,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Faces,PreviewMap} from '../../../components/LibraryPreview';
 import Text from '../../../components/LocalizedText';
+import {usePreviewWindow,PreviewRow} from '../../../components/PreviewWindow';
 import MemoryReplay from '../../../components/MemoryReplay';
 import MotionView from '../../../components/MotionView';
 import {Button,IconButton,styles,usePalette} from '../../../components/ui';
@@ -28,6 +29,7 @@ function MemoryCollection({id}:{id?:string}){
   const [selected,setSelected]=useState<string|undefined>(id);
   const [deleting,setDeleting]=useState<string>();
   const [error,setError]=useState(false);
+  const previewsInView=usePreviewWindow();
   const memories=useCollection(savedMemories,subscribeMemories);
   const items=useMemo(()=>sample.enabled?[...memories.items,...sampleMemories]:memories.items,
     [memories.items,sample.enabled]);
@@ -42,7 +44,7 @@ function MemoryCollection({id}:{id?:string}){
 
   if(current)return <MemoryReplay key={current.id} memory={current} onBack={()=>setSelected(undefined)}/>;
   return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
-    <FlatList contentContainerStyle={s.list} data={items} keyExtractor={item=>item.id}
+    <FlatList {...previewsInView.props} contentContainerStyle={s.list} data={items} keyExtractor={item=>item.id}
       initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3}
       ListHeaderComponent={<View style={s.header}>
         <IconButton label={t('Back to Library')} icon="chevron-back" onPress={()=>goBack('/offline')}/>
@@ -51,13 +53,13 @@ function MemoryCollection({id}:{id?:string}){
       ListEmptyComponent={memories.failed?<Text accessibilityRole="alert" style={{color:p.text}}>Library could not be loaded.</Text>:
         !memories.loaded?<ActivityIndicator color={p.accent}/>:
         <Text style={{color:p.muted,lineHeight:21}}>Record Memories from an active group ride to keep received call audio, optional video and shared locations.</Text>}
-      renderItem={({item})=>{
+      renderItem={({item,index})=>{
         const track=memoryTrack(item,rides.items);
         const bytes=item.media.reduce((total,m)=>total+m.bytes,0);
         const fake=item.id.startsWith('sample-');
         const open=deleting===item.id;
         return <View style={[styles.card,{backgroundColor:p.card,marginBottom:16,padding:15}]}>
-          {track.length>1&&<PreviewMap name={item.name} track={track}/>}
+          {track.length>1&&<PreviewRow rows={previewsInView.rows} index={index}><PreviewMap name={item.name} track={track}/></PreviewRow>}
           <View style={s.row}>
             {!!item.riders.length && <Faces riders={item.riders}/>}
             <Text style={{fontWeight:'600',color:p.muted,flexShrink:1}}>{fake?'Sample data':new Date(item.startedAt).toLocaleDateString(languageTag())}</Text>

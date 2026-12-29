@@ -188,3 +188,6 @@ export default function BrowserMap({ tools, routes, selected, position, follow, 
       .velunivo-map.velunivo-preview .maplibregl-ctrl-attrib-inner { max-height: 84px; }
       `}</style><div ref={div} className={preview?'velunivo-map velunivo-preview':'velunivo-map'} style={{ position: 'absolute', inset: 0 }} />{error && <Text style={{ position: 'absolute', top: 8, left: 8, right: 8, padding: 8, backgroundColor: '#fff', color: '#536671', fontSize: 12 }}>Map resources unavailable. Route geometry and ETA remain available.</Text>}</View>;
 }
+
+// Keep thumbnail rendering in the same deferred MapLibre bundle.
+export {requestThumbnail} from '../services/webMapThumbnails';

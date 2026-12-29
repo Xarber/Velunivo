@@ -32,7 +32,7 @@ Vehicle creation and sharing use the same bottom action list with safe-area padd
 
 The main Library keeps its section order even when empty. An empty row opens the place editor, route list and GPX importer, recordings, memories or offline options. A section header always opens its collection. Only collections with more than three entries show “Show All” and the fourth action card. Card width uses measured content space (including the current safe area) and font scaling. Whole cards act as buttons.
 
-Ride, memory and download changes refresh independent readers. Multiple events during a read invalidate that result and request just one fresh read. Blur unsubscribes and ignores late completions. A failure keeps other collections and the previous visible data usable. Sample memories never borrow a real trip at the same time. Web previews reserve their final dimensions, then use an intersection observer to mount the map close to the visible area. Leaving a screen releases preview maps on all platforms.
+Ride, memory and download changes refresh independent readers. Multiple events during a read invalidate that result and request just one fresh read. Blur unsubscribes and ignores late completions. A failure keeps other collections and the previous visible data usable. Sample memories never borrow a real trip at the same time. Preview cards reserve their final dimensions. Native lists observe the visible rows and horizontal rails. Web cards use an intersection observer. Both use a simplified version of the saved track while waiting for imagery. See [Library map previews](MAPS.md#library-map-previews).
 
 ### Local display data
 
@@ -52,7 +52,7 @@ On the browser's portrait Explore map, `browserToolbar` uses the sheet's measure
 
 ### Reading ride history
 
-Concurrent readers of the same archive revision reuse a pending summary scan. Each gets its own array and the existing shared immutable records. Any queued write or exclusive edit, live-session change or external ride revision invalidates that in-flight read for later callers. There is no settled-result lifetime. Sync and live-history subscribers still receive every checkpoint. Result-only consumers such as maintenance, battery curves and pace estimates wake for completed rides and edits.
+Concurrent readers of the same archive revision reuse a pending summary scan. Each gets its own array and the existing shared immutable records. Any queued write or exclusive edit, live-session change or external ride revision invalidates that in-flight read for later callers. The storage reader shares only concurrent work. Screens may also reuse a complete and current [presentation snapshot](STARTUP.md) until an edit, external storage event or foreground check invalidates it. Sync and live-history subscribers still receive every checkpoint. Result-only consumers such as maintenance, battery curves and pace estimates wake for completed rides and edits.
 
 The store waits for the selected vehicle and ETA preference before reading samples. In archive order it skips other vehicles and incompatible caps before opening tracks. It stops at 20 qualifying results, using the same speed tolerance as `learnedPace`. A weak cache keyed by the summary object keeps unchanged results while allowing a replacement with the same sample count. Missing or partial sample reads are skipped without being cached. No new fields, telemetry, retention or transfer behavior are required.
 
