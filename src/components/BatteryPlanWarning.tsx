@@ -58,11 +58,11 @@ function BatteryEstimate({route, vehicle}: Trip) {
   const outbound = Math.max(0, plan.needed - plan.returnNeeded);
   const row = (icon: React.ComponentProps<typeof Ionicons>['name'], label: string) => (
     <View style={{flexDirection: 'row', alignItems: 'center', gap: 7}}>
-      <Ionicons aria-hidden name={icon} size={16} color={p.muted} />
-      <Text style={{color: p.muted, fontSize: 12, flexShrink: 1}}>{label}</Text>
+      <Ionicons aria-hidden name={icon} size={18} color={p.accent} />
+      <Text style={{color: p.text, fontSize: 14, flexShrink: 1}}>{label}</Text>
     </View>
   );
-  return <View style={{gap: 7}}>
+  return <View style={{gap: 11}}>
     {custom && !missingTarget && !back && <View style={{flexDirection: 'row', gap: 5, alignItems: 'center'}}>
       <ActivityIndicator size="small" color={p.muted} />
       <Text style={{color: p.muted, fontSize: 12, flexShrink: 1}}>Checking return battery…</Text>

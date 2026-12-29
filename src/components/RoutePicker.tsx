@@ -38,7 +38,7 @@ export function RouteTabs({routes, selected, baseId, profile, unit, disabled, on
           const eta = estimate(candidate, profile);
           const time = minutes(eta.seconds), distance = distanceLeft(eta.meters, unit);
           const color = chosen ? p.accent : p.text;
-          return <Pressable key={route.id} accessibilityRole="tab" accessibilityState={{selected:chosen,disabled}}
+          return <Pressable key={route.id} accessibilityRole="tab" aria-selected={chosen} accessibilityState={{selected:chosen,disabled}}
             accessibilityLabel={`${t(route.name)}, ${time}, ${distance}`} disabled={disabled}
             onPress={()=>{if(!chosen)onSelect(route);}}
             style={({pressed})=>[s.tab,{opacity:pressed || (disabled && !chosen) ? .55 : 1}]}>
@@ -86,7 +86,7 @@ export function RouteActions({ready,exploring,retrying,exploration,start,share,e
     <View style={{flex:1}}><Button title={t('Start ride')} icon="navigate" disabled={!ready||exploring} onPress={start}/></View>
     <IconButton label={t('Share route')} icon="share-outline" disabled={exploring} onPress={share}/>
     <Pressable accessibilityRole="button" accessibilityLabel={t('Exploration route')}
-      accessibilityState={{selected:exploration,disabled:exploring,busy:exploring&&!retrying}}
+      aria-pressed={exploration} accessibilityState={{selected:exploration,disabled:exploring,busy:exploring&&!retrying}}
       disabled={exploring} onPress={()=>explore()}
       style={({pressed})=>[s.control,{backgroundColor:exploration?p.accent:p.line,borderRadius:14,opacity:pressed ? .65 : 1}]}>
       {exploring&&!retrying ? <ActivityIndicator color={p.accent}/> :
