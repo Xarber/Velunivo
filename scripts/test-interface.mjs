@@ -97,6 +97,20 @@ async function check(theme,reducedMotion){
     await selectedVehicle.press('Space');
     await selectedVehicle.waitFor({state:'hidden'});
     assert.equal(await row('Choose ride vehicle').getAttribute('aria-expanded'),'false');
+    // The same station can have distinct entrances with identical labels.
+    const coordinates = [[12.501,41.90],[12.504,41.90]];
+    await page.route(/\/(?:geocode|api\/?)\?q=Station(?:&|$)/,route=>{
+      const results=coordinates.map(coordinate=>({name:'Station',address:'Square',label:'Station, Square',coordinate}));
+      const features=coordinates.map(point=>({geometry:{type:'Point',coordinates:point},properties:{name:'Station',street:'Square'}}));
+      return route.fulfill({json:{results,features}});
+    });
+    const destination=page.getByRole('textbox',{name:'Destination',exact:true});
+    await destination.fill('Station');
+    const choices=page.getByRole('button',{name:/^Station, Square · /});
+    await choices.nth(1).waitFor();
+    assert.equal(new Set(await choices.evaluateAll(rows=>rows.map(el=>el.getAttribute('aria-label')))).size,2);
+    await choices.nth(1).click();
+    assert.equal(await destination.inputValue(),'Station, Square');
     await button('Close planner').click();
 
     await tab('Library');

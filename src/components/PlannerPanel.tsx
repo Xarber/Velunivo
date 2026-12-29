@@ -51,9 +51,20 @@ export default function PlannerPanel({
   // Very short keyboards and large text get one uninterrupted scroll surface.
   const pinned = fontScale <= 1.3 && available >= (editing ? 418 : 340) && buttons + 218 <= available;
   const offset = useRef(0);
+  const beforeKeyboard = useRef<number | null>(null);
   const shortHeader = available < 250 || fontScale > 1.45;
   useLayoutEffect(() => {
-    if (!editing) return;
+    if (!editing) {
+      // A short editor scrolls past the header and the origin to reveal a match.
+      // Reset only that temporary offset, keeping a multi-stop list where the user left it.
+      const y = beforeKeyboard.current;
+      if (y === null) return;
+      beforeKeyboard.current = null;
+      offset.current = y;
+      scroller.current?.scrollTo({y, animated: false});
+      return;
+    }
+    beforeKeyboard.current ??= Math.max(0, offset.current);
     let active = true;
     const frame = requestAnimationFrame(() => {
       const field = focusedPoint.current;

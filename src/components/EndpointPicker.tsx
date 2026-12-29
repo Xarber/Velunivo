@@ -5,18 +5,23 @@ import {parseCoordinate} from '../core/geo';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
 import { useStore } from '../services/store';
+import {addressChoices} from '../core/addressChoices';
 import { searchPlaces } from '../core/places';
 import React, { useRef, useState, useEffect,useCallback } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {Platform,ActivityIndicator,Keyboard, TextInput, View, Pressable} from 'react-native';
+import {Platform,ActivityIndicator,Keyboard, TextInput, View, Pressable, useWindowDimensions} from 'react-native';
 import { Button, IconButton, usePalette, styles } from './ui';
 import { Coord } from '../core/types';
 import { searchAddresses, AddressResult } from '../services/api';
-export default function EndpointPicker({ label, value, onChange, onSelect, onMapsLink, onMap, onLocation, onFocus, showLocation = true, disabled = false, compact = false }: { label: string; value: string; onChange(v: string): void; onSelect(label: string, coordinate: Coord): void; onMap(): void; onMapsLink?(url:string):void; onLocation?(): void; disabled?: boolean; onFocus?(target:TextInput|null): void; showLocation?: boolean; compact?:boolean }) {
+export default function EndpointPicker({ label, value, onChange, onSelect, onMapsLink, onMap, onLocation, onFocus, origin, showLocation = true, disabled = false, compact = false }: { label: string; value: string; onChange(v: string): void; onSelect(label: string, coordinate: Coord): void; onMap(): void; onMapsLink?(url:string):void; origin?:Coord; onLocation?(): void; disabled?: boolean; onFocus?(target:TextInput|null): void; showLocation?: boolean; compact?:boolean }) {
   const resolving=useCoordinateActivity(value);
   let coordinates=false;try{parseCoordinate(value);coordinates=true;}catch{}
-  const { places, addPlace } = useStore();
+  const { places, addPlace, navigationOptions } = useStore();
+  const {width,height,fontScale}=useWindowDimensions();
+  const short=compact && width>height && height<525 && fontScale<=1.3;
   const p = usePalette(), [browsePlaces,setBrowsePlaces]=useState(false), [results, setResults] = useState<AddressResult[]>([]), [focused, setFocused] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const choices=React.useMemo(()=>addressChoices(results,places,origin,navigationOptions.unit),
+    [results,places,origin,navigationOptions.unit]);
   const coordinateBusy=resolving||(coordinates&&busy);
   const savedMatches = focused ? searchPlaces(places, browsePlaces || value === 'Current location' ? '' : value) : [];
   const focusId=useRef(0),blurTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
@@ -34,7 +39,22 @@ export default function EndpointPicker({ label, value, onChange, onSelect, onMap
     {focused && showLocation && onLocation && !results.length && <Button title={t("Use my location")} secondary disabled={disabled} icon="locate" onPress={() => { invalidate(); dismiss(); onLocation(); }} />}
     {savedMatches.length > 0 && <Text style={{color:p.muted,fontSize:12,fontWeight:'700',marginTop:focused&&showLocation&&onLocation?16:8,marginBottom:8}}>SAVED PLACES</Text>}
     {savedMatches.map(r=><Pressable key={r.id} accessibilityRole="button" accessibilityLabel={t(`Choose saved place ${r.name}`)} onPress={()=>{invalidate();dismiss();onSelect(r.name,r.coordinate);}} style={{padding:12,borderRadius:16,backgroundColor:p.card,gap:4}}><Text numberOfLines={1} style={{color:p.text,fontWeight:'700'}}>{r.name}</Text><Text numberOfLines={2} style={{color:p.muted,fontSize:12}}>{r.address}</Text></Pressable>)}
-    {results.map(r => <View key={`${r.label}-${r.coordinate}`} style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:p.card,borderRadius:16,padding:10}}><Pressable accessibilityRole="button" accessibilityLabel={t(r.label)} disabled={disabled} onPress={() => { invalidate(); dismiss(); onSelect(r.label, r.coordinate); }} style={{flex:1,gap:4}}><Text numberOfLines={2} style={{color:p.text,fontWeight:'700',fontSize:16}}>{r.name}</Text><Text style={{color:p.muted,fontSize:12,lineHeight:18}}>{r.address}</Text></Pressable><IconButton label={t(`Save ${r.name} to places`)} icon="bookmark-outline" disabled={places.some(p=>p.address===r.label)} onPress={()=>addPlace({name:r.name,address:r.label,coordinate:r.coordinate})} /></View>)}
+    {choices.map(({key, result:r, saved, hint}) => (
+      <View key={key} style={{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:p.card,
+        borderRadius:16,marginTop:compact?4:0,paddingHorizontal:10,paddingVertical:short?5:9}}>
+        <Pressable accessibilityRole="button" accessibilityLabel={[r.label,hint].filter(Boolean).join(' · ')}
+          disabled={disabled} onPress={() => { invalidate(); dismiss(); onSelect(r.label, r.coordinate); }}
+          style={({pressed})=>({flex:1,minWidth:0,minHeight:44,justifyContent:'center',gap:2,opacity:pressed?0.72:1})}>
+          <Text translate={false} numberOfLines={short?1:2} style={{color:p.text,fontWeight:'700',fontSize:16}}>{r.name}</Text>
+          {!!hint && <Text translate={false} style={{fontWeight:'600',fontSize:12,color:p.accent}}>{hint}</Text>}
+          {r.address!==r.name && <Text translate={false} numberOfLines={short?1:undefined}
+            style={{color:p.muted,fontSize:12,lineHeight:17}}>{r.address}</Text>}
+        </Pressable>
+        <IconButton label={[t(`Save ${r.name} to places`),hint].filter(Boolean).join(' · ')}
+          icon={saved?'bookmark':'bookmark-outline'} disabled={disabled||saved}
+          onPress={()=>addPlace({name:r.name,address:r.label,coordinate:r.coordinate})}/>
+      </View>
+    ))}
     {!!error && <Text accessibilityRole="alert" style={{ color: '#C75A36' }}>{error}</Text>}
   </View>;
 }
