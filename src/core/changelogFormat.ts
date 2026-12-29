@@ -25,6 +25,7 @@ export const featureTitles:Record<string,readonly string[]>={
  '0.1.0':['Your first ride','Plan your journey'],
 };
 const maintenanceNotes:Record<string,string>={
+ '2.11.5':'Quicker startup, lighter Library previews and clearer replay controls.',
  '2.11.4':'A smoother first start, quicker access to saved routes and new Pro 2 battery details.',
  '2.11.3':'Clearer ride cards, easier chart navigation and less waiting on long ride histories.',
  '2.11.2':'A shorter ride planner, faster settings search and trips you can open directly from Library previews.',

@@ -79,3 +79,7 @@ Use the 16 Pro simulator with accessibility-large text and restart the app so th
 ### Replay checks
 
 Run `node scripts/test-replay.mjs <web-origin>` with Playwright available on the module path. Set `CHROME_CHANNEL=chrome` for installed Chrome, `VELUNIVO_CHECK_DIR` for local screenshots and `DARK=1 REDUCE=1` for the dark, reduced-motion run. The independent browser profile seeds local test data including a synthetic silent WebM. It checks Back, horizontal controls, keyboard and pointer seek, simulated visibility change, timed bookmarks, video playback, end and tab departure. `BASELINE=1` is only for observations of earlier versions. For native validation also check actual app suspension and resume, contrast, the platform slider, rotation and the tab or sidebar insets. A browser event does not establish native lifecycle behavior.
+
+### Web language delivery
+
+Run `CHROME_CHANNEL=chrome node scripts/test-web-languages.mjs <web-origin>` with Playwright available as above against an exported build. Use a private test server supporting the production service worker on HTTPS or loopback. The script creates disposable contexts, checks that English does not fetch another dictionary, changes languages with a delayed response, exercises failed and retried loads, and verifies offline switching. Run it alongside first-run and startup probes. A passing script does not check translation quality or native resources.

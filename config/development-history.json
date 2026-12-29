@@ -40,5 +40,11 @@
     "commit": "cdad922e047b50cd5c017bf071aeccc2c62be82a",
     "date": "2026-12-27",
     "run": 52097109412
+  },
+  {
+    "version": "2.11.4",
+    "commit": "862fb90b9eaed58f526b2db70fe18b858933a387",
+    "date": "2026-12-28",
+    "run": 52214883243
   }
 ]

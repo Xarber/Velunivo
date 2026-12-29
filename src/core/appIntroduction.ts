@@ -7,6 +7,16 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. You can ride without an account. Sign in to sync your data across devices.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.11.5',items:[
+  {icon:'rocket-outline',title:'First launch',text:'The map waits until you finish the welcome tour. The web app loads only the language you use.'},
+  {icon:'albums-outline',title:'Library',text:'Map previews load as you scroll. Dates and battery use help you tell similar rides apart.'},
+  {icon:'play-circle-outline',title:'Replay',text:'Scrub through a ride or a memory in either orientation. Playback pauses when you leave.'},
+  {icon:'stats-chart-outline',title:'Ride insights',text:'Ride comparisons reuse saved summaries. An arrow reveals more chart options on small screens.'},
+  {icon:'moon-outline',title:'Explore',text:'The default street map now follows dark mode on Android and the web.'},
+  {icon:'battery-half-outline',title:'Battery planning',text:'Battery and speed readings update without recalculating the entire route.'},
+  {icon:'search-outline',title:'Settings',text:'Search results get more room above the keyboard. You can also search for X-Center ID.'},
+  {icon:'code-slash-outline',title:'Open source',text:'Find the source code and offline license notices in General.'},
+ ]},
  {version:'2.11.4',items:[
   {icon:'location-outline',title:'First launch',text:'Finish or skip the welcome tour before Explore asks for your location.'},
   {icon:'albums-outline',title:'Welcome to Velunivo',text:'Go back a step or check your progress, even in landscape.'},

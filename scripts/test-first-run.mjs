@@ -112,13 +112,13 @@ async function visit(theme, mode) {
         (await page.getByRole('button', {name: /Show full changelog/}).count()) < 35,
         'History should mount a window of release cards'
       );
-      await openVersion('2.11.3').click();
-      await page.waitForURL('**/settings/changelog/2.11.3');
-      await page.getByText('Velunivo 2.11.3', {exact: true}).last().waitFor();
+      await openVersion('2.11.4').click();
+      await page.waitForURL('**/settings/changelog/2.11.4');
+      await page.getByText('Velunivo 2.11.4', {exact: true}).last().waitFor();
       await button('Developer release notes').click();
-      await page.waitForURL('**/settings/changelog/developer/2.11.3');
+      await page.waitForURL('**/settings/changelog/developer/2.11.4');
       await page
-        .getByText(/^cdad922[a-f0-9]{33}$/i)
+        .getByText(/^862fb90[a-f0-9]{33}$/i)
         .first()
         .waitFor();
       await page
