@@ -37,7 +37,8 @@ import TelemetryChart from './TelemetryChart';
 import Text from './LocalizedText';
 import {IconButton, usePalette} from './ui';
 import {languageTag, t} from '../i18n/core';
-import {displaySpeed, distanceLeft} from '../core/rideView';
+import {recordedTime} from '../core/playback';
+import {displaySpeed, distanceLeft, rideDistanceValue} from '../core/rideView';
 function recordedRoute(r: RecordedRide): import('../core/types').Route {
   return {
     id: 'analytics-' + r.id,
@@ -211,6 +212,7 @@ function Report({id}: {id: string}) {
       <RideMetric card key={label} icon={metricIcon(label)} label={label}
         value={formats[digits].format(value)+(unit?(unit==='%'?'':' ')+unit:'')}/>
     ) : null;
+  const tripTime = ride && recordedTime(ride, data?.duration);
   const speedScale = n.unit === 'mi' ? 1 / 1.609344 : 1,
     speedUnit = n.unit === 'mi' ? 'mph' : 'km/h';
   const chart = (
@@ -301,8 +303,8 @@ function Report({id}: {id: string}) {
             {section === 'Overview' && (
               <>
                 <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 10}}>
-                  {metric('Distance', ride.meters / (n.unit === 'mi' ? 1609.344 : 1000), n.unit)}
-                  {metric('Trip time', data.duration / 60, 'min')}
+                  {metric('Distance', rideDistanceValue(ride.meters, n.unit), n.unit)}
+                  {tripTime && <RideMetric card icon={metricIcon('Trip time')} label="Trip time" value={tripTime}/>}
                   {metric('Moving time', data.movingSeconds / 60, 'min')}
                   {metric(
                     'Average moving speed',

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialTransport, transport, replayTime,markerTime} from '../src/core/playback';
+import {initialTransport, transport, replayTime,markerTime,recordedTime} from '../src/core/playback';
 import {replayPanel,replayMapPadding,replayClipWidth} from '../src/core/replayLayout';
+import {distanceLeft,rideDistanceValue} from '../src/core/rideView';
 import type {MemoryLocation,RideMemory} from '../src/core/memories';
 import {readMemoryPoints,memoryTimeline,memoryLocationAt,memoryMediaAt,mediaClock} from '../src/core/memoryReplay';
 
@@ -117,4 +118,18 @@ test('memory time stays anchored to the active roster, independent of corrupt me
   assert.deepEqual(memoryMediaAt(track.media,4700),[]);
   assert.equal(mediaClock(clip,1450),0);
   assert.equal(mediaClock(clip,3100),1);
+});
+
+test('Library, report and replay keep matching distances and elapsed clocks',()=>{
+  const ride={startedAt:1700000000000,endedAt:1700000800000,lastFixAt:1700000798000};
+  assert.equal(recordedTime(ride,798),'13:20');
+  assert.equal(recordedTime({...ride,endedAt:undefined}),'13:18');
+  assert.equal(recordedTime({startedAt:1},3631.8),'1:00:31');
+  assert.equal(recordedTime({startedAt:1}),undefined);
+  assert.equal(recordedTime({startedAt:4,endedAt:1}),undefined);
+  assert.equal(recordedTime({...ride,endedAt:NaN}),undefined);
+  assert.equal(rideDistanceValue(3850,'km'),3.9);
+  assert.equal(distanceLeft(3850,'km'),'3.9 km');
+  assert.equal(rideDistanceValue(3850,'mi'),2.4);
+  assert.equal(distanceLeft(1609.344,'mi'),'1.0 mi');
 });

@@ -4,6 +4,7 @@ import {router} from 'expo-router';
 import React,{memo,useMemo,useState} from 'react';
 import {StyleSheet,View} from 'react-native';
 import {estimate,minutes} from '../core/eta';
+import {recordedTime} from '../core/playback';
 import {libraryBattery} from '../core/libraryPreview';
 import {journeyTitle} from '../core/places';
 import type {RecordedRide} from '../core/recordings';
@@ -60,7 +61,7 @@ export default memo(function LibraryTrip({trip,vehicle,unit,showBattery,locked,o
     id:'preview-'+ride.id,name:ride.name,kind:'track',coordinates:ride.preview,
     steps:[],details:{},source:'gpx',warnings:[],
   }:undefined),[ride,route]);
-  const duration=ride?.endedAt?(ride.endedAt-ride.startedAt)/1000:planned?.seconds;
+  const duration=ride?recordedTime(ride):planned&&planned.seconds>=0?minutes(planned.seconds):undefined;
   const battery=ride?libraryBattery(ride,showBattery):undefined;
   const distance=ride?.meters??planned?.meters;
   return <View style={[s.card,{backgroundColor:p.card}]}>
@@ -96,7 +97,7 @@ export default memo(function LibraryTrip({trip,vehicle,unit,showBattery,locked,o
     {path && path.coordinates.length>1 && <RoutePreview route={path} height={148}/>}
     <View style={s.facts}>
       {distance!==undefined && <Fact icon="navigate-outline" label="Distance" value={distanceLeft(distance,unit)}/>}
-      {duration!==undefined && duration>=0 && <Fact icon="time-outline" label="Duration" value={minutes(duration)}/>}
+      {duration!==undefined && <Fact icon="time-outline" label="Duration" value={duration}/>}
       {battery!==undefined && <Fact icon="battery-half-outline" label="Battery used" value={battery+'%'}/>}
       {!!ride?.groupRiders?.length && <Fact icon="people-outline" label="Group riders" value={String(ride.groupRiders.length)}/>}
     </View>

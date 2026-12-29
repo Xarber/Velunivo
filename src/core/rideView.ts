@@ -20,7 +20,13 @@ export function roadSpeedLimit(route: Route | null, index: number | undefined) {
 }
 export const displaySpeed = (kmh: number, unit: 'km' | 'mi') => unit === 'mi' ? kmh / 1.609344 : kmh;
 export function maneuverDistance(meters: number, unit: 'km' | 'mi') { const d = Math.max(0, meters); if (unit === 'mi') { const miles = d / 1609.344; return miles >= .1 ? `${Number(miles.toFixed(1))} mi` : `${Math.round(d * 3.28084 / 10) * 10} ft`; } return Math.round(d / 10) * 10 >= 1000 ? `${Number((d / 1000).toFixed(1))} km` : `${Math.round(d / 10) * 10} m`; }
-export function distanceLeft(meters: number, unit: 'km' | 'mi') { return `${(meters / 1000 / (unit === 'mi' ? 1.609344 : 1)).toFixed(1)} ${unit === 'mi' ? 'mi' : 'km'}`; }
+/** Round once, before applying platform-specific locale formatting in analytics. */
+export function rideDistanceValue(meters: number, unit: 'km' | 'mi') {
+  return Number((meters / 1000 / (unit === 'mi' ? 1.609344 : 1)).toFixed(1));
+}
+export function distanceLeft(meters: number, unit: 'km' | 'mi') {
+  return `${rideDistanceValue(meters, unit).toFixed(1)} ${unit}`;
+}
 export function arrivalTime(seconds: number, now = Date.now()) {
   const arrival = new Date(now + seconds * 1000), today = new Date(now);
   const time = arrival.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

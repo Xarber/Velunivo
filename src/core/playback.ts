@@ -13,6 +13,13 @@ export function replayTime(milliseconds:number) {
   return (hours?hours+':'+pad(minutes):minutes)+':'+pad(total%60);
 }
 
+/** Completed and interrupted rides use elapsed time, never an ETA rounded up to minutes. */
+export function recordedTime(ride: {startedAt: number; endedAt?: number; lastFixAt?: number}, observedSeconds?: number) {
+  const end = ride.endedAt ?? ride.lastFixAt;
+  const elapsed = end === undefined ? (observedSeconds ?? 0) * 1000 : end - ride.startedAt;
+  return Number.isFinite(elapsed) && elapsed > 0 ? replayTime(elapsed) : undefined;
+}
+
 /** Shared control semantics for all historical tracks. Seeking never starts a paused player. */
 export function transport(state:Transport, event:PlaybackEvent, duration:number):Transport {
   const end=Number.isFinite(duration)?Math.max(0,duration):0;

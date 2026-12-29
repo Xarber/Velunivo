@@ -115,3 +115,7 @@ The shared iOS replay timeline accepts a tap anywhere on the track as well as a 
 ### Scooter settings search
 
 On phones and tablets, searching Settings for Airlock, lock, unlock, walking or proximity opens the same controls used by Vehicles → Scooter controls. Searching for Trusted places opens the saved-place exceptions. Web exposes the places section only. The destination shows the active scooter or lets the rider pick among saved, compatible pairings. Without one it points to Vehicles, disabled during a ride. A choice is local to this screen and never changes the ride vehicle. Pairing removal clears the selection. Simulations and incomplete or mismatched identities are excluded. Search receives no pairing credentials, requests no permissions and never connects or sends a command. The existing controls retain the warning, permission prompts and authenticated session checks.
+
+### Recording clocks and distance
+
+Recorded rides show elapsed time as m:ss or h:mm:ss in recent cards, saved details and the analytics overview. The start and end timestamps take precedence over a last fix or, in older reports, the observed sample duration. Missing and nonpositive intervals have no elapsed label. Route estimates still round up to minutes and moving time still excludes stops. Use the same one-decimal distance before localized report formatting to avoid a different reading at a half step on Hermes.
