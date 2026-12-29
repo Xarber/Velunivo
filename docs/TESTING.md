@@ -83,3 +83,9 @@ Run `node scripts/test-replay.mjs <web-origin>` with Playwright available on the
 ### Web language delivery
 
 Run `CHROME_CHANNEL=chrome node scripts/test-web-languages.mjs <web-origin>` with Playwright available as above against an exported build. Use a private test server supporting the production service worker on HTTPS or loopback. The script creates disposable contexts, checks that English does not fetch another dictionary, changes languages with a delayed response, exercises failed and retried loads, and verifies offline switching. Run it alongside first-run and startup probes. A passing script does not check translation quality or native resources.
+
+### Upgrade an installed web version
+
+Run `CHROME_CHANNEL=chrome node --import tsx scripts/test-web-upgrade.mjs <old-dist> <new-dist> [target-version]` with the same Playwright setup as above. Supply two different complete exports with stamped workers. The target defaults to the package version. Use this check with successive versions and with two deliveries of one version.
+
+The test runs the real web server on a temporary loopback port with account credentials removed. A new guest saves two rides, dismisses onboarding and waits for service worker control. The test switches only its temporary server link, checks for a waiting worker and uses **Update web app** in Settings. It verifies the new script path, the combined checksum of four saved sample blocks, the ride index and release history. Explore must show new notes once on a version change and skip them on a rebuild. A final offline restart must retain both rides and the release acknowledgment. This procedure never changes the hosted site.
