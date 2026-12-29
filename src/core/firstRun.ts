@@ -42,6 +42,15 @@ export function initialIntroduction(
   return !welcomed && !existingData ? 'welcome' : !seen.includes(version) ? 'news' : null;
 }
 
+/**
+ * The automatic, opaque welcome covers the entire home screen. Do not mount
+ * its map until dismissal. News and a manually replayed tour keep the current
+ * map and camera. Restored rides and other destinations do their own loading.
+ */
+export function deferHomeMap(ready: boolean, automatic: IntroductionKind | null, home: boolean, riding: boolean) {
+  return home && !riding && (!ready || automatic === 'welcome');
+}
+
 /** Start with this release. Include at most one highlight for each skipped
  * release while space remains. Never advertise changes absent from the archive. */
 export function announcementItems<T extends {title: string; text: string; icon?: string}>(

@@ -5,6 +5,7 @@ import {
   acknowledgeIntroduction,
   announcementItems,
   initialIntroduction,
+  deferHomeMap,
   launchInfo,
   previewLifecycle,
   releaseKey,
@@ -141,4 +142,14 @@ test('skipped updates group successive highlights for the same feature', () => {
     announcementItems(rows, '4', ['1']).map((x) => x.title),
     ['Fixes', 'Five-day forecast', 'Maps']
   );
+});
+
+test('only defer the initial home map behind a full-screen new-user tour', () => {
+  assert.equal(deferHomeMap(false, null, true, false), true);
+  assert.equal(deferHomeMap(true, 'welcome', true, false), true);
+  assert.equal(deferHomeMap(true, 'news', true, false), false);
+  assert.equal(deferHomeMap(true, null, true, false), false);
+  assert.equal(deferHomeMap(true, 'welcome', true, true), false);
+  assert.equal(deferHomeMap(false, null, false, false), false);
+  assert.equal(deferHomeMap(false, null, true, true), false);
 });

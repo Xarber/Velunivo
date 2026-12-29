@@ -3,6 +3,10 @@ import type {LaunchInfo} from '../core/firstRun';
 
 export const LaunchContext = createContext<LaunchInfo | null>(null);
 export const PreviewContext = createContext(false);
+export const DeferHomeMap = createContext(false);
+export function useDeferredHomeMap() {
+  return useContext(DeferHomeMap);
+}
 export function usePreviewReady() {
   return useContext(PreviewContext);
 }

@@ -10,7 +10,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import {APP_VERSION} from '../core/appVersion';
 import {welcomePages, releaseHighlights, initialIntroduction} from '../core/appIntroduction';
 import {acknowledgeIntroduction, announcementItems, type IntroductionKind} from '../core/firstRun';
-import {LaunchContext, PreviewContext, subscribeIntroduction} from '../services/introduction';
+import {deferHomeMap} from '../core/firstRun';
+import {DeferHomeMap, LaunchContext, PreviewContext, subscribeIntroduction} from '../services/introduction';
 import {useStore} from '../services/store';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
@@ -308,7 +309,9 @@ export default function AppIntroduction({children}: {children: React.ReactNode})
   }
   return (
     <PreviewContext.Provider value={ready && !present && !closing}>
-      {children}
+      <DeferHomeMap.Provider value={deferHomeMap(ready, automatic, home, vehicleLocked)}>
+        {children}
+      </DeferHomeMap.Provider>
       {shown && shown === kind && present && (
         <Modal
           supportedOrientations={['portrait', 'portrait-upside-down', 'landscape-left', 'landscape-right']}

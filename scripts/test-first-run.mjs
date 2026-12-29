@@ -159,6 +159,8 @@ async function visit(theme, mode) {
     assert.equal(await progress.getAttribute('aria-valuenow'), '1');
     assert.equal(await progress.getAttribute('aria-valuetext'), 'Step 1 of 4');
     assert.equal(await requests(), 0);
+    const mainMap = page.locator('.velunivo-map canvas').first();
+    assert.equal(await mainMap.count(), 0, 'no live map behind welcome');
     assert.equal((await flags())[0], 'pending');
     await page.reload({waitUntil: 'domcontentloaded'});
     await skip.waitFor();
@@ -183,9 +185,11 @@ async function visit(theme, mode) {
     await button('Continue').click();
     await capture('finish', button('Let’s ride'));
     assert.equal(await requests(), 0);
+    assert.equal(await mainMap.count(), 0, 'no rendered map while browsing the tour');
     await (mode === 'complete' ? button('Let’s ride') : skip).click();
     await record.waitFor();
     await page.waitForFunction(() => window.geoChecks > 0);
+    await mainMap.waitFor();
     assert.deepEqual(await flags(), ['true', [version]]);
     await page.setViewportSize({width: 393, height: 852});
     await go('/');
@@ -194,6 +198,7 @@ async function visit(theme, mode) {
     await flags({'release-seen-v1': ['2.10.1']});
     await go('/');
     await capture('news', button('Full changelog'));
+    await mainMap.waitFor();
     assert.equal(await requests(), 0);
     assert.deepEqual((await flags())[1], ['2.10.1']);
     await button('Full changelog').click();
