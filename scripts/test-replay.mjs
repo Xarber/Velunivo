@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Disposable guest profile with a single bookmark and an isolated memory.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {seedGuestHistory} from './qa/guest-history.mjs';
+
+const {chromium} = createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE || import.meta.url)('playwright');
+const origin = new URL(process.argv[2] || 'http://127.0.0.1:8082').origin;
+const output = process.env.VELUNIVO_CHECK_DIR;
+const baseline=process.env.BASELINE==='1';
+const browser=await chromium.launch({
+  channel:process.env.CHROME_CHANNEL||undefined,
+  args:['--disable-background-networking','--disk-cache-size=8192000'],
+});
+if(output)await mkdir(output,{recursive:true});
+const context=await browser.newContext({
+  locale:'en-US',viewport:{width:390,height:844},serviceWorkers:'block',
+  colorScheme:process.env.DARK==='1'?'dark':'light',
+  reducedMotion:process.env.REDUCE==='1'?'reduce':'no-preference',
+  permissions:['geolocation'],geolocation:{latitude:45.4642,longitude:9.19,accuracy:7},
+});
+const errors=[];
+const page=await context.newPage();
+page.on('pageerror',e=>errors.push(e.name));
+page.setDefaultTimeout(16000);
+const button=name=>page.getByRole('button',{name,exact:true}).first();
+const capture=async name=>{
+  await page.waitForTimeout(380);
+  if(output)await page.screenshot({path:join(output,name+'.png')});
+};
+async function assertReachable(el){
+  assert.ok(await el.evaluate(node=>{
+    const rect=node.getBoundingClientRect();
+    const center=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+    return rect.width>=43&&rect.height>=43&&rect.left>=0&&rect.right<=innerWidth&&
+      !!center&&node.contains(center);
+  }),'Button obscured, clipped or too small: '+await el.getAttribute('aria-label'));
+}
+async function seed(){
+  await seedGuestHistory(page,origin,2);
+  await page.evaluate(async()=>{
+    // A silent local test clip. No microphone, camera, account or media upload.
+    const canvas=document.createElement('canvas');
+    canvas.width=96;canvas.height=64;
+    const brush=canvas.getContext('2d');
+    const stream=canvas.captureStream(10);
+    const recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+    const recorded=new Promise(resolve=>{recorder.ondataavailable=event=>resolve(event.data);});
+    recorder.start();
+    for(let i=0;i<15;i++){
+      brush.fillStyle=i%2?'#007F6D':'#198979';
+      brush.fillRect(0,0,96,64);
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    recorder.stop();
+    const clip=await recorded;
+    stream.getTracks().forEach(track=>track.stop());
+    if(!clip?.size)throw new Error('Empty test clip');
+    const files=await new Promise((resolve,reject)=>{
+      const open=indexedDB.open('velunivo-memories',1);
+      open.onupgradeneeded=()=>open.result.createObjectStore('chunks',{keyPath:['id','index']});
+      open.onsuccess=()=>resolve(open.result);
+      open.onerror=()=>reject(open.error);
+    });
+    const bytes=await clip.arrayBuffer();
+    const write=files.transaction('chunks','readwrite');
+    write.objectStore('chunks').put({id:'local-clip',index:0,bytes});
+    await new Promise((resolve,reject)=>{write.oncomplete=resolve;write.onabort=()=>reject(write.error);});
+    files.close();
+    const db=await new Promise((resolve,reject)=>{
+      const request=indexedDB.open('velunivo-data');
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error);
+    });
+    const tx=db.transaction('values','readwrite');
+    const data=tx.objectStore('values');
+    const req=data.get('ride-summary-v1:guest-0');
+    req.onsuccess=()=>{
+      const ride=JSON.parse(req.result);
+      const put=(key,value)=>data.put(JSON.stringify(value),key);
+      const startedAt=ride.startedAt;
+      const preview=ride.preview;
+      ride.bookmarks=[{id:'one',name:'Water stop',timestamp:startedAt+120000,coordinate:preview[10]}];
+      put('ride-summary-v1:guest-0',ride);
+      const riders=[{id:'guest-A',name:'Guest A'},{id:'guest-B',name:'Guest B'}];
+      const id='test-visit';
+      const points=preview.flatMap((coordinate,i)=>riders.map((r,j)=>({
+        coordinate:[coordinate[0]+j*.001,coordinate[1]],riderId:r.id,at:startedAt+i*78,
+      })));
+      put('memory-ids-v1',[id]);
+      put('memory-summary-v1:'+id,{schema:1,id,startedAt,endedAt:startedAt+5500,
+        name:'City park',includeVideo:true,ownerId:riders[0].id,preview,locationChunks:1,locations:points.length,riders,
+        media:[{id:'local-clip',mime:'video/webm',riderId:riders[0].id,startedAt,endedAt:startedAt+1500,bytes:bytes.byteLength}]});
+      put('memory-locations-v1:'+id+':0',points);
+    };
+    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
+    db.close();
+  });
+}
+try {
+  await seed();
+  await page.goto(origin+'/?openApp=1',{waitUntil:'domcontentloaded',timeout:45000});
+  await button('Skip tour').click();
+  await button('Record trip').waitFor();
+  await page.getByText('Library',{exact:true}).last().click();
+  await page.getByRole('button',{name:/Replay$/}).first().click();
+  await button('Back to recorded rides').waitFor();
+  await page.getByText('Water stop',{exact:true}).first().waitFor();
+  await capture('record');
+  const range=page.getByRole('slider',{name:'Replay timeline',exact:true});
+  if(!baseline){
+    await assertReachable(button('Back to recorded rides'));
+    await button('Jump to bookmark · Water stop · 2:00').click();
+    assert.equal(await range.inputValue(),'120000');
+    await range.press('ArrowRight');
+    assert.equal(await range.inputValue(),'125000');
+    await range.press('Home');
+    assert.equal(await range.inputValue(),'0');
+    await range.scrollIntoViewIfNeeded();
+    const track=await range.boundingBox();
+    await page.mouse.click(track.x+track.width*.5,track.y+track.height*.5);
+    assert.ok(Math.abs(Number(await range.inputValue())-399000)<10000,'Pointer seek');
+    await range.press('Home');
+  }
+  await button('Replay').click();
+  await button('Pause').waitFor();
+  if(!baseline){
+    await page.waitForFunction(()=>Number(document.querySelector('input[type="range"]').value)>0);
+    // Browser visibility signal is simulated, no physical iOS call is involved.
+    await page.evaluate(()=>{
+      Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await button('Replay').waitFor();
+    const stopped=await range.inputValue();
+    await page.evaluate(()=>{
+      delete document.visibilityState;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(500);
+    assert.equal(await range.inputValue(),stopped);
+  }else await button('Pause').click();
+  await button('Forward 30 seconds').click();
+  await capture('forward');
+  await page.setViewportSize({width:812,height:375});
+  await capture('wide');
+  if(!baseline)await assertReachable(button('Back to recorded rides'));
+  await button('Collapse replay').click();
+  await capture('min');
+  await button('Expand replay').click();
+  await page.setViewportSize({width:320,height:568});
+  await capture('small');
+  if(!baseline){
+    await assertReachable(button('Back to recorded rides'));
+    await assertReachable(button('Replay'));
+    assert.ok((await button('Replay').boundingBox()).height<=58,'No vertical lettering');
+    assert.ok((await button('Replay').boundingBox()).width>106);
+  }
+  await button('Back to recorded rides').click();
+  await page.setViewportSize({width:390,height:844});
+  await page.getByText('Library',{exact:true}).last().click();
+  await page.goto(origin+'/offline/memories?id=test-visit',{waitUntil:'domcontentloaded',timeout:30000});
+  await button('Back to Memories').waitFor();
+  await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+  await capture('memory');
+  if(!baseline)await assertReachable(button('Back to Memories'));
+  await button('Replay').click();
+  await button('Pause').waitFor();
+  await page.setViewportSize({width:844,height:390});
+  await capture('memory-wide');
+  if(!baseline){
+    await assertReachable(button('Back to Memories'));
+    await page.waitForFunction(()=>document.querySelector('video')?.currentTime>0.1);
+    await button('Collapse replay').click();
+    await page.locator('video').waitFor({state:'detached'});
+    await button('Expand replay').click();
+  }
+  await button('Replay').waitFor({timeout:8000});
+  if(!baseline){
+    assert.equal(await range.inputValue(),'5500');
+    await range.press('Home');
+    await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+    await button('Replay').click();
+    await page.waitForFunction(()=>document.querySelector('video')?.currentTime>.08);
+    await page.getByText('Settings',{exact:true}).last().click();
+    await page.getByPlaceholder('Search settings').waitFor();
+    assert.equal(await page.locator('video').count(),0);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('Recorded ride, memory and landscape reached.');
+} catch(e) {
+  console.log((await page.locator('body').innerText()).slice(0,350),errors);
+  await capture('failure').catch(()=>{});
+  throw e;
+} finally {await browser.close();}

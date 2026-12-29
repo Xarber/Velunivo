@@ -12,3 +12,16 @@ test('last readings stay visible and become old at one minute without relaxing l
 test('seeking uses calibrated recorded headings without waiting for live compass alignment again',()=>{const samples=Array.from({length:24},(_,i)=>{const s=sample(i*.00006,100000+i*1000);s.fix={...s.fix,speed:6,heading:90};s.pathFix={...s.fix};s.compass={heading:0,timestamp:s.fix.timestamp};return s;});const frames=replayFrames(ride,samples),last=replayFrameAt(frames,23000)!;assert(last.compassHeading>75&&last.compassHeading<105);assert.equal(replayFrameAt(frames,23000)?.compassHeading,last.compassHeading);assert(frames[0].compassHeading<15);assert.equal(replayFrameAt(frames,0)?.compassHeading,frames[0].compassHeading);});
 
 test('a sustained forty-five-degree pocket offset is calibrated in the recorded replay',()=>{const samples=Array.from({length:24},(_,i)=>{const s=sample(i*.00006,100000+i*1000);s.fix={...s.fix,speed:6,heading:90};s.pathFix={...s.fix};s.compass={heading:45,timestamp:s.fix.timestamp};return s;});const frames=replayFrames(ride,samples);assert(Math.abs(frames.at(-1)!.compassHeading-90)<5);assert(Math.abs(frames[0].compassHeading-45)<5);});
+
+test('chunked preparation preserves every frame and can abandon a large replay',async()=>{
+ const {prepareReplay}=await import('../src/core/rideReplay');
+ const samples=Array.from({length:600},(_,i)=>sample(i*.00006,100000+i*1000,i%20===0?90-i/20:undefined));
+ const frames=await prepareReplay(ride,samples,()=>true);
+ assert.ok(frames);
+ assert.deepEqual(frames,replayFrames(ride,[...samples].reverse()));
+ assert.equal(frames[0].telemetry.capabilities,frames.at(-1)?.telemetry.capabilities);
+ assert.notEqual(frames[0].telemetry.fields.batteryPercent?.value,frames.at(-1)?.telemetry.fields.batteryPercent?.value);
+ let checks=0;
+ assert.equal(await prepareReplay(ride,samples,()=>++checks<270),null);
+ assert.ok(checks<samples.length);
+});

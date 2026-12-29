@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Order matches languages in core.ts (excluding English, the lookup key).
 const phrases:Record<string,[string,string,string,string,string]>={
+  "Media unavailable":["Contenuto non disponibile","Contenido no disponible","Média indisponible","Medium nicht verfügbar","Mídia indisponível"],
+  "Playback speed":["Velocità di riproduzione","Velocidad de reproducción","Vitesse de lecture","Wiedergabegeschwindigkeit","Velocidade de reprodução"],
+  "Loading replay":["Caricamento della riproduzione","Cargando la reproducción","Chargement de la lecture","Wiedergabe wird geladen","Carregando a reprodução"],
+  "No playback data for this ride.":["Nessun dato da riprodurre per questa corsa.","No hay datos para reproducir este viaje.","Aucune donnée à lire pour ce trajet.","Keine Wiedergabedaten für diese Fahrt.","Não há dados para reproduzir este trajeto."],
+  "Jump to bookmark":["Vai al segnalibro","Ir al marcador","Aller au repère","Zum Lesezeichen springen","Ir para o marcador"],
+  "Some recorded locations are missing.":["Mancano alcune posizioni registrate.","Faltan algunas ubicaciones registradas.","Certaines positions enregistrées sont manquantes.","Einige aufgezeichnete Positionen fehlen.","Faltam algumas posições gravadas."],
+  "Could not load this replay.":["Impossibile caricare questa riproduzione.","No se pudo cargar esta reproducción.","Impossible de charger cette lecture.","Diese Wiedergabe konnte nicht geladen werden.","Não foi possível carregar esta reprodução."],
+  "Scratch map could not be loaded.":["Impossibile caricare la mappa di esplorazione.","No se pudo cargar el mapa de exploración.","Impossible de charger la carte d’exploration.","Die Entdeckerkarte konnte nicht geladen werden.","Não foi possível carregar o mapa de exploração."],
+  "Audio":["Audio","Audio","Audio","Audio","Áudio"],
+  "Video":["Video","Vídeo","Vidéo","Video","Vídeo"],
   "Loading map":["Caricamento della mappa","Cargando el mapa","Chargement de la carte","Karte wird geladen","Carregando o mapa"],
   "No developer notes for this version.":["Nessuna nota per sviluppatori per questa versione.","No hay notas para desarrolladores en esta versión.","Aucune note pour les développeurs pour cette version.","Keine Entwicklerhinweise für diese Version.","Não há notas para desenvolvedores nesta versão."],
   "Cannot save an invalid route": ["Impossibile salvare un percorso non valido","No se puede guardar una ruta no válida","Impossible d’enregistrer un itinéraire invalide","Ungültige Route kann nicht gespeichert werden","Não é possível guardar uma rota inválida"],

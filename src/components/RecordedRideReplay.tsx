@@ -1,43 +1,127 @@
-import {replayMapPadding} from '../core/replayLayout';
-import ReplayTimeline from './ReplayTimeline';
+// SPDX-License-Identifier: AGPL-3.0-only
+import React,{memo,useCallback,useEffect,useMemo,useState} from 'react';
+import {View} from 'react-native';
+import type {RecordedRide,RideSample} from '../core/recordings';
+import {prepareReplay,replayFrameAt,type ReplayFrame} from '../core/rideReplay';
 import {ScratchReplay} from '../core/scratchReplay';
-import {scratchMap} from '../services/scratchMap';
-import {goBack} from '../services/navigation';
-import {t} from '../i18n/core';
-import Text from './LocalizedText';
-import React,{useEffect,useMemo,useState} from 'react';
-import {View, ScrollView, useWindowDimensions} from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-
-import {RecordedRide} from '../core/recordings';
-import {replayFrames,replayFrameAt} from '../core/rideReplay';
-import {presentationRides,rideSamples} from '../services/rideHistory';
-import {useStore} from '../services/store';
 import {createVehicle} from '../core/vehicles';
 import {distanceLeft,displaySpeed} from '../core/rideView';
-import {Route} from '../core/types';
+import type {Route} from '../core/types';
+import {t} from '../i18n/core';
+import {goBack} from '../services/navigation';
+import {scratchMap} from '../services/scratchMap';
+import {presentationRides,rideSamples} from '../services/rideHistory';
+import {useReplayClock} from '../services/useReplayClock';
+import {useStore} from '../services/store';
+import Text from './LocalizedText';
 import RideMap from './RideMap';
 import MapControls from './MapControls';
 import SpeedBadges from './SpeedBadges';
 import VehicleTelemetryPanel from './VehicleTelemetryPanel';
-import GlassSurface from './GlassSurface';
-import {Button,IconButton,usePalette,PaletteProvider} from './ui';
+import ReplayDock,{useReplayLayout} from './ReplayDock';
+import {ReplayBookmarks,ReplayValue} from './ReplayDetails';
+import {Button,usePalette} from './ui';
+
+const ReplayMap=memo(RideMap);
+type Recording={ride:RecordedRide;samples:RideSample[];frames:ReplayFrame[]};
+
 export default function RecordedRideReplay({id}:{id:string}){
- const p=usePalette(),insets=useSafeAreaInsets(),{width,height}=useWindowDimensions(),{navigationOptions:n,updateNavigationOptions}=useStore();
- const [showScratch,setShowScratch]=useState(n.scratchEnabled),[scratchReplay,setScratchReplay]=useState<ScratchReplay|null>(null);
- const [ride,setRide]=useState<RecordedRide|null>(null),[frames,setFrames]=useState<ReturnType<typeof replayFrames>>([]),[error,setError]=useState(''),[elapsed,setElapsed]=useState(0),[playing,setPlaying]=useState(false),[rate,setRate]=useState(1),[expanded,setExpanded]=useState(true),[follow,setFollow]=useState(true),[overview,setOverview]=useState(false),[overviewRequest,setOverviewRequest]=useState(0);
- useEffect(()=>{let cancelled=false;void presentationRides().then(async all=>{if(cancelled)return;const record=all.find(r=>r.id===id);if(!record)throw new Error('Recorded ride not found.');const data=await rideSamples(record);if(cancelled)return;await scratchMap.load();if(cancelled)return;const replay=await ScratchReplay.create(record,data,scratchMap.getSnapshot().index,()=>!cancelled);if(!cancelled){setRide(record);setFrames(replayFrames(record,data));setScratchReplay(replay);}}).catch(e=>{if(!cancelled)setError(e.message);});return()=>{cancelled=true;};},[id]);
- const [panelHeight,setPanelHeight]=useState(Math.min(height*.62,540));
- const panelP = p,landscape=width>height,column=Math.min(340,width*.42),mapPadding=replayMapPadding(width,height,insets,panelHeight);
- const duration=frames.at(-1)?.at || 0,frame=replayFrameAt(frames,elapsed);
- const scratched=useMemo(()=>scratchReplay?.seek(elapsed),[scratchReplay,elapsed]);
- const atEnd=duration>0&&elapsed>=duration;
- useEffect(()=>{if(!playing||atEnd)return;let last=Date.now();const timer=setInterval(()=>{const now=Date.now(),delta=(now-last)*rate;last=now;setElapsed(v=>Math.min(duration,v+delta));},200);return()=>clearInterval(timer);},[playing,rate,duration,atEnd]);
- const vehicle=useMemo(()=>ride?{...createVehicle(ride.vehicle.kind,ride.vehicle.id),...ride.vehicle}:createVehicle('escooter'),[ride]);
- const route=useMemo<Route|null>(()=>ride && ride.preview.length>1?{id:'replay-'+id,name:ride.name,kind:'track',source:'gpx',coordinates:ride.trace?.flat() || ride.preview,steps:[],details:{},warnings:[]}:null,[ride,id]);
- const replayRoutes=useMemo(()=>route?[route]:[],[route]);
- const historicalNow=(ride?.startedAt || 0)+elapsed,heading=(n.compass?frame?.compassHeading:frame?.travelHeading)??0;
- const mapControls=<MapControls inline={landscape} right={12+insets.right} top={insets.top+162} follow={follow} compass={n.compass} tilted={n.tilted} overview={overview} resume={()=>{setOverview(false);setFollow(true);}} toggleCompass={()=>updateNavigationOptions({compass:!n.compass})} toggleTilt={()=>updateNavigationOptions({tilted:!n.tilted})} onOverview={()=>{setOverview(true);setOverviewRequest(v=>v+1);}} />;
- return <View style={{flex:1,backgroundColor:p.bg}}><RideMap tools="toolbar" bookmarks={ride?.bookmarks} scratchContext={showScratch?"ride":undefined} scratchIndexOverride={showScratch?scratched?.index:undefined} scratchHighlight={showScratch?scratched?.highlight:undefined} routes={replayRoutes} selected={route} position={frame?.fix?.coordinate} trace={ride?.trace} follow={follow && !overview} onPan={()=>setFollow(false)} heading={heading} navigating tilted={n.tilted} overview={overview} overviewRequest={overviewRequest} fitPadding={mapPadding} followPadding={mapPadding} /><View style={{position:'absolute',top:insets.top+12,left:12+insets.left,right:12,flexDirection:'row',alignItems:'center',gap:12}}><IconButton label={t("Back to recorded rides")} icon="chevron-back" onPress={()=>goBack('/offline/rides')} /><Text style={{color:p.text,fontWeight:'800',backgroundColor:p.card,padding:10,borderRadius:14}}>Replay · recorded data</Text></View><View style={{position:'absolute',top:insets.top+(landscape?12:82),left:landscape?undefined:12,right:landscape?insets.right+24:undefined}}><SpeedBadges route={null} profile={vehicle} fix={frame?.fix || null} now={historicalNow} unit={n.unit} simulation recorded={frame?.telemetry} /></View>{!landscape&&mapControls}
- <GlassSurface expanded={expanded} onLayout={event=>{const next=event.nativeEvent.layout.height;setPanelHeight(old=>Math.abs(old-next)<1?old:next);}} style={{position:'absolute',bottom:insets.bottom+12,left:24+insets.left,right:landscape||width>=800?undefined:24+insets.right,width:landscape?column:width>=800?390:undefined,height:expanded?(landscape?height-insets.top-insets.bottom-88:Math.min(height*.62,540)):undefined,maxHeight:height-insets.top-insets.bottom-88,borderRadius:28}}><PaletteProvider value={panelP}><ScrollView style={{flexShrink:1,minHeight:0}} contentContainerStyle={{padding:16,gap:10}} keyboardShouldPersistTaps="handled"><View style={{gap:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Text numberOfLines={1} style={{flex:1,color:panelP.text,fontSize:20,fontWeight:'700'}}>{ride?.name || 'Ride replay'}</Text><IconButton label={t(expanded?'Collapse replay':'Expand replay')} icon={expanded?'chevron-down':'chevron-up'} onPress={()=>setExpanded(v=>!v)} /></View><Text style={{color:panelP.muted}}>{Math.floor(elapsed/60000)}:{String(Math.floor(elapsed/1000)%60).padStart(2,'0')} / {Math.floor(duration/60000)}:{String(Math.floor(duration/1000)%60).padStart(2,'0')} · {distanceLeft(frame?.meters || 0,n.unit)}</Text>{expanded&&!!ride?.groupRiders?.length&&<View style={{gap:4}}><Text style={{color:panelP.muted,fontSize:12}}>{t('Group riders')} · {ride.groupRiders.length}</Text><Text translate={false} style={{color:panelP.text,fontSize:13}}>{ride.groupRiders.map(r=>r.name).join(' · ')}</Text></View>}{ride?.estimatedSpeed&&<Text style={{color:'#E5B84B',fontSize:11}}>GPS speed estimates may be inaccurate.</Text>}<ReplayTimeline elapsed={elapsed} duration={duration} onStart={()=>setPlaying(false)} onSeek={setElapsed}/><View style={{flexDirection:'row',gap:8,alignItems:'center'}}><IconButton label={t("Back 30 seconds")} icon="play-back-outline" onPress={()=>setElapsed(v=>Math.max(0,v-30000))} /><View style={{flex:1}}><Button title={t(playing && elapsed<duration?'Pause':'Replay')} icon={playing && elapsed<duration?'pause':'play'} disabled={!frames.length} onPress={()=>{if(elapsed>=duration)setElapsed(0);setPlaying(v=>elapsed>=duration?true:!v);}} /></View><IconButton label={t("Forward 30 seconds")} icon="play-forward-outline" onPress={()=>setElapsed(v=>Math.min(duration,v+30000))} /><Button title={t(`${rate}×`)} secondary onPress={()=>setRate(v=>v===1?2:v===2?4:1)} /></View></View>{expanded && <View style={{gap:12,paddingBottom:8}}><Button title={t("Scratch map")} icon="grid-outline" secondary={!showScratch} onPress={()=>setShowScratch(v=>!v)}/>{!!ride?.bookmarks?.length&&<View style={{gap:6}}><Text style={{color:panelP.text,fontWeight:'700'}}>Ride bookmarks</Text>{ride.bookmarks.map(b=><Text key={b.id} translate={false} style={{color:panelP.muted}}>{b.name}</Text>)}</View>}{frame?.telemetry && <VehicleTelemetryPanel rideFix={frame.fix} vehicleId={vehicle.id} snapshot={frame.telemetry} timestamp={historicalNow} />}<Text style={{color:panelP.muted}}>GPS speed · {frame?.fix?.speed!=null?`${displaySpeed(frame.fix.speed*3.6,n.unit).toFixed(1)} ${n.unit==='mi'?'mph':'km/h'}`:'Not recorded'}</Text><Text style={{color:panelP.muted}}>Compass · {frame?.sample.compass?`${Math.round(frame.sample.compass.heading)}°`:'Not recorded'}</Text>{n.developerMode&&(['accelerometer','gyroscope'] as const).map(metric=><Text key={metric} style={{color:panelP.muted}}>{metric==='accelerometer'?'Acceleration':'Rotation'} · {frame?.sample[metric]?`${frame.sample[metric]!.x.toFixed(2)}, ${frame.sample[metric]!.y.toFixed(2)}, ${frame.sample[metric]!.z.toFixed(2)}`:'Not recorded'}</Text>)}</View>}{!!error && <Text accessibilityRole="alert" style={{color:'#D75451'}}>{error}</Text>}</ScrollView>{landscape&&<View style={{flexShrink:0,borderTopWidth:1,borderTopColor:panelP.line,paddingVertical:4}}>{mapControls}</View>}</PaletteProvider></GlassSurface></View>;
+  const p=usePalette(),layout=useReplayLayout(),{navigationOptions:n,updateNavigationOptions}=useStore();
+  const {panel,insets,padding,expanded}=layout;
+  const [recording,setRecording]=useState<Recording>();
+  const [error,setError]=useState(''),[attempt,retry]=useState(0);
+  const [showScratch,setShowScratch]=useState(n.scratchEnabled);
+  const [scratchReplay,setScratchReplay]=useState<ScratchReplay>();
+  const [scratchFailed,setScratchFailed]=useState(false);
+  const [follow,setFollow]=useState(true),[overview,setOverview]=useState(false),[overviewRequest,setOverviewRequest]=useState(0);
+  const onPan=useCallback(()=>setFollow(false),[]);
+  const {ride,frames}=recording??{};
+  const duration=frames?.at(-1)?.at??0;
+  const clock=useReplayClock(duration);
+  const {elapsed,focused}=clock;
+
+  useEffect(()=>{
+    if(!focused||recording)return;
+    let current=true;
+    async function read(){
+      const ride=(await presentationRides()).find(r=>r.id===id);
+      if(!current)return;
+      if(!ride){setError('Recorded ride not found.');return;}
+      const samples=await rideSamples(ride);
+      if(!current)return;
+      const frames=await prepareReplay(ride,samples,()=>current);
+      if(frames&&current)setRecording({ride,samples,frames});
+    }
+    void read().catch(()=>{if(current)setError('Could not load this replay.');});
+    return ()=>{current=false;};
+  },[id,focused,recording,attempt]);
+
+  // A slow or unavailable exploration archive must never block the replay.
+  useEffect(()=>{
+    if(!recording||!showScratch||scratchReplay||!focused)return;
+    let current=true;
+    async function prepare({ride,samples}:Recording){
+      await scratchMap.load();
+      if(!current)return;
+      const prepared=await ScratchReplay.create(ride,samples,scratchMap.getSnapshot().index,()=>current);
+      if(current)setScratchReplay(prepared);
+    }
+    void prepare(recording).catch(()=>{if(current)setScratchFailed(true);});
+    return ()=>{current=false;};
+  },[recording,showScratch,scratchReplay,focused]);
+  const scratched=useMemo(()=>showScratch?scratchReplay?.seek(elapsed):undefined,[scratchReplay,elapsed,showScratch]);
+  const frame=frames&&replayFrameAt(frames,elapsed);
+  const vehicle=useMemo(()=>ride&&{...createVehicle(ride.vehicle.kind,ride.vehicle.id),...ride.vehicle},[ride]);
+  const route=useMemo<Route|null>(()=>ride&&ride.preview.length>1?{
+    id:'replay-'+id,name:ride.name,kind:'track',source:'gpx',
+    coordinates:ride.trace?.length?ride.trace.flat():ride.preview,steps:[],details:{},warnings:[],
+  }:null,[ride,id]);
+  const routes=useMemo(()=>route?[route]:[],[route]);
+  const historicalNow=(ride?.startedAt??0)+elapsed;
+  const tools=focused&&<MapControls inline={panel.inlineTools} right={12+insets.right} top={insets.top+68}
+    follow={follow} compass={n.compass} tilted={n.tilted} overview={overview}
+    resume={()=>{setOverview(false);setFollow(true);}} toggleCompass={()=>updateNavigationOptions({compass:!n.compass})}
+    toggleTilt={()=>updateNavigationOptions({tilted:!n.tilted})} onOverview={()=>{setOverview(true);setOverviewRequest(v=>v+1);}}/>;
+
+  return <View style={{flex:1,backgroundColor:p.bg}} onLayout={layout.onLayout}>
+    {focused&&ride&&<ReplayMap tools="toolbar" bookmarks={ride.bookmarks} scratchContext={scratched?'ride':undefined}
+      scratchIndexOverride={scratched?.index} scratchHighlight={scratched?.highlight} routes={routes} selected={route}
+      position={frame?.fix?.coordinate} trace={ride.trace} follow={follow&&!overview} onPan={onPan}
+      heading={(n.compass?frame?.compassHeading:frame?.travelHeading)??0} navigating tilted={n.tilted}
+      overview={overview} overviewRequest={overviewRequest} fitPadding={padding} followPadding={padding}/>}
+    {frame&&vehicle&&<View style={{position:'absolute',top:insets.top+(panel.side?12:72),
+      left:panel.side?undefined:12+insets.left,right:panel.side?insets.right+16:undefined}}>
+      <SpeedBadges route={null} profile={vehicle} fix={frame.fix} now={historicalNow} unit={n.unit} simulation recorded={frame.telemetry}/>
+    </View>}
+    {!panel.inlineTools&&tools}
+    <ReplayDock title={ride?.name||t('Ride replay')} layout={layout} clock={clock}
+      backLabel="Back to recorded rides" onBack={()=>goBack('/offline/rides')}
+      controls={panel.inlineTools&&tools} distance={frame?distanceLeft(frame.meters,n.unit):undefined}
+      loading={!ride&&!error} error={error} retry={()=>{setError('');retry(v=>v+1);}}>
+      {expanded&&ride&&vehicle&&<>
+        {ride.estimatedSpeed&&<Text style={{color:p.dark?'#FFBF71':'#924D0B',fontSize:13}}>GPS speed estimates may be inaccurate.</Text>}
+        {!!ride.groupRiders?.length&&<View>
+          <ReplayValue icon="people-outline" label="Group riders" value={String(ride.groupRiders.length)}/>
+          <Text translate={false} style={{color:p.text,fontSize:14}}>{ride.groupRiders.map(r=>r.name).join(' · ')}</Text>
+        </View>}
+        <Button title={t('Scratch map')} icon="grid-outline" secondary={!showScratch}
+          onPress={()=>{setScratchFailed(false);setShowScratch(v=>!v);}}/>
+        {scratchFailed&&showScratch&&<Text accessibilityRole="alert" style={{color:p.muted}}>Scratch map could not be loaded.</Text>}
+        <ReplayBookmarks ride={ride} duration={duration} seek={ms=>clock.send({type:'seek',ms})}/>
+        {frame?.telemetry&&<VehicleTelemetryPanel rideFix={frame.fix} vehicleId={vehicle.id} snapshot={frame.telemetry} timestamp={historicalNow}/>}
+        <View>
+          <ReplayValue icon="speedometer-outline" label="GPS speed" value={frame?.fix?.speed!=null?
+            displaySpeed(frame.fix.speed*3.6,n.unit).toFixed(1)+' '+(n.unit==='mi'?'mph':'km/h'):t('Not recorded')}/>
+          <ReplayValue icon="compass-outline" label="Compass" value={frame?.sample.compass?
+            Math.round(frame.sample.compass.heading)+'°':t('Not recorded')}/>
+          {n.developerMode&&(['accelerometer','gyroscope'] as const).map(metric=>{
+            const value=frame?.sample[metric];
+            return <ReplayValue key={metric} icon={metric==='accelerometer'?'pulse-outline':'sync-outline'}
+              label={metric==='accelerometer'?'Acceleration':'Rotation'}
+              value={value?[value.x,value.y,value.z].map(v=>v.toFixed(2)).join(', '):t('Not recorded')}/>;
+          })}
+        </View>
+      </>}
+    </ReplayDock>
+  </View>;
 }

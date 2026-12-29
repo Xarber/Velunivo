@@ -1,3 +1,4 @@
+import {readMemoryPoints} from '../core/memoryReplay';
 import AsyncStorage from '@react-native-async-storage/async-storage';import {RideMemory,MemoryLocation,MemoryMedia,memoryLocation,readMemory,validMemoryId} from '../core/memories';import {GroupMember} from '../groups/model';import {appendMemoryMedia,deleteMemoryMedia} from './memoryMedia';
 interface State {memory:RideMemory|null;status:string;stopping:boolean;revision:number;}
 let state:State={memory:null,status:'',stopping:false,revision:0},locations:MemoryLocation[]=[],last=new Map<string,MemoryLocation>(),allowed=new Set<string>(),pending=Promise.resolve(),stopCapture:(()=>Promise<void>)|undefined;const listeners=new Set<()=>void>();
@@ -16,5 +17,13 @@ async function removeCurrentMemoryRider(id:string){const memory=state.memory;if(
 export function openMemoryMedia(riderId:string,mime:string){if(!state.memory||state.stopping||!allowed.has(riderId))return null;const media:MemoryMedia={id:state.memory.id+'-'+Math.random().toString(36).slice(2,8),riderId,mime,bytes:0,startedAt:Date.now()};state.memory.media.push(media);return media.id;}
 export async function writeMemoryMedia(id:string,bytes:Uint8Array){const memory=state.memory,media=memory?.media.find(m=>m.id===id);if(!media||!allowed.has(media.riderId)||bytes.byteLength>4*1024*1024)return;await enqueue(async()=>{if(!state.memory?.media.some(m=>m.id===id)||!allowed.has(media.riderId))return;await appendMemoryMedia(id,bytes);media.bytes+=bytes.byteLength;});await save();}
 export async function endMemoryMedia(id:string){const media=state.memory?.media.find(m=>m.id===id);if(media)media.endedAt=Date.now();await save();}
-export async function memoryLocations(id:string){const memory=(await savedMemories()).find(m=>m.id===id);if(!memory)return [];const chunks=await AsyncStorage.multiGet(Array.from({length:memory.locationChunks},(_,i)=>`memory-locations-v1:${id}:${i}`));return chunks.flatMap(([,text])=>JSON.parse(text||'[]') as MemoryLocation[]);}
+export function replayLocations(memory:RideMemory,current:()=>boolean) {
+  return readMemoryPoints(memory,keys=>AsyncStorage.multiGet(keys),current);
+}
+export async function memoryLocations(id:string) {
+  if(!validMemoryId(id))return [];
+  const memory=readMemory(JSON.parse(await AsyncStorage.getItem('memory-summary-v1:'+id)||'null'));
+  if(!memory||memory.id!==id)return [];
+  return (await replayLocations(memory,()=>true))?.points??[];
+}
 export async function removeMemory(memory:RideMemory){if(!readMemory(memory))return;if(state.memory?.id===memory.id)return;await pending;for(const media of memory.media)await deleteMemoryMedia(media.id);await AsyncStorage.multiRemove(['memory-summary-v1:'+memory.id,...Array.from({length:memory.locationChunks},(_,i)=>`memory-locations-v1:${memory.id}:${i}`)]);const ids=await memoryIds();await AsyncStorage.setItem('memory-ids-v1',JSON.stringify(ids.filter((id:string)=>id!==memory.id)));publish({});}
