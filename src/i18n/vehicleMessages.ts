@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // One row per English message. Keep all five translations together for review.
 const rows:Record<string,[it:string,es:string,fr:string,de:string,pt:string]>={
+  "Public routing service unavailable": ["Servizio di calcolo dei percorsi non disponibile","Servicio de rutas no disponible","Service de calcul d’itinéraires indisponible","Routenplaner nicht verfügbar","Serviço de rotas indisponível"],
   "Battery details": ["Dettagli batteria","Detalles de la batería","Détails de la batterie","Akkudetails","Detalhes da bateria"],
   "Estimated charge left": ["Carica residua stimata","Carga restante estimada","Charge restante estimée","Geschätzte Restladung","Carga restante estimada"],
   "Cell groups": ["Gruppi di celle","Grupos de celdas","Groupes de cellules","Zellgruppen","Grupos de células"],
