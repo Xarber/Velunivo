@@ -33,7 +33,7 @@ export default memo(function PreviewBackdrop({width,height,shape,satellite}: Pre
           const {requestThumbnail} = await import('./MapSurface.web');
           if (!visible || cancel || done) return;
           cancel = requestThumbnail({
-            width,height,center:camera.center,zoom:camera.zoom,satellite,canvas,credits,
+            width,height,center:camera.center,zoom:camera.zoom,satellite,dark:p.dark,canvas,credits,
             resolved: available => {
               done = available;
               setShown(available);
@@ -61,7 +61,7 @@ export default memo(function PreviewBackdrop({width,height,shape,satellite}: Pre
       canvas.width = canvas.height = 0;
       credits.replaceChildren();
     };
-  },[width,height,shape,satellite]);
+  },[width,height,shape,satellite,p.dark]);
   return <>
     <canvas aria-hidden ref={surface} className="velunivo-thumbnail"
       style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',opacity:shown?1:0,

@@ -32,7 +32,7 @@ import {View} from 'react-native';
 import { Route, Coord } from '../core/types';
 import { routeBounds } from '../core/geo';
 import { serverUrl } from '../services/api';
-import { mapStyle } from './mapConfig';
+import {loadWebBase,setWebAppearance} from '../services/webMapPalette';
 export interface MapProps extends MapToolsProps {showGhosts?:boolean;bookmarks?:import('../core/recordings').RideBookmark[];mapBounds?:[number,number,number,number];scratchIndexOverride?:import('../core/scratchMap').ScratchIndex;scratchContext?:import('../services/useScratchLayer').ScratchContext;scratchHighlight?:string[];onScratchTile?(id:string):void;groupRiders?:import('../groups/model').GroupMember[]; areaSelection?:MapAreaSelection; transit?: boolean; trace?: Coord[][]; completedMeters?: number; overview?: boolean; onPan?(): void; routes: Route[]; selected: Route | null; position?: Coord; positionAt?:number;positionLabel?:string; follow?: boolean; heading?: number; navigating?: boolean; recordingFollow?: boolean; followPadding?: MapProps['fitPadding']; tilted?: boolean; overviewRequest?: number; onPick?(p: Coord,resolution?:number): void; traffic?: boolean; startPoint?: Coord; endPoint?: Coord; planningStops?:import('../core/itinerary').RouteStop[]; offlineMap?: string; fitPadding?: { top: number; bottom: number; left: number; right: number }; }
 const noRiders:NonNullable<MapProps['groupRiders']>=[];
 const noBookmarks:NonNullable<MapProps['bookmarks']>=[];
@@ -64,9 +64,10 @@ export default function BrowserMap({ tools, routes, selected, position, follow, 
     try {
       maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
       const center = validCenter(position) && follow ? position : startPoint ?? initial.coordinate;
-      const m = new maplibregl.Map({container:div.current,style:mapStyle,center:center??[0,0],zoom:center?13:2,
+      const m = new maplibregl.Map({container:div.current,center:center??[0,0],zoom:center?13:2,
         interactive:!preview,attributionControl:false,fadeDuration:preview ? 0 : 220});
       map.current = m;
+      loadWebBase(m,peoplePalette.dark);
       firstFix.current = false;
       m.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
       m.on('movestart', e => {if(e.originalEvent){firstFix.current=true;pan.current?.();}});m.on('move',e=>{if(e.originalEvent)pan.current?.();});m.on('moveend',e=>{if(e.originalEvent)pan.current?.();});
@@ -100,6 +101,9 @@ export default function BrowserMap({ tools, routes, selected, position, follow, 
   // Initial coordinate is captured once; live camera updates are separate.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial.ready]);
+  useEffect(()=>{
+    if(loaded&&map.current)setWebAppearance(map.current,peoplePalette.dark);
+  },[loaded,peoplePalette.dark]);
   // Use the first live fix immediately, including while style tiles load.
   // Never move a preview, a manually explored area or the planned route.
   useEffect(()=>{

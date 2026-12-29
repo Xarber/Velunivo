@@ -2,7 +2,7 @@
 // Only loaded with the existing MapSurface web chunk. A single tiny,
 // non-interactive renderer supplies basemaps for the visible cards.
 import * as maplibre from 'maplibre-gl';
-import {mapStyle} from '../components/mapConfig';
+import {loadWebBase,setWebAppearance} from './webMapPalette';
 import {setWebImagery} from './webImagery';
 import type {Coord} from '../core/types';
 
@@ -12,6 +12,7 @@ type TileRequest = {
   center: Coord;
   zoom: number;
   satellite: boolean;
+  dark: boolean;
   canvas: HTMLCanvasElement;
   credits: HTMLDivElement;
   resolved: (available: boolean) => void;
@@ -88,6 +89,7 @@ function adjust(job: TileRequest, map: maplibre.Map) {
   host.style.height = job.height + 'px';
   map.resize();
   map.jumpTo({center:job.center, zoom:job.zoom});
+  setWebAppearance(map,job.dark);
   setWebImagery(map,job.satellite,false);
   const complete = () => {
     try { paint(job,map); }
@@ -135,12 +137,13 @@ function next() {
     try {
       maplibre.setWorkerUrl('/maplibre-gl-worker.mjs');
       const map = new maplibre.Map({
-        container:host,style:mapStyle,center:job.center,zoom:job.zoom,
+        container:host,center:job.center,zoom:job.zoom,
         pixelRatio:Math.min(2,window.devicePixelRatio || 1),interactive:false,
         canvasContextAttributes:{preserveDrawingBuffer:true,powerPreference:'low-power'},
         fadeDuration:0,trackResize:false,maxTileCacheSize:32,attributionControl:{compact:true},
       });
       renderer = map;
+      loadWebBase(map,job.dark);
       map.once('load', () => {
         if (renderer !== map) return;
         loaded = true;
