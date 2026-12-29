@@ -2,7 +2,7 @@
 import React,{memo,useRef,useState} from 'react';
 import {Image,Platform,Pressable,StyleSheet,View} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import RideSymbol from './RideSymbol';
 import {displaySpeed} from '../core/rideView';
 import type {Vehicle} from '../core/types';
 import {t} from '../i18n/core';
@@ -24,7 +24,7 @@ export function VehicleActionName({action}:{action:string}) {
 
 export function VehicleSymbol({kind,size=32}:{kind:Vehicle['kind'];size?:number}){
   const p=usePalette();
-  return <MaterialCommunityIcons name={kind==='ebike'?'bicycle-electric':'scooter-electric'} size={size} color={p.accent}/>;
+  return <RideSymbol name={kind==='ebike'?'bicycle-electric':'scooter-electric'} size={size} color={p.accent}/>;
 }
 
 export const VehicleIcon=memo(function VehicleIcon({vehicle,size=38}:{vehicle:Vehicle;size?:number}) {

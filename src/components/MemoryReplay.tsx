@@ -71,8 +71,8 @@ export default function MemoryReplay({memory,onBack}:{memory:RideMemory;onBack()
             <Text translate={false} numberOfLines={2} style={{color:p.text,fontWeight:'600'}}>{rider.name}</Text>
             {!media.length&&<Text style={{color:p.muted,fontSize:12}}>No media recorded</Text>}
           </View>
-          {media.some(c=>c.mime.startsWith('audio/'))&&<Ionicons name="mic-outline" size={18} color={p.accent} accessibilityLabel={t('Audio')}/>}
-          {media.some(c=>c.mime.startsWith('video/'))&&<Ionicons name="videocam-outline" size={18} color={p.accent} accessibilityLabel={t('Video')}/>}
+          {media.some(c=>c.mime.startsWith('audio/'))&&<Ionicons name="mic-outline" size={18} color={p.accent} accessibilityLabel={t('Recorded audio')}/>}
+          {media.some(c=>c.mime.startsWith('video/'))&&<Ionicons name="videocam-outline" size={18} color={p.accent} accessibilityLabel={t('Recorded video')}/>}
         </View>)}
       </View>}
     </ReplayDock>

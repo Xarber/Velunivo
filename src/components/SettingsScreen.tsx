@@ -108,6 +108,7 @@ export default function SettingsScreen({section}:{section?:string}) {
         <ActionRow title="Show welcome tour" icon="sparkles-outline" onPress={()=>showIntroduction('welcome')}/>
         <ActionRow separated title="What’s new" icon="gift-outline" onPress={()=>router.push('/settings/whats-new')}/>
         <ActionRow separated title="Data transfer" icon="swap-horizontal-outline" disabled={vehicleLocked} onPress={()=>router.push('/settings/data')}/>
+        <ActionRow separated title="Open source" icon="code-slash-outline" onPress={()=>router.push('/settings/open-source')}/>
       </RowGroup>
     </SettingsAnchor>}
     {section==='recording'&& <SettingsAnchor id="battery"><BatteryPlanningSettings/></SettingsAnchor>}

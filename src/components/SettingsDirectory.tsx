@@ -18,7 +18,7 @@ const extensions:Section={id:'plugins',title:'Plugins',description:'Installed ap
 const sections:Section[]=[...settingsGroups,extensions];
 const symbols:Record<string,Icon>={
   ...Object.fromEntries(settingOptions.map(o=>[o.key,o.icon])),
-  account:'id-card-outline',lastBattery:'battery-half-outline',preferredSpeed:'speedometer-outline',rideWeather:'partly-sunny-outline',autoBluetoothRecording:'bluetooth-outline',
+  source:'code-slash-outline',account:'id-card-outline',lastBattery:'battery-half-outline',preferredSpeed:'speedometer-outline',rideWeather:'partly-sunny-outline',autoBluetoothRecording:'bluetooth-outline',
   localNotifications:'notifications-outline',groupPins:'location-outline',groupJoinApproval:'person-add-outline',
   groupVoice:'mic-outline',groupVideo:'videocam-outline',autoReconnect:'repeat-outline',language:'language-outline',
   units:'speedometer-outline',welcome:'sparkles-outline',changelog:'gift-outline',data:'swap-horizontal-outline',
@@ -27,6 +27,10 @@ const symbols:Record<string,Icon>={
 
 function open(section:string,setting?:string) {
   Keyboard.dismiss();
+  if (section === 'open-source') {
+    router.push('/settings/open-source');
+    return;
+  }
   if (section === 'xcenter-id') {
     router.push('/settings/xcenter-id');
     return;

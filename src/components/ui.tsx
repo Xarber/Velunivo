@@ -7,7 +7,7 @@ import {motionProps, useReducedMotion} from './WebMotion';
 import Animated, {Easing, useSharedValue, useAnimatedStyle, withRepeat, withTiming, cancelAnimation, ReduceMotion} from 'react-native-reanimated';
 import {AppState, Keyboard, ActivityIndicator, StyleSheet, useColorScheme, View, TextInput, TextInputProps} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import RideSymbol from './RideSymbol';
 import {t} from '../i18n/core';
 import {useLanguage} from '../i18n/react';
 
@@ -108,8 +108,8 @@ export function IconButton({label,icon,onPress,disabled=false,muted=false,loadin
     disabled={disabled||loading} onPress={onPress}
     style={({pressed})=>({minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:14,backgroundColor:p.line,opacity:disabled&&!loading?.45:pressed?.75:1})}>
     {loading ? <ActivityIndicator size="small" color={p.accent}/> :
-      icon==='phone-hangup-outline' ? <MaterialCommunityIcons name="phone-hangup-outline" size={22} color="#D75451"/> :
-      icon==='video-pin' ? <MaterialCommunityIcons name="pin" size={22} color={color}/> :
+      icon==='phone-hangup-outline' ? <RideSymbol name="phone-hangup-outline" size={22} color="#D75451"/> :
+      icon==='video-pin' ? <RideSymbol name="pin" size={22} color={color}/> :
       <Ionicons name={icon} size={22} color={icon==='trash-outline'?'#D75451':color}/>}
   </PressMotion>;
 }

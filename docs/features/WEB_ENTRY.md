@@ -24,7 +24,7 @@ The web Velunivo logo is an accessible About Velunivo button. It reopens the int
 
 Run Expo's web export with a fresh Metro cache (`--clear` in an isolated temporary directory) after changing the build revision. Check the visible version and short commit in Settings → Developer Options after deployment. Searching the bundle for a hash alone is insufficient because it contains commit history.
 
-The PWA build adds Expo's exported Ionicons and MaterialCommunityIcons URLs to the service worker install list. These two families render menu and vehicle actions. Their hashed filenames participate in the shell revision. An updated worker can therefore reopen the controls offline before a first online app visit. Other font families and private data stay out of this precache.
+The PWA build adds the exported Ionicons URLs (and any MaterialCommunityIcons font still present in previous builds) to the service worker install list. These two families render menu and vehicle actions. Their hashed filenames participate in the shell revision. An updated worker can therefore reopen the controls offline before a first online app visit. Other font families and private data stay out of this precache.
 
 ## Validation
 

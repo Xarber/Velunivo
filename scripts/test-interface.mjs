@@ -108,6 +108,9 @@ async function check(theme,reducedMotion){
     await fits(button('Add vehicle'));
     await page.getByRole('button',{name:/Edit.*E-scooter.*Top speed/i}).first().waitFor();
     await capture('garage');
+    const vehicleIcon=page.getByRole('button',{name:/Edit.*E-scooter.*Top speed/i}).first().locator('svg path');
+    assert.ok((await vehicleIcon.first().getAttribute('d')).length>80,'scooter icon must have a vector path');
+    assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('MaterialCommunityIcons.')).length),0);
     await page.setViewportSize({width:740,height:320});
     await button('Add vehicle').click();
     await button('E-bike').waitFor();
@@ -122,6 +125,17 @@ async function check(theme,reducedMotion){
     await search.fill('nosuchsetting');
     await page.getByText('No settings found.').waitFor();
     assert.equal(await button('App version').count(),0);
+    await search.fill('source code');
+    await row('Open source').click();
+    const repoLink=page.getByRole('link',{name:'View source on GitHub'});
+    await repoLink.waitFor();
+    assert.match(await repoLink.getAttribute('href'),/^https:\/\/github\.com\/Xarber\/Velunivo(?:\/tree\/[a-f0-9]{40})?$/);
+    const icons=page.getByRole('button',{name:/^Material Design Icons 7\.4\.47/});
+    await icons.click();
+    await page.getByText('Pictogrammers Free License',{exact:false}).first().waitFor();
+    await icons.click();
+    await button('Back to Settings').click();
+    await search.waitFor();
     await search.fill('xcenter sync');
     await row('X-Center ID').waitFor();
     await search.press('Enter');

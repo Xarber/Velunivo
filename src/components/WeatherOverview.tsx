@@ -2,7 +2,7 @@
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Linking,Platform,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import Symbols from '@expo/vector-icons/MaterialCommunityIcons';
+import RideSymbol, {type RideSymbolName} from './RideSymbol';
 import {adjacentHour} from '../core/rideWeather';
 import type {RideConditions,RideGrade,RideOutlook,VehicleKind,WeatherFactor} from '../core/rideWeather';
 import type {Forecast, Sky} from '../core/weatherForecast';
@@ -12,7 +12,7 @@ import PressMotion from './PressMotion';
 import MotionView from './MotionView';
 import {usePalette} from './ui';
 
-type SymbolName=keyof typeof Symbols.glyphMap;
+type SymbolName=RideSymbolName|'weather-sunny';
 const symbols:Record<Sky,SymbolName>={
   clear:'weather-sunny',partly:'weather-partly-cloudy',cloudy:'weather-cloudy',
   rain:'weather-rainy',fog:'weather-fog',thunder:'weather-lightning-rainy',ice:'weather-hail',snow:'weather-snowy',
@@ -50,7 +50,7 @@ function weatherIcon(reading?:RideConditions):SymbolName{
 }
 function SkyIcon({name,size,color}:{name:SymbolName;size:number;color:string}){
   return name==='weather-sunny'?<Ionicons name="sunny-outline" size={size} color={color}/>:
-    <Symbols name={name} size={size} color={color}/>;
+    <RideSymbol name={name} size={size} color={color}/>;
 }
 export function WeatherGlyph({reading,size=26,stale=false}:{reading?:RideConditions;size?:number;stale?:boolean}){
   const p=usePalette();
@@ -89,7 +89,7 @@ function range(lo:number|undefined,hi:number|undefined,miles:boolean){
 function Metrics({reading,miles}:{reading:RideConditions;miles:boolean}){
   const p=usePalette();
   const speed=(n:number)=>Math.round(miles?n/1.609344:n)+(miles?' mph':' km/h');
-  const metrics:[SymbolName,string,string][]=[];
+  const metrics:[RideSymbolName,string,string][]=[];
   if(reading.low!==undefined)metrics.push(['thermometer',t('Temperature'),range(reading.low,reading.high,miles)]);
   // A low probability from one model must not hide another's rain forecast.
   const showAmount=reading.rain!==undefined && (reading.rain>=1.5 || (reading.rain>=.1 && (reading.chance??0)<30));
@@ -107,7 +107,7 @@ function Metrics({reading,miles}:{reading:RideConditions;miles:boolean}){
   if(!metrics.length)return null;
   return <View style={s.metrics}>
     {metrics.map(([icon,name,value])=><View key={name} accessible accessibilityLabel={value.startsWith(name)?value:name+' '+value} style={s.measure}>
-      <Symbols name={icon} color={p.accent} size={18}/>
+      <RideSymbol name={icon} color={p.accent} size={18}/>
       <Text translate={false} style={[s.measurement,{color:p.text}]}>{value}</Text>
     </View>)}
   </View>;

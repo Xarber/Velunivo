@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Order matches languages in core.ts (excluding English, the lookup key).
 const phrases:Record<string,[string,string,string,string,string]>={
+  "Recorded audio":["Audio registrato","Audio grabado","Audio enregistré","Aufgenommenes Audio","Áudio gravado"],
+  "Recorded video":["Video registrato","Vídeo grabado","Vidéo enregistrée","Aufgenommenes Video","Vídeo gravado"],
+  "Map style unavailable":["Stile della mappa non disponibile","Estilo del mapa no disponible","Style de carte indisponible","Kartenstil nicht verfügbar","Estilo do mapa indisponível"],
+  "Unexpected base style":["Stile della mappa di base non riconosciuto","Estilo del mapa base desconocido","Style de fond de carte inconnu","Unbekannter Basiskartenstil","Estilo do mapa base desconhecido"],
+  "Open source":["Codice e licenze","Código abierto","Code source","Open Source","Código aberto"],
+  "View source on GitHub":["Vedi il codice su GitHub","Ver código en GitHub","Voir le code sur GitHub","Quellcode auf GitHub ansehen","Ver código no GitHub"],
   "Media unavailable":["Contenuto non disponibile","Contenido no disponible","Média indisponible","Medium nicht verfügbar","Mídia indisponível"],
   "Playback speed":["Velocità di riproduzione","Velocidad de reproducción","Vitesse de lecture","Wiedergabegeschwindigkeit","Velocidade de reprodução"],
   "Loading replay":["Caricamento della riproduzione","Cargando la reproducción","Chargement de la lecture","Wiedergabe wird geladen","Carregando a reprodução"],

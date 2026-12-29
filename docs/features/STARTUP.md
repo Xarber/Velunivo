@@ -32,7 +32,7 @@ The install prompt stays with the top-level page. The early screen and the regul
 
 The worker prepares content-hashed scripts including async dependencies, UI fonts, tour images and the map engine worker before activation. A missing script or HTML fallback fails installation so an older installation can continue serving a coherent shell. Browser visits cannot replace that offline HTML with another release's entry points. Map tiles, account requests and route results remain outside the cache. Loading the peer constructor is deferred until the first actual peer request.
 
-Import Ionicons or MaterialCommunityIcons from its direct @expo/vector-icons subpath. The package root re-exports every family, including large unrelated glyph tables. Direct imports preserve the chosen icons and remove those extra asset references from native and web bundles. The worker precaches these two families. Review that list before introducing a third.
+Import Ionicons directly from its @expo/vector-icons subpath. The package root re-exports every family, including unrelated glyph tables. The few additional weather, vehicle and call icons use the original vector paths in RideSymbol. The service worker retains support for older MaterialCommunityIcons exports, but new builds should not need that font. See [licensing](../LICENSING.md) for regeneration.
 
 Diagnostic collection still starts at the entry point when enabled. The all-keys retention pass waits three seconds and coalesces repeated activations for an hour. Each export checks the seven-day cutoff again before reading log contents. Log writes no longer wait for a database scan. A failed cleanup can retry on the next foreground event.
 
