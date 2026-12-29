@@ -48,8 +48,9 @@ function KeyboardBoundary({children}:Children){
 export function usePanelKeyboard(enabled:boolean,available:number,top:number,bottom=12,fitToFrame=false){
   const [frameY,setFrameY]=useState<number | null>(null);
   const reduced=useReducedMotion();
+  const observe=enabled && (formOwnsKeyboard || (Platform.OS==='android' && fitToFrame));
   useEffect(()=>{
-    if(!formOwnsKeyboard || !enabled)return;
+    if(!observe)return;
     const change=(visible:boolean,event?:KeyboardEvent,animate=true)=>{
       if(event && animate && !reduced)Keyboard.scheduleLayoutAnimation(event);
       const y=event?.endCoordinates?.screenY ?? Keyboard.metrics()?.screenY;
@@ -57,31 +58,33 @@ export function usePanelKeyboard(enabled:boolean,available:number,top:number,bot
     };
     const sync=(event?:KeyboardEvent)=>change(Keyboard.isVisible(),event,false);
     const subscriptions=[
-      Keyboard.addListener('keyboardWillShow',event=>change(true,event)),
-      Keyboard.addListener('keyboardWillHide',event=>change(false,event)),
       Keyboard.addListener('keyboardDidShow',sync),
       Keyboard.addListener('keyboardDidHide',sync),
     ];
-    if(fitToFrame){
+    if(formOwnsKeyboard){
+      subscriptions.push(Keyboard.addListener('keyboardWillShow',event=>change(true,event)),
+        Keyboard.addListener('keyboardWillHide',event=>change(false,event)));
+    }
+    if(fitToFrame && formOwnsKeyboard){
       // Rotation and keyboard changes don't always emit another show event.
       subscriptions.push(Keyboard.addListener('keyboardDidChangeFrame',sync));
     }
     sync();
     return ()=>subscriptions.forEach(subscription=>subscription.remove());
-  },[enabled,reduced,fitToFrame]);
-  if(!formOwnsKeyboard || !enabled || frameY===null)return undefined;
+  },[observe,reduced,fitToFrame]);
+  if(!observe || frameY===null)return undefined;
   const offset=fitToFrame?Math.max(bottom,available-frameY+8):bottom;
   return {height:Math.max(0,available-top-offset-8),bottom:offset};
 }
 
 // Make room for a row of suggestions when possible, without jumping when
 // the user is already looking at the active field.
-export function pointScrollTarget(offset:number,top:number,height:number,y:number,fieldHeight:number){
+export function pointScrollTarget(offset:number,top:number,height:number,y:number,fieldHeight:number,revealResult=false){
   if(height<=0 || fieldHeight<=0)return offset;
   const relative=y-top;
   if(relative<0)return Math.max(0,offset+relative-6);
-  if(relative+fieldHeight>height-4){
-    const room=Math.min(56,Math.max(0,height-fieldHeight-8));
+  const room=Math.min(revealResult?78:56,Math.max(0,height-fieldHeight-8));
+  if(relative+fieldHeight+(revealResult?room:0)>height-4){
     return Math.max(0,offset+relative+fieldHeight+room+4-height);
   }
   return offset;

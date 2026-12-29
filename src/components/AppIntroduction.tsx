@@ -45,7 +45,7 @@ function IntroductionFrame({background, children}: {background: string; children
 function Welcome({dismiss}: {dismiss: () => void}) {
   const p = usePalette();
   const [page, setPage] = useState(0);
-  const {width, height, fontScale} = useWindowDimensions();
+  const {width, height, fontScale, scale} = useWindowDimensions();
   const wide = width >= 640 && width > height && fontScale < 1.6;
   const compact = height < 510;
   const step = welcomePages[page];
@@ -163,9 +163,11 @@ function Welcome({dismiss}: {dismiss: () => void}) {
           >
             <Ionicons name={step.icon} color={p.accent} size={compact ? 22 : 28} />
             <Text
+              key={Platform.OS === 'android' ? `heading-${scale}-${fontScale}` : 'heading'}
               accessibilityRole="header"
               style={[
                 styles.title,
+                {alignSelf: 'stretch'},
                 {textAlign: wide ? 'left' : 'center', fontSize: compact ? 23 : 27, color: p.text},
               ]}
             >

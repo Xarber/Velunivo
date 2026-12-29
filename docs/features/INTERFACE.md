@@ -105,3 +105,9 @@ A scrolling set of options offers an extra paging control only if the labels exc
 ### Settings search
 
 Settings keeps X-Center ID at the top when browsing. A non-empty search moves results up to the field, temporarily hiding the overview, installation, update and version surfaces without unmounting them. Clearing restores those surfaces and the grouped list. Search supports the X-Center ID details page and remembered charge in Recording & battery. A single result opens with the keyboard Search / Enter key. `scripts/test-interface.mjs` checks the field, hiding and restoring unrelated content and the two return paths.
+
+### Short windows and native input
+
+On Android the planner uses a normal in-place text editor, even with a landscape keyboard. Only an open planner subscribes to the Android keyboard frame. Use the actual overlap with the measured overlay so an Android window that already resized does not lose the keyboard height twice. In a short editing window on both platforms the header scrolls with the fields. Focus reserves space for the first suggestion when possible. Other Android sheets retain their previous layout. The welcome heading spans the available column and resets text measurement after a density or text scale change.
+
+The shared iOS replay timeline accepts a tap anywhere on the track as well as a drag. A tap uses the same native sliding callbacks for recorded rides and memories. It pauses and seeks without changing playback rate. Check that portrait and landscape selection still keep Back and the timeline available and the expanded sheet scrolls to the final metric.

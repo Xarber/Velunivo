@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React, {useState, useRef, useLayoutEffect} from 'react';
-import {Keyboard, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type TextInput} from 'react-native';
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type TextInput,
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {t} from '../i18n/core';
-import {formOwnsKeyboard, phoneForm, pointScrollTarget} from './KeyboardPage';
+import {phoneForm, pointScrollTarget} from './KeyboardPage';
 import {motionProps} from './WebMotion';
 import MotionView from './MotionView';
 import Text from './LocalizedText';
@@ -53,7 +62,7 @@ export default function PlannerPanel({
         if (!active) return;
         field.measureInWindow((_, y, __, h) => {
           if (!active || field !== focusedPoint.current || !field.isFocused()) return;
-          const target = pointScrollTarget(offset.current, top, height, y, h);
+          const target = pointScrollTarget(offset.current, top, height, y, h, true);
           if (target !== offset.current) scroller.current?.scrollTo({y: target, animated: false});
         });
       });
@@ -74,66 +83,78 @@ export default function PlannerPanel({
       {actions}
     </View>
   );
-  return (
-    <>
-      <View onLayout={(e) => measure(e.nativeEvent.layout.height)} style={s.header}>
-        <View style={s.row}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={shortHeader ? 1 : undefined}
-            adjustsFontSizeToFit={shortHeader}
-            maxFontSizeMultiplier={shortHeader ? 1.6 : undefined}
-            style={[s.title, shortHeader && {fontSize: 19}, {color: p.text}]}
-          >
-            Where to?
-          </Text>
-          {editing && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Hide keyboard')}
-              onPress={Keyboard.dismiss}
-              style={s.hit}
-            >
-              <Ionicons name="chevron-down" size={23} color={p.accent} />
-            </Pressable>
-          )}
+  // In a short landscape window, let the header scroll away to make
+  // room for an editable point and the first search result together.
+  const scrollHeader = editing && available < 210;
+  const header = (
+    <View onLayout={(e) => measure(e.nativeEvent.layout.height)} style={s.header}>
+      <View style={s.row}>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={shortHeader ? 1 : undefined}
+          adjustsFontSizeToFit={shortHeader}
+          maxFontSizeMultiplier={shortHeader ? 1.6 : undefined}
+          style={[s.title, shortHeader && {fontSize: 19}, {color: p.text}]}
+        >
+          Where to?
+        </Text>
+        {editing && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('Route information')}
-            aria-expanded={details}
-            accessibilityState={{expanded: details}}
-            {...motionProps('button')}
-            onPress={() => {
-              if (!details) scroller.current?.scrollTo({y: 0, animated: false});
-              setDetails((v) => !v);
-            }}
+            accessibilityLabel={t('Hide keyboard')}
+            onPress={Keyboard.dismiss}
             style={s.hit}
           >
-            <Ionicons
-              name={details ? 'information-circle' : 'information-circle-outline'}
-              size={23}
-              color={p.accent}
-            />
+            <Ionicons name="chevron-down" size={23} color={p.accent} />
           </Pressable>
-          <Pressable
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={t('Close planner')}
-            disabled={busy}
-            {...motionProps('button')}
-            onPress={close}
-            style={[s.hit, {opacity: busy ? 0.45 : 1}]}
-          >
-            <View style={[s.close, {backgroundColor: p.line}]}>
-              <Ionicons name="close" size={19} color={p.text} />
-            </View>
-          </Pressable>
-        </View>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Route information')}
+          aria-expanded={details}
+          accessibilityState={{expanded: details}}
+          {...motionProps('button')}
+          onPress={() => {
+            if (!details) scroller.current?.scrollTo({y: 0, animated: false});
+            setDetails((v) => !v);
+          }}
+          style={s.hit}
+        >
+          <Ionicons
+            name={details ? 'information-circle' : 'information-circle-outline'}
+            size={23}
+            color={p.accent}
+          />
+        </Pressable>
+        <Pressable
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={t('Close planner')}
+          disabled={busy}
+          {...motionProps('button')}
+          onPress={close}
+          style={[s.hit, {opacity: busy ? 0.45 : 1}]}
+        >
+          <View style={[s.close, {backgroundColor: p.line}]}>
+            <Ionicons name="close" size={19} color={p.text} />
+          </View>
+        </Pressable>
       </View>
+    </View>
+  );
+  return (
+    <>
+      {!scrollHeader && header}
       <ScrollView
         {...phoneForm}
         automaticallyAdjustKeyboardInsets={false}
-        onScroll={formOwnsKeyboard ? (event) => {offset.current = event.nativeEvent.contentOffset.y;} : undefined}
+        onScroll={
+          Platform.OS === 'web'
+            ? undefined
+            : (event) => {
+                offset.current = event.nativeEvent.contentOffset.y;
+              }
+        }
         scrollEventThrottle={32}
         ref={scroller}
         scrollEnabled={!dragging}
@@ -142,6 +163,7 @@ export default function PlannerPanel({
         style={{flex: 1, minHeight: 0}}
         contentContainerStyle={{paddingHorizontal: 16}}
       >
+        {scrollHeader && <View style={{marginHorizontal: -16}}>{header}</View>}
         {details && (
           <MotionView>
             <Text style={[s.hint, {color: p.muted}]}>

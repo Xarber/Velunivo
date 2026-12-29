@@ -49,7 +49,7 @@ function fixture(OS='ios',isPad=false,reduced=false){
     phoneForm:Record<string,unknown>;
     MapNameForm:(p:{children:string})=>Node;
     usePanelKeyboard:(enabled:boolean,height:number,top:number,bottom?:number,fit?:boolean)=>{height:number;bottom:number}|undefined;
-    pointScrollTarget(offset:number,top:number,height:number,y:number,h:number):number;
+    pointScrollTarget(offset:number,top:number,height:number,y:number,h:number,revealResult?:boolean):number;
   };
   return {
     ...api,events,animations,
@@ -173,4 +173,35 @@ test('expose a hidden focused stop without disturbing fields already on screen',
   assert.equal(target(30,100,54,170,44),96);
   assert.equal(target(15,100,0,180,44),15);
   assert.equal(target(20,100,150,80,0),20);
+});
+
+test('Android only fits the planner, subtracting the keyboard once whether the OS resized the root or overlaid the window',()=>{
+  const f=fixture('android');
+  const panel=(height=790,top=24)=>f.usePanelKeyboard(true,height,top,12,true);
+  assert.equal(panel(),undefined);
+  assert.deepEqual([...f.events.keys()],['keyboardDidShow','keyboardDidHide']);
+  f.fire('keyboardDidShow',512);
+  assert.deepEqual({...panel()},{height:472,bottom:286});
+  assert.deepEqual({...panel(480)},{height:436,bottom:12});
+  f.fire('keyboardDidShow',153);
+  assert.deepEqual({...panel(322)},{height:113,bottom:177});
+  assert.ok(f.pointScrollTarget(0,32,113,180,48)>0);
+  assert.equal(f.usePanelKeyboard(true,322,24,12,false),undefined);
+  assert.equal(f.events.size,0);
+  assert.deepEqual(f.animations,[]);
+  f.fire('keyboardDidHide');
+  panel();
+  assert.equal(panel(),undefined);
+  f.dispose();assert.equal(f.events.size,0);
+  const web=fixture('web');
+  assert.equal(web.usePanelKeyboard(true,700,25,8,true),undefined);
+  assert.equal(web.events.size,0);
+});
+
+test('short landscape panels make room below the destination for a search result',()=>{
+  const {pointScrollTarget:target}=fixture('android');
+  assert.equal(target(0,8,165,116,48,true),73);
+  assert.equal(target(73,8,165,43,48,true),73);
+  assert.equal(target(0,8,76,108,48,true),96);
+  assert.equal(target(0,8,76,8,48,true),0);
 });
