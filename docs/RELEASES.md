@@ -232,3 +232,7 @@ Android reads the required NDK version from the installed React Native Gradle ca
 ### Failed package uploads
 
 Each platform saves its verified files through `.github/actions/persist-artifact`. GitHub's built-in retries can fail after a successful compilation (simulator job 162186113825 on build 180). The action gives the service 30 seconds, then retries once on the same runner, using the same product name and files. Only a failed attempt can replace an incomplete upload with that name in that run. It never replaces a published release asset. Canceled jobs stop, missing files fail, and the final upload remains required. If the runner has already gone away, confirm which artifacts exist before starting a targeted recovery.
+
+### Reusing a local Metro cache
+
+`metro.config.js` extends the default Metro cache version with a digest of the package version and sorted public Expo build variables. Without this, an unchanged `appVersion.ts` transform from a different exported revision can announce an old release even when new screens load. Restart Metro when changing these inputs. The cache key ignores private variables, preserves the existing web storage resolver and does not touch the user's device data. Verify the visible release and developer revision in addition to the native package identity.
