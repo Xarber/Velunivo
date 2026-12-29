@@ -48,6 +48,8 @@ Use `node scripts/test-ride-details.mjs https://<candidate-host>` with Playwrigh
 
 The unit suites `history-performance`, `historical-telemetry`, `telemetry-plot`, `scatter-plot`, `ride-battery-curve`, `explorer-display` and `help-placement` use deterministic fixtures. On a device, test long archive lists, interrupted reads, screen-reader increments, selection with larger text, keyboard avoidance, full scroll under the tab bar and GPS stopping after challenge allocation. Verify the estimate hides when switching to an ineligible vehicle and live readings replace it after reconnecting. Test with physical hardware before treating Bluetooth behavior or background handling as validated.
 
+Run `CHROME_CHANNEL=chrome RIDES=305 node scripts/measure-library.mjs https://<candidate-host>` for a disposable unsigned guest. In addition to counting summary and sample reads, it records elapsed time, long tasks and WebGL creations across Library, Recorded Rides, an analytics report, returning, scrolling, and leaving the tab. `BASELINE=1` collects observations from older builds without applying the new read limits. `VELUNIVO_CHECK_DIR` saves local screenshots. These figures describe a browser on the test host, not device memory. The shared fixture refuses to seed an existing collection.
+
 ### Startup and first use
 
 For an unmodified legacy history the first session can read sample blocks for the learning window. On a subsequent page load with the same archive the `cached.samples` field should be zero. Confirm the cache does not travel in a backup and that replacing history, even with matching IDs, requires fresh measurements. See `tests/history-performance.test.ts`.
