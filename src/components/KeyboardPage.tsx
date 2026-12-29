@@ -77,6 +77,14 @@ export function usePanelKeyboard(enabled:boolean,available:number,top:number,bot
   return {height:Math.max(0,available-top-offset-8),bottom:offset};
 }
 
+// Android may have already panned the editor by keyboardDidShow. For a direct
+// trip the departure and destination always belong at the top after dismissal.
+// For a long stop list preserve the previous reading position instead.
+export function plannerReturnOffset(before:number|null,pointCount:number){
+  if(before===null)return null;
+  return Platform.OS==='android' && pointCount===2 ? 0 : Math.max(0,before);
+}
+
 // Make room for a row of suggestions when possible, without jumping when
 // the user is already looking at the active field.
 export function pointScrollTarget(offset:number,top:number,height:number,y:number,fieldHeight:number,revealResult=false){

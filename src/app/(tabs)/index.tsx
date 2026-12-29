@@ -368,7 +368,7 @@ export default function Explore() {
       {picking && <View style={{ position: 'absolute', bottom: 12, left: 12 }}><Button title={t("Cancel map selection")} secondary onPress={() => { setPicking(null); setPlanner(true); }} /></View>}
     {!picking && <GlassSurface expanded={expandedPanel} {...motionProps('sheet')} style={[s.floatingPanel, { backgroundColor: panelP.bg, left: (width<380?14:20) + webLeft, right: wide ? undefined : (width<380?14:20) + webRight, width: wide ? active?(landscape?Math.min(340,width*.42):390):sheet.column : undefined, bottom: sheet.bottom, zIndex:landscape&&expandedPanel?100:10, height: visiblePanelHeight },keyboardPanel]}>
       {planner?<PaletteProvider value={panelP}>
-        <PlannerPanel busy={busy} actions={plannerActions} available={keyboardPanel?.height??sheetLimit} editing={!!keyboardPanel} focusedPoint={focusedPoint} close={()=>setPlanner(false)} measure={setPanelHeaderHeight} measureContent={setPanelContentHeight} dragging={plannerDragging}>
+        <PlannerPanel pointCount={plannerPoints.length} busy={busy} actions={plannerActions} available={keyboardPanel?.height??sheetLimit} editing={!!keyboardPanel} focusedPoint={focusedPoint} close={()=>setPlanner(false)} measure={setPanelHeaderHeight} measureContent={setPanelContentHeight} dragging={plannerDragging}>
           {plannerContent}
         </PlannerPanel>
       </PaletteProvider>:<PaletteProvider value={panelP}><SwipeArea onSwipe={setPanelOpen} style={{ paddingTop: 8 }} onLayout={e=>setPanelHeaderHeight(e.nativeEvent.layout.height)}>

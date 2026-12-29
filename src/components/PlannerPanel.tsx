@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {t} from '../i18n/core';
-import {phoneForm, pointScrollTarget} from './KeyboardPage';
+import {phoneForm, plannerReturnOffset, pointScrollTarget} from './KeyboardPage';
 import {motionProps} from './WebMotion';
 import MotionView from './MotionView';
 import Text from './LocalizedText';
@@ -29,6 +29,7 @@ export default function PlannerPanel({
   available,
   editing,
   focusedPoint,
+  pointCount,
 }: {
   busy: boolean;
   close(): void;
@@ -39,6 +40,7 @@ export default function PlannerPanel({
   actions: React.ReactNode;
   available: number;
   editing: boolean;
+  pointCount: number;
   focusedPoint: React.RefObject<TextInput | null>;
 }) {
   const scroller = useRef<ScrollView>(null);
@@ -57,12 +59,24 @@ export default function PlannerPanel({
     if (!editing) {
       // A short editor scrolls past the header and the origin to reveal a match.
       // Reset only that temporary offset, keeping a multi-stop list where the user left it.
-      const y = beforeKeyboard.current;
+      const y = plannerReturnOffset(beforeKeyboard.current, pointCount);
       if (y === null) return;
-      beforeKeyboard.current = null;
-      offset.current = y;
-      scroller.current?.scrollTo({y, animated: false});
-      return;
+      const restore = () => {
+        offset.current = y;
+        scroller.current?.scrollTo({y, animated: false});
+      };
+      restore();
+      if (Platform.OS !== 'android') {
+        beforeKeyboard.current = null;
+        return;
+      }
+      // Rotation can move the header out of the scroller in the same commit.
+      // Let the native layout settle before consuming the saved position.
+      const frame = requestAnimationFrame(() => {
+        beforeKeyboard.current = null;
+        restore();
+      });
+      return () => cancelAnimationFrame(frame);
     }
     beforeKeyboard.current ??= Math.max(0, offset.current);
     let active = true;
@@ -82,7 +96,7 @@ export default function PlannerPanel({
       active = false;
       cancelAnimationFrame(frame);
     };
-  }, [editing, available, pinned, focusedPoint]);
+  }, [editing, available, pinned, focusedPoint, pointCount]);
   useLayoutEffect(() => {
     if (fields && (!pinned || buttons)) measureContent(fields + (pinned ? buttons : 0));
   }, [fields, buttons, pinned, measureContent]);

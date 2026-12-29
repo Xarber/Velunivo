@@ -49,6 +49,7 @@ function fixture(OS='ios',isPad=false,reduced=false){
     phoneForm:Record<string,unknown>;
     MapNameForm:(p:{children:string})=>Node;
     usePanelKeyboard:(enabled:boolean,height:number,top:number,bottom?:number,fit?:boolean)=>{height:number;bottom:number}|undefined;
+    plannerReturnOffset(before:number|null,pointCount:number):number|null;
     pointScrollTarget(offset:number,top:number,height:number,y:number,h:number,revealResult?:boolean):number;
   };
   return {
@@ -204,4 +205,13 @@ test('short landscape panels make room below the destination for a search result
   assert.equal(target(73,8,165,43,48,true),73);
   assert.equal(target(0,8,76,108,48,true),96);
   assert.equal(target(0,8,76,8,48,true),0);
+});
+
+test('Android keyboard dismissal drops automatic pan only for a direct route',()=>{
+  const {plannerReturnOffset:restore}=fixture('android');
+  assert.equal(restore(null,2),null);
+  assert.equal(restore(76,2),0);
+  assert.equal(restore(76,4),76);
+  assert.equal(restore(-8,3),0);
+  assert.equal(fixture('ios').plannerReturnOffset(76,2),76);
 });
