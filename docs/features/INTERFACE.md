@@ -97,3 +97,7 @@ Recorded rides and Memories use `ReplayDock` and `ReplayTimeline`. The available
 ### Recent rides in the Library
 
 Recorded ride previews include a localized date to distinguish repeated trips. Both recent cards and full history use `libraryBattery` for the percentage used. Explicit manual reports from older archives remain readable even when the feedback flag is missing. Skipped, pending, simulated vehicle and out-of-range readings are left out. Hidden Bluetooth percentages stay hidden in both lists. This is a presentation rule and does not change stored rides.
+
+### Scrolling choices and analytics
+
+A scrolling set of options offers an extra paging control only if the labels exceed the available width. It exposes the first partially hidden option and returns to the beginning at the end. Moving the view never selects a different time range or series. Selecting a label reveals only the part that was off screen. Keyboard arrows, Home and End select options, and Reduce Motion disables animated scrolling. The analytics overview and insight screens use shared icon and value rows. Report values keep their original precision and use the selected language’s number formatting.

@@ -150,6 +150,8 @@ const phrases:Record<string,[string,string,string,string,string]>={
   'Change your ride vehicle in Where to.':['Puoi cambiare veicolo in “Dove vuoi andare?”.','Cambia de vehículo en «¿Adónde?».','Changez de véhicule dans « Où aller ? ».','Unter „Wohin?“ kannst du das Fahrzeug wechseln.','Troque de veículo em “Para onde?”.'],
   'Simulated battery':['Batteria simulata','Batería simulada','Batterie simulée','Simulierter Akkustand','Bateria simulada'],
   'Dismiss actions':['Chiudi azioni','Cerrar acciones','Fermer le menu','Aktionsmenü schließen','Fechar ações'],
+  'Show first options':['Mostra le prime opzioni','Mostrar las primeras opciones','Afficher les premières options','Erste Optionen anzeigen','Mostrar as primeiras opções'],
+  'Show more options':['Mostra altre opzioni','Mostrar más opciones','Afficher plus d’options','Weitere Optionen anzeigen','Mostrar mais opções'],
   'Search settings':['Cerca nelle impostazioni','Buscar en ajustes','Rechercher dans les réglages','Einstellungen durchsuchen','Buscar nas configurações'],
   'Clear search':['Cancella ricerca','Borrar búsqueda','Effacer la recherche','Suche löschen','Limpar busca'],
   'Show welcome tour':['Mostra la guida iniziale','Ver la introducción','Voir la présentation','Einführung anzeigen','Ver apresentação'],

@@ -33,18 +33,25 @@ export function RideSummary({meters,count,unit,metrics}:{
       </View>
     </View>
     <View style={[s.grid,{borderColor:p.line}]}>
-      {metrics.map(m=><View key={m.label} style={s.cell}>
-        <View style={s.caption}>
-          <Ionicons aria-hidden name={m.icon} size={16} color={p.accent}/>
-          <Text style={{fontWeight:'500',color:p.muted,fontSize:13,flexShrink:1}}>{m.label}</Text>
-        </View>
-        <Text translate={false} style={[s.value,{color:p.text}]}>{m.value}</Text>
-      </View>)}
+      {metrics.map(m=><RideMetric key={m.label} {...m}/>)}
     </View>
   </View>;
 }
 
+export const RideMetric=React.memo(function RideMetric({icon,label,value,card}:Metric&{card?:boolean}){
+  const p=usePalette();
+  return <View style={[s.cell,card&&s.metric,card&&{backgroundColor:p.card}]}
+    accessible accessibilityLabel={t(label)+' · '+value}>
+    <View style={s.caption}>
+      <Ionicons aria-hidden name={icon} size={16} color={p.accent}/>
+      <Text style={{fontWeight:'500',color:p.muted,fontSize:13,flexShrink:1}}>{label}</Text>
+    </View>
+    <Text translate={false} style={[s.value,{color:p.text,marginTop:'auto'}]}>{value}</Text>
+  </View>;
+});
+
 const s=StyleSheet.create({
+  metric:{minWidth:125,flexBasis:'44%',padding:12,borderRadius:16},
   card:{padding:18,gap:16,borderRadius:24,borderCurve:'continuous'},
   top:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:10},
   total:{fontWeight:'700',fontSize:36,letterSpacing:-1.1,fontVariant:['tabular-nums']},

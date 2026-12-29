@@ -188,6 +188,25 @@ async function check(theme, width, height, reducedMotion) {
     await button('Ride analytics').first().click();
     await choice('Overview').waitFor();
     await checkView('report');
+    const moreChoices=button('Show more options');
+    const firstChoices=button('Show first options');
+    const group=page.getByRole('radiogroup',{name:'Ride analytics'});
+    const left=()=>group.evaluate(el=>el.scrollLeft);
+    await moreChoices.click();
+    await page.waitForFunction(()=>document.querySelector('[role=radiogroup]')?.scrollLeft>30);
+    await selected('Overview');
+    for(let i=0;i<6&&await moreChoices.count();i++){
+      await page.waitForTimeout(350);
+      if(await moreChoices.count())await moreChoices.click();
+    }
+    await firstChoices.click();
+    await page.waitForFunction(()=>document.querySelector('[role=radiogroup]')?.scrollLeft<1);
+    assert.ok(await left()<1);
+    await selected('Overview');
+    await choice('Overview').press('End');
+    await selected('Compare');
+    await choice('Compare').press('Home');
+    await selected('Overview');
     await choice('Performance').click();
     const plot = slider('Speed versus voltage');
     await plot.waitFor();

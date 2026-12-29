@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{useEffect,useRef} from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import React,{useEffect,useRef,useState} from 'react';
 import {Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {moreSegments,revealSegment,segmentOverflow,type SegmentPosition} from '../core/segmentViewport';
 import {t} from '../i18n/core';
 import Text from './LocalizedText';
+import PressMotion from './PressMotion';
 import {choiceInput} from './choiceInput';
 import {motionProps,useReducedMotion} from './WebMotion';
 import {usePalette} from './ui';
@@ -17,22 +20,31 @@ export default function SegmentPicker<T extends string>({label,items,value,onSel
   const p=usePalette(),reduced=useReducedMotion();
   const scroll=useRef<ScrollView>(null);
   const viewport=useRef({width:0,x:0});
-  const positions=useRef(new Map<T,{x:number;width:number}>());
+  const positions=useRef(new Map<T,SegmentPosition>());
+  const [track,setTrack]=useState(0),[content,setContent]=useState(0);
+  const [atEnd,setAtEnd]=useState(false);
+  const pages=segmentOverflow(track,content);
   const follow=React.useCallback(()=>{
-    const selected=positions.current.get(value);
-    const {width,x}=viewport.current;
-    if(!selected||!width)return;
-    const start=selected.x-4;
-    const end=selected.x+selected.width+4-width;
-    const next=Math.max(0,Math.min(start,Math.max(x,end)));
-    if(Math.abs(x-next)>1)scroll.current?.scrollTo({x:next,animated:!reduced});
+    const next=revealSegment(positions.current.get(value),viewport.current);
+    if(next!==undefined)scroll.current?.scrollTo({x:next,animated:!reduced});
   },[value,reduced]);
   useEffect(follow,[follow]);
-  return <View style={[s.track,{backgroundColor:p.line}]} accessibilityRole="radiogroup" accessibilityLabel={t(label)}>
-    <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator={false}
+  useEffect(()=>{
+    const active=new Set(items.map(item=>item.key));
+    for(const key of positions.current.keys())if(!active.has(key))positions.current.delete(key);
+  },[items]);
+  const syncEnd=React.useCallback(()=>{
+    const {x,width}=viewport.current;
+    setAtEnd(content>0&&width>0&&x+width>=content-1);
+  },[content]);
+  useEffect(syncEnd,[syncEnd]);
+  return <View style={[s.track,{backgroundColor:p.line}]} onLayout={({nativeEvent})=>setTrack(nativeEvent.layout.width)}>
+    <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator={false} style={s.scroll}
+      accessibilityRole="radiogroup" accessibilityLabel={t(label)}
       contentContainerStyle={s.contents} scrollEventThrottle={32} keyboardShouldPersistTaps="handled"
-      onLayout={({nativeEvent})=>{viewport.current.width=nativeEvent.layout.width;follow();}}
-      onScroll={({nativeEvent})=>{viewport.current.x=nativeEvent.contentOffset.x;}}>
+      onContentSizeChange={width=>setContent(width)}
+      onLayout={({nativeEvent})=>{viewport.current.width=nativeEvent.layout.width;syncEnd();follow();}}
+      onScroll={({nativeEvent})=>{viewport.current.x=nativeEvent.contentOffset.x;syncEnd();}}>
       {items.map(item=>{
         const active=item.key===value;
         const title=item.literal?item.title:t(item.title);
@@ -43,16 +55,30 @@ export default function SegmentPicker<T extends string>({label,items,value,onSel
             if(active)follow();
           }}
           onPress={()=>{if(!active)onSelect(item.key);}}
-          style={({pressed})=>[s.option,active&&[s.selected,{backgroundColor:p.card}],pressed&&{opacity:.74}]}>
+          style={({pressed})=>[s.option,track>0&&{maxWidth:Math.max(66,track-52)},
+            active&&[s.selected,{backgroundColor:p.card}],pressed&&{opacity:.74}]}>
           <Text translate={false} style={[s.label,{color:active?p.text:p.muted}]}>{title}</Text>
         </Pressable>;
       })}
     </ScrollView>
+    {pages&&<PressMotion accessibilityRole="button"
+      accessibilityLabel={t(atEnd?'Show first options':'Show more options')}
+      style={({pressed})=>[s.more,{backgroundColor:pressed?p.card:p.line}]}
+      onPress={()=>{
+        const x=moreSegments(content,viewport.current,positions.current.values());
+        scroll.current?.scrollTo({x,animated:!reduced});
+      }}>
+      <View style={[s.divider,{backgroundColor:p.muted}]} />
+      <Ionicons aria-hidden name={atEnd?'chevron-back':'chevron-forward'} size={18} color={p.accent}/>
+    </PressMotion>}
   </View>;
 }
 
 const s=StyleSheet.create({
-  track:{borderRadius:17,borderCurve:'continuous',overflow:'hidden'},
+  track:{flexDirection:'row',borderRadius:17,borderCurve:'continuous',overflow:'hidden'},
+  scroll:{flex:1,minWidth:0},
+  more:{width:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  divider:{position:'absolute',left:0,width:StyleSheet.hairlineWidth,height:20,opacity:.35},
   contents:{padding:4,flexGrow:1},
   option:{flexGrow:1,minHeight:44,minWidth:54,paddingVertical:8,paddingHorizontal:10,
     justifyContent:'center',alignItems:'center',borderRadius:13,borderCurve:'continuous'},

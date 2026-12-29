@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Ionicons from '@expo/vector-icons/Ionicons';
 import SegmentPicker from './SegmentPicker';
+import {RideMetric} from './RideSummary';
 import InfoButton from './InfoButton';
 import ProgressTrack from './ProgressTrack';
 import {RowGroup, InlineAction} from './InsetRows';
@@ -48,6 +49,20 @@ function recordedRoute(r: RecordedRide): import('../core/types').Route {
     details: {},
     warnings: [],
   };
+}
+function metricIcon(label:string):keyof typeof Ionicons.glyphMap{
+  if(/temperature/i.test(label))return 'thermometer-outline';
+  if(/voltage/i.test(label))return 'pulse-outline';
+  if(/battery/i.test(label))return 'battery-half-outline';
+  if(/recovered|regenerative/i.test(label))return 'battery-charging-outline';
+  if(/efficiency/i.test(label))return 'leaf-outline';
+  if(/energy|power|electrical/i.test(label))return 'flash-outline';
+  if(/time|interval/i.test(label))return 'time-outline';
+  if(/distance/i.test(label))return 'navigate-outline';
+  if(/speed|^P[0-9]/i.test(label))return 'speedometer-outline';
+  if(/connection|bluetooth/i.test(label))return 'bluetooth-outline';
+  if(/gps/i.test(label))return 'locate-outline';
+  return 'alert-circle-outline';
 }
 const sections = [
   'Overview',
@@ -135,6 +150,9 @@ function Report({id}: {id: string}) {
   const peer = others.find((r) => r.id === compareId) ?? others[0];
   const [failedPeer, setFailedPeer] = useState('');
   const locale = languageTag();
+  const formats=useMemo(()=>[0,1,2,3].map(digits=>new Intl.NumberFormat(locale,{
+    minimumFractionDigits:digits,maximumFractionDigits:digits,
+  })),[locale]);
   const labels = useMemo(() => {
     const date = new Intl.DateTimeFormat(locale, {
       month: 'short',
@@ -190,26 +208,8 @@ function Report({id}: {id: string}) {
   };
   const metric = (label: string, value: number | undefined, unit = '', digits = 1) =>
     allowed(label) && value !== undefined && Number.isFinite(value) ? (
-      <View
-        key={label}
-        style={{
-          minWidth: 125,
-          flexGrow: 1,
-          flexBasis: '44%',
-          padding: 12,
-          borderRadius: 16,
-          backgroundColor: p.card,
-          gap: 4,
-        }}
-      >
-        <Text style={{color: p.muted, fontSize: 13}}>{label}</Text>
-        <Text
-          translate={false}
-          style={{color: p.text, fontWeight: '700', fontSize: 20, fontVariant: ['tabular-nums']}}
-        >
-          {value.toFixed(digits)} {unit}
-        </Text>
-      </View>
+      <RideMetric card key={label} icon={metricIcon(label)} label={label}
+        value={formats[digits].format(value)+(unit?(unit==='%'?'':' ')+unit:'')}/>
     ) : null;
   const speedScale = n.unit === 'mi' ? 1 / 1.609344 : 1,
     speedUnit = n.unit === 'mi' ? 'mph' : 'km/h';
