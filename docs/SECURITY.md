@@ -47,3 +47,7 @@ See [Mac test broker boundaries](features/SCOOTER_BENCH.md#trust-model-and-verif
 ### File matching in the build environment
 
 The lockfile shares minimatch 11.0.21, already used in Expo 57, with the two tools requesting the affected 10.x range (Expo fingerprinting and the TypeScript ESLint parser). Node 24 supports this version. Remove the scoped override once the upstream requirements resolve to fixed versions. Verify a fresh `npm ci`, Expo dependency checks, project fingerprint generation, lint, type checks and the Expo export when changing this pin. Run both audits again. A clean dependency scan is limited to the packages and advisory database checked.
+
+### Expo build dependency
+
+The lockfile pins node-forge 1.6.0 for the two Expo CLI consumers (`@expo/cli` and `@expo/code-signing-certificates`). Both accept the patch through their existing dependency ranges. The 29 December 2026 audit flagged 1.4.5 in the application toolchain. The standalone service dependency tree was unaffected. Recheck with a clean `npm ci`, `npm ls node-forge`, both audit commands above and Expo configuration and dependency checks.
