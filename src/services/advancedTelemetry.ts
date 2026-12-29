@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {matchedRides, sensorReliability, type SensorQuality} from '../core/telemetryInsights';
+import {createAnalysisReader} from '../core/analysisReader';
+import {matchedRides, type ComparisonRide} from '../core/rideComparison';
+import {sensorReliability, type SensorQuality} from '../core/telemetryInsights';
 import {
   analyzeTelemetry,
   type AdvancedAnalytics,
@@ -12,7 +14,6 @@ import {bluetoothBridge} from '../bluetooth/service';
 import {getAppDataRevision} from './dataChange';
 
 type Analysis = {analytics: AdvancedAnalytics; sensors?: SensorQuality[]};
-const cache = new Map<string, {job: Promise<Analysis>; withSensors: boolean}>();
 
 /** One raw read per detail request. Historic summaries don't need the more
  * expensive per-sensor audit. Never retain the raw track in this cache. */
@@ -42,46 +43,19 @@ async function compute(
   await new Promise((resolve) => setTimeout(resolve, 0));
   return {analytics, sensors: sensorReliability(ride, samples)};
 }
-function analysis(
-  ride: RecordedRide,
-  ranges: string | undefined,
-  benchmarks: string | undefined,
-  withSensors: boolean
-) {
-  const key = JSON.stringify([
-    getAppDataRevision(),
-    ride.id,
-    ride.vehicle.id,
-    ride.samples,
-    ride.lastFixAt,
-    ride.endedAt,
-    ride.meters,
-    ride.bluetooth?.pluginId,
-    ride.bluetooth?.endBattery,
-    ride.batteryUsagePercent,
-    ranges,
-    benchmarks,
-  ]);
-  const existing = cache.get(key);
-  if (existing && (!withSensors || existing.withSensors)) return existing.job;
-  const job = compute(ride, ranges, benchmarks, withSensors);
-  cache.set(key, {job, withSensors});
-  if (cache.size > 6) cache.delete(cache.keys().next().value!);
-  job.catch(() => {
-    if (cache.get(key)?.job === job) cache.delete(key);
-  });
-  return job;
-}
+const reader = createAnalysisReader<Analysis>(compute, getAppDataRevision);
+export const comparisonForRide = reader.compare;
+
 export async function advancedRideAnalytics(ride: RecordedRide, ranges?: string, benchmarks?: string) {
-  return (await analysis(ride, ranges, benchmarks, false)).analytics;
+  return (await reader.read(ride, ranges, benchmarks, false)).analytics;
 }
 export function rideAnalysisWithSensors(ride: RecordedRide, ranges?: string, benchmarks?: string) {
-  return analysis(ride, ranges, benchmarks, true);
+  return reader.read(ride, ranges, benchmarks, true);
 }
 export function comparableEfficiency(
   current: RecordedRide,
   analytics: AdvancedAnalytics,
-  others: {ride: RecordedRide; analytics: AdvancedAnalytics}[]
+  others: ComparisonRide[]
 ) {
   if (analytics.whPerKm === undefined || analytics.quality.electrical < 80 || !analytics.averageMovingKmh)
     return null;

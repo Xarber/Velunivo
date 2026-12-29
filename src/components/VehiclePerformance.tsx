@@ -9,7 +9,7 @@ import {eligiblePerformanceRides,performanceWindows,performanceSeries,type Perfo
 import {displaySpeed} from '../core/rideView';
 import {languageTag,t,countText} from '../i18n/core';
 import {goBack} from '../services/navigation';
-import {recordedRides,rideSamples} from '../services/rideHistory';
+import {presentationRides,rideSamples} from '../services/rideHistory';
 import {useStore} from '../services/store';
 import HistoricalTelemetry from './HistoricalTelemetry';
 import InfoButton from './InfoButton';
@@ -62,7 +62,7 @@ function SpeedComparisons({id,onReady}:{id:string;onReady:()=>void}){
     let live=true;
     async function run(){
       if(!active)return;
-      const rides=eligiblePerformanceRides(await recordedRides(),id);
+      const rides=eligiblePerformanceRides(await presentationRides(),id);
       if(!live)return;
       setCount(rides.length);
       if(rides.length<10)return;

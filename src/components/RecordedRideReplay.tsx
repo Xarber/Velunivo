@@ -11,7 +11,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {RecordedRide} from '../core/recordings';
 import {replayFrames,replayFrameAt} from '../core/rideReplay';
-import {recordedRides,rideSamples} from '../services/rideHistory';
+import {presentationRides,rideSamples} from '../services/rideHistory';
 import {useStore} from '../services/store';
 import {createVehicle} from '../core/vehicles';
 import {distanceLeft,displaySpeed} from '../core/rideView';
@@ -26,7 +26,7 @@ export default function RecordedRideReplay({id}:{id:string}){
  const p=usePalette(),insets=useSafeAreaInsets(),{width,height}=useWindowDimensions(),{navigationOptions:n,updateNavigationOptions}=useStore();
  const [showScratch,setShowScratch]=useState(n.scratchEnabled),[scratchReplay,setScratchReplay]=useState<ScratchReplay|null>(null);
  const [ride,setRide]=useState<RecordedRide|null>(null),[frames,setFrames]=useState<ReturnType<typeof replayFrames>>([]),[error,setError]=useState(''),[elapsed,setElapsed]=useState(0),[playing,setPlaying]=useState(false),[rate,setRate]=useState(1),[expanded,setExpanded]=useState(true),[follow,setFollow]=useState(true),[overview,setOverview]=useState(false),[overviewRequest,setOverviewRequest]=useState(0);
- useEffect(()=>{let cancelled=false;void recordedRides().then(async all=>{const record=all.find(r=>r.id===id);if(!record)throw new Error('Recorded ride not found.');const data=await rideSamples(record);await scratchMap.load();const replay=await ScratchReplay.create(record,data,scratchMap.getSnapshot().index,()=>!cancelled);if(!cancelled){setRide(record);setFrames(replayFrames(record,data));setScratchReplay(replay);}}).catch(e=>{if(!cancelled)setError(e.message);});return()=>{cancelled=true;};},[id]);
+ useEffect(()=>{let cancelled=false;void presentationRides().then(async all=>{if(cancelled)return;const record=all.find(r=>r.id===id);if(!record)throw new Error('Recorded ride not found.');const data=await rideSamples(record);if(cancelled)return;await scratchMap.load();if(cancelled)return;const replay=await ScratchReplay.create(record,data,scratchMap.getSnapshot().index,()=>!cancelled);if(!cancelled){setRide(record);setFrames(replayFrames(record,data));setScratchReplay(replay);}}).catch(e=>{if(!cancelled)setError(e.message);});return()=>{cancelled=true;};},[id]);
  const [panelHeight,setPanelHeight]=useState(Math.min(height*.62,540));
  const panelP = p,landscape=width>height,column=Math.min(340,width*.42),mapPadding=replayMapPadding(width,height,insets,panelHeight);
  const duration=frames.at(-1)?.at || 0,frame=replayFrameAt(frames,elapsed);

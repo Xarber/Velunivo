@@ -6,7 +6,7 @@ import {metricVisible} from '../bluetooth/preferences';
 import type {AnalyticsPoint} from '../core/advancedTelemetry';
 import {createTrendReader} from '../core/historicalTelemetry';
 import {languageTag, t} from '../i18n/core';
-import {recordedRides} from '../services/rideHistory';
+import {presentationRides} from '../services/rideHistory';
 import {advancedRideAnalytics} from '../services/advancedTelemetry';
 import {getAppDataRevision, subscribeDataChange} from '../services/dataChange';
 import {useStore} from '../services/store';
@@ -84,7 +84,7 @@ function TrendList({
   useEffect(() => {
     let alive = true;
     const start = Date.now() - days * 86400000;
-    void recordedRides()
+    void presentationRides()
       .then(async (rides) => {
         if (!alive) return;
         const all = rides

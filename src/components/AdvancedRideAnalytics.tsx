@@ -13,18 +13,19 @@ import {
   TelemetryInsight,
   NormalizedComparison,
 } from '../core/telemetryInsights';
-import {recordedRides} from '../services/rideHistory';
+import {recentCandidates, type Comparison} from '../core/rideComparison';
+import {presentationRides} from '../services/rideHistory';
 import TelemetryScatter from './TelemetryScatter';
 import {useBluetoothPreferences} from '../bluetooth/react';
 import {metricVisible} from '../bluetooth/preferences';
 import React, {useEffect, useMemo, useState} from 'react';
 import {ScrollView, View, ActivityIndicator} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {useLocalSearchParams} from 'expo-router';
+import {useIsFocused, useLocalSearchParams} from 'expo-router';
 import {AdvancedAnalytics} from '../core/advancedTelemetry';
 import {RecordedRide} from '../core/recordings';
 import {
-  advancedRideAnalytics,
+  comparisonForRide,
   rideAnalysisWithSensors,
   comparableEfficiency,
 } from '../services/advancedTelemetry';
@@ -58,9 +59,11 @@ const sections = [
 ].map((title) => ({key: title, title}));
 export default function AdvancedRideAnalytics() {
   const {id} = useLocalSearchParams<{id: string}>();
-  return <Report key={id} id={id} />;
+  const {navigationOptions: n} = useStore();
+  return <Report key={JSON.stringify([id, n.analyticsSpeedRanges, n.accelerationBenchmarks])} id={id} />;
 }
 function Report({id}: {id: string}) {
+  const focused = useIsFocused();
   const p = usePalette(),
     {navigationOptions: n} = useStore(),
     {preferences: visibility} = useBluetoothPreferences(),
@@ -75,10 +78,11 @@ function Report({id}: {id: string}) {
     [comparison, setComparison] = useState<ReturnType<typeof comparableEfficiency>>(null),
     [others, setOthers] = useState<RecordedRide[]>([]),
     [compareId, setCompareId] = useState(''),
-    [other, setOther] = useState<AdvancedAnalytics | null>(null);
+    [other, setOther] = useState<Comparison | null>(null);
   useEffect(() => {
+    if (!focused) return;
     let alive = true;
-    void recordedRides()
+    void presentationRides()
       .then(async (rides) => {
         const item = rides.find((r) => r.id === id);
         if (!item) throw new Error('Recorded ride not found.');
@@ -89,6 +93,9 @@ function Report({id}: {id: string}) {
           n.accelerationBenchmarks
         );
         if (!alive) return;
+        setError('');
+        setComparison(null);
+        setComparisons([]);
         setRide(item);
         setData(result);
         setSensors(sensors ?? []);
@@ -96,18 +103,17 @@ function Report({id}: {id: string}) {
           .filter((r) => r.id !== id && r.vehicle.id === item.vehicle.id && r.status !== 'recording')
           .sort((a, b) => b.startedAt - a.startedAt);
         setOthers(recent);
+        setInsights(telemetryInsights({ride: item, analytics: result}, []));
         const peers = [];
-        // The automatic comparisons need at least three eligible peers. Manual
-        // comparison is still available for any saved ride on this vehicle.
-        if (result.averageMovingKmh && result.quality.gps >= 80 && recent.length >= 3) {
-          for (const r of recent.slice(0, 10)) {
-            if (!alive) return;
-            try {
-              const analytics = await advancedRideAnalytics(r, n.analyticsSpeedRanges, n.accelerationBenchmarks);
-              peers.push({ride: r, analytics});
-            } catch {
-              if (alive) setError('Some comparison rides could not be loaded.');
-            }
+        const candidates = recentCandidates(item, result, recent);
+        if (!candidates.length) return;
+        for (const r of candidates) {
+          if (!alive) return;
+          try {
+            const analytics = await comparisonForRide(r, n.analyticsSpeedRanges, n.accelerationBenchmarks);
+            peers.push({ride: r, analytics});
+          } catch {
+            if (alive) setError('Some comparison rides could not be loaded.');
           }
         }
         if (!alive) return;
@@ -116,12 +122,16 @@ function Report({id}: {id: string}) {
         setComparisons(normalizedComparisons({ride: item, analytics: result}, peers));
       })
       .catch(() => {
-        if (alive) setError('Could not read ride analytics.');
+        if (alive) {
+          setData(null);
+          setRide(null);
+          setError('Could not read ride analytics.');
+        }
       });
     return () => {
       alive = false;
     };
-  }, [id, n.analyticsSpeedRanges, n.accelerationBenchmarks]);
+  }, [focused, id, n.analyticsSpeedRanges, n.accelerationBenchmarks]);
   const peer = others.find((r) => r.id === compareId) ?? others[0];
   const [failedPeer, setFailedPeer] = useState('');
   const locale = languageTag();
@@ -138,8 +148,8 @@ function Report({id}: {id: string}) {
   }, [locale, others]);
   useEffect(() => {
     let alive = true;
-    if (peer && section === 'Compare')
-      void advancedRideAnalytics(peer, n.analyticsSpeedRanges, n.accelerationBenchmarks)
+    if (focused && peer && section === 'Compare')
+      void comparisonForRide(peer, n.analyticsSpeedRanges, n.accelerationBenchmarks)
         .then((value) => {
           if (alive) setOther(value);
         })
@@ -149,7 +159,7 @@ function Report({id}: {id: string}) {
     return () => {
       alive = false;
     };
-  }, [peer, section, n.analyticsSpeedRanges, n.accelerationBenchmarks]);
+  }, [focused, peer, section, n.analyticsSpeedRanges, n.accelerationBenchmarks]);
   const mapRoute = useMemo(() => (ride ? recordedRoute(ride) : null), [ride]);
   const mapRoutes = useMemo(() => (mapRoute ? [mapRoute] : []), [mapRoute]);
   const point = selected === null ? undefined : data?.series[selected];
@@ -257,7 +267,7 @@ function Report({id}: {id: string}) {
             {ride.name} · {new Date(ride.startedAt).toLocaleString(locale)}
           </Text>
         )}
-        {!data && !error && <ActivityIndicator color={p.accent} />}{' '}
+        {!data && !error && <ActivityIndicator accessibilityLabel={t('Analyzing rides')} color={p.accent} />}
         {!!error && (
           <Text accessibilityRole="alert" style={{color: p.muted}}>
             {error}
@@ -266,13 +276,13 @@ function Report({id}: {id: string}) {
         {data && ride && (
           <>
             <View style={{height: 216, borderRadius: 22, overflow: 'hidden'}}>
-              <RideMap
+              {focused && <RideMap
                 toolsTop={10}
                 routes={mapRoutes}
                 selected={mapRoute}
                 position={point?.coordinate}
                 mapBounds={bounds}
-              />
+              />}
             </View>
             {point && (
               <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
