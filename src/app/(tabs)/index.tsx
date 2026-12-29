@@ -187,7 +187,7 @@ export default function Explore() {
   const summaryLimit=!active&&(fontScale>1.3||sheetLimit<164||stackActions&&landscape)?Math.max(56,sheetLimit-panelHeaderHeight):undefined;
   const visiblePanelHeight=expandedPanel&&(planner||(!busy&&!pendingJourney))?Math.min(sheetLimit,panelHeaderHeight+(panelContentHeight || sheetLimit)):undefined;
   const toolbar=narrowBrowser?browserToolbar(headerTop,controlsHeight,visiblePanelHeight??176):undefined;
-  const compass = useHeading((navigationOptions.compass || (navigationOptions.recordRides && ride.mode === 'gps')) && !!mapPosition);
+  const compass = useHeading((focused||active) && (navigationOptions.compass || (navigationOptions.recordRides && ride.mode === 'gps')) && !!mapPosition);
   const direction = forwardHeading(selected, g?.index, freshFix(mapFix, now) ? mapFix : null);
   const {preferences:bluetoothPreferences}=useBluetoothPreferences();
   useBluetoothLease(profile.id,ride.mode==='gps' || (ride.mode==='simulation' && navigationOptions.developerMode && bluetoothPreferences.simulateTelemetry));
@@ -345,7 +345,7 @@ export default function Explore() {
   );
   return <TripSharing active={ride.mode==='gps' && !g?.arrived} route={selected} position={mapPosition} seconds={eta?.seconds||0} meters={eta?.meters||0} now={now}>{shareControls=><SafeAreaView edges={[]} onLayout={e => setMapHeight(e.nativeEvent.layout.height)} style={{ flex: 1, backgroundColor: p.bg }}>
       <ArrivalScreen visible={ride.mode==='arrived'} destination={selected?.endLabel||end} meters={recorder.record?.meters??ride.completedMeters} startedAt={recorder.record?.startedAt} endedAt={recorder.record?.endedAt} unit={navigationOptions.unit} onDone={clearRide}/>
-    {active && <Awake />}<RidingPrompt fix={live.fix} enabled={ready&&!active&&!planner&&!selected&&!vehicleLocked&&!picking} onPlan={openPlanner}/>
+    {active && <Awake />}<RidingPrompt fix={live.fix} enabled={focused&&ready&&!active&&!planner&&!selected&&!vehicleLocked&&!picking} onPlan={openPlanner}/>
 
     <BlurTargetView ref={weatherBackdrop} style={StyleSheet.absoluteFill}>
       <RideMap tools="toolbar" positionAt={mapFix?.timestamp} positionLabel={mapPosition&&!displayableFix(mapFix,now)?'Last known location · waiting for GPS':undefined} showGhosts bookmarks={active?recorder.record?.bookmarks:undefined} scratchContext={active?'ride':'home'} groupRiders={groupPins} completedMeters={active ? ride.completedMeters : undefined} mapBounds={pickerBounds} routes={picking||previewPin ? [] : visibleRoutes} selected={picking||previewPin ? null : selected} position={mapPosition} follow={follow && !overview && !previewPin && (active || (!selected && !startPoint && !picking))} onPan={() => {pickerTouched.current=true;setFollow(false);mapBrowsing.touch();}} heading={heading} tilted={navigationOptions.tilted} overviewRequest={overviewRequest} overview={overview} onPick={picked} transit={navigationOptions.transit} traffic={navigationOptions.traffic} startPoint={picking?undefined:previewPin || startPoint} endPoint={picking||previewPin ? undefined : endPoint} offlineMap={offlineMap} planningStops={planningStops} fitPadding={fitPadding} followPadding={followPadding} navigating={active} />

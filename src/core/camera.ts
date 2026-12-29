@@ -9,15 +9,18 @@ export class CameraTracker {
   last: CameraSample | null = null;
   sentAt = 0;
   mode = '';
+  /** Milliseconds until this sample is eligible. A stationary camera has no deadline. */
+  delay(sample:CameraSample,mode:string,now:number) {
+    if(!this.last||this.mode!==mode)return 0;
+    const moved=distance(this.last.position,sample.position);
+    const turned=Math.abs(headingDelta(this.last.heading,sample.heading));
+    if(moved<.1&&turned<.1)return null;
+    const interval=moved<3&&turned<4?2500:1000;
+    return Math.max(0,this.sentAt+interval-now);
+  }
   next(sample: CameraSample, mode: string, now: number, reducedMotion = false): CameraTarget | null {
-    const first = this.last === null || this.mode !== mode;
-    if (!first) {
-      const moved = distance(this.last!.position, sample.position);
-      const turned = Math.abs(headingDelta(this.last!.heading, sample.heading));
-      // Let a full camera transition finish before accepting the latest target.
-      if (now - this.sentAt < 1000) return null;
-      if (moved < 3 && turned < 4 && (now - this.sentAt < 2500 || (moved < .1 && turned < .1))) return null;
-    }
+    if(this.delay(sample,mode,now)!==0)return null;
+    const first=this.last===null||this.mode!==mode;
     this.last = { position: sample.position, heading: normalizeHeading(sample.heading) };
     this.sentAt = now; this.mode = mode;
     return { ...this.last, duration: reducedMotion ? 0 : first ? 900 : 650 };
