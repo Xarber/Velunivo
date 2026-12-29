@@ -10,7 +10,9 @@ import Text from '../../../components/LocalizedText';
 import {styles,usePalette} from '../../../components/ui';
 import {minutes} from '../../../core/eta';
 import {routeLengths} from '../../../core/geo';
-import {memoryTrack,previewCount} from '../../../core/libraryPreview';
+import {useBluetoothPreferences} from '../../../bluetooth/react';
+import {metricVisible} from '../../../bluetooth/preferences';
+import {libraryBattery,memoryTrack,previewCount} from '../../../core/libraryPreview';
 import {journeyTitle} from '../../../core/places';
 import {distanceLeft} from '../../../core/rideView';
 import {sampleMemories,sampleMaps} from '../../../core/sampleData';
@@ -37,6 +39,8 @@ export default function Library(){
   const p=usePalette();
   const {places,ready,vehicleLocked,setRoutes,select,requestJourney,navigationOptions:n}=useStore();
   const {enabled}=useSampleData();
+  const {preferences}=useBluetoothPreferences();
+  const showBattery=metricVisible(preferences,'batteryPercent');
   const previewsInView=usePreviewWindow();
   const rides=useRideSummaries();
   const routeList=useFocusedResource({routes:[],count:0},loadRoutePreviews,subscribeRoutes,ready);
@@ -74,9 +78,11 @@ export default function Library(){
       }));
       case 'rides':return rides.items.slice(0,previewCount).map(r=>{
         const finish=r.endedAt??r.lastFixAt;
+        const battery=libraryBattery(r,showBattery);
+        const date=Number.isFinite(r.startedAt)?new Date(r.startedAt).toLocaleDateString(languageTag(),{day:'numeric',month:'short'}):undefined;
         const detail=[distanceLeft(r.meters,n.unit),finish&&finish>r.startedAt?minutes((finish-r.startedAt)/1000):null,
-          r.batteryUsagePercent!=null?`${r.batteryUsagePercent}%`:null].filter(Boolean).join(' · ');
-        return {id:r.id,name:journeyTitle(r.startLabel,r.endLabel,r.name,r.startedAt),track:r.preview,detail,
+          battery!==undefined?`${battery}%`:null].filter(Boolean).join(' · ');
+        return {id:r.id,name:journeyTitle(r.startLabel,r.endLabel,r.name,r.startedAt),track:r.preview,detail,date,
           action:'Replay',icon:'play-outline',disabled:vehicleLocked||!r.samples||r.status==='recording',
           onPress:()=>router.push({pathname:'/offline/replay',params:{id:r.id}})};
       });

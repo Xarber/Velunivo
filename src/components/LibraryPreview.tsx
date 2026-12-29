@@ -26,7 +26,7 @@ type Data={
   bounds?:[number,number,number,number];
 };
 export type PreviewItem=Data&{
-  id:string;detail:string;action:string;icon:Icon;disabled?:boolean;onPress():void;
+  id:string;detail:string;date?:string;action:string;icon:Icon;disabled?:boolean;onPress():void;
   riders?:RideMemory['riders'];
 };
 
@@ -56,13 +56,16 @@ function Tile({item,width}:{item:PreviewItem;width:number}){
   const p=usePalette();
   const preview=<PreviewMap name={item.name} track={item.track} route={item.route} place={item.place} bounds={item.bounds}/>;
   const card=<PressMotion accessibilityRole="button" disabled={item.disabled}
-    accessibilityLabel={Platform.OS==='web'?[item.name,item.detail,t(item.action)].filter(Boolean).join(' '):t(item.action)+' · '+item.name} accessibilityHint={item.detail}
+    accessibilityLabel={Platform.OS==='web'?[item.name,item.date,item.detail,t(item.action)].filter(Boolean).join(' '):[t(item.action),item.name,item.date].filter(Boolean).join(' · ')} accessibilityHint={item.detail}
     accessibilityState={{disabled:!!item.disabled}} onPress={item.onPress}
     style={({pressed})=>[s.tile,{width,backgroundColor:pressed?p.line:p.card},Platform.OS==='web'&&{flex:1}]}>
     {Platform.OS==='web'?<View style={{height:previewHeight}}/>:preview}
     <View style={s.labels}>
       {!!item.riders?.length&&<Faces riders={item.riders}/>}
-      <Text translate={false} numberOfLines={2} style={[s.name,{color:p.text}]}>{item.name}</Text>
+      <View style={s.titleRow}>
+        <Text translate={false} numberOfLines={2} style={[s.name,{color:p.text}]}>{item.name}</Text>
+        {!!item.date&&<Text translate={false} style={[s.date,{color:p.muted}]}>{item.date}</Text>}
+      </View>
       {!!item.detail&&<Text translate={false} numberOfLines={2} style={[s.detail,{color:p.muted}]}>{item.detail}</Text>}
     </View>
     <View style={[s.action,{borderTopColor:p.line}]}>
@@ -123,7 +126,9 @@ const s=StyleSheet.create({
   cards:{gap:previewGap,alignItems:'stretch'},
   tile:{paddingTop:9,paddingHorizontal:9,borderRadius:21,borderCurve:'continuous'},
   labels:{paddingHorizontal:6,paddingVertical:12,gap:5},
-  name:{fontSize:16,fontWeight:'700'},
+  titleRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'baseline',columnGap:8,rowGap:4},
+  name:{fontSize:16,fontWeight:'700',flexBasis:128,flexGrow:1,flexShrink:1},
+  date:{fontSize:13,fontVariant:['tabular-nums']},
   detail:{fontSize:13,lineHeight:18,fontVariant:['tabular-nums']},
   action:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:46,marginTop:'auto',borderTopWidth:StyleSheet.hairlineWidth,paddingVertical:10},
   more:{minHeight:180,alignItems:'center',justifyContent:'center',gap:8},

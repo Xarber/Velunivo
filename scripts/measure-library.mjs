@@ -117,7 +117,10 @@ async function run(iteration) {
       await heading.click();
       await firstTrip.waitFor();
     });
-    if (!observeOnly) await page.locator('summary[aria-label="Map credits"]').first().waitFor({timeout:18000});
+    if (!observeOnly) {
+      await page.locator('summary[aria-label="Map credits"]').first().waitFor({timeout:18000});
+      await page.getByText('12%', {exact:true}).first().waitFor();
+    }
     const overview=await measure('report',async()=>{
       await firstTrip.click();
       await page.getByRole('radio',{name:'Overview',exact:true}).waitFor();

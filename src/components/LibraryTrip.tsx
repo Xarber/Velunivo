@@ -4,6 +4,7 @@ import {router} from 'expo-router';
 import React,{memo,useMemo,useState} from 'react';
 import {StyleSheet,View} from 'react-native';
 import {estimate,minutes} from '../core/eta';
+import {libraryBattery} from '../core/libraryPreview';
 import {journeyTitle} from '../core/places';
 import type {RecordedRide} from '../core/recordings';
 import {distanceLeft} from '../core/rideView';
@@ -60,8 +61,7 @@ export default memo(function LibraryTrip({trip,vehicle,unit,showBattery,locked,o
     steps:[],details:{},source:'gpx',warnings:[],
   }:undefined),[ride,route]);
   const duration=ride?.endedAt?(ride.endedAt-ride.startedAt)/1000:planned?.seconds;
-  const battery=ride?.batteryFeedback==='answered' && (ride.batteryUsageSource!=='bluetooth'||showBattery)
-    ? ride.batteryUsagePercent : undefined;
+  const battery=ride?libraryBattery(ride,showBattery):undefined;
   const distance=ride?.meters??planned?.meters;
   return <View style={[s.card,{backgroundColor:p.card}]}>
     <View style={s.row}>

@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type {RideMemory} from './memories';
 import type {RecordedRide} from './recordings';
+import {validBatteryUsage} from './batteryLearning';
+
+/** Imported reports may predate the feedback flag. Do not recover a value
+ * the rider explicitly skipped, or expose hidden or simulated telemetry. */
+export function libraryBattery(ride: Pick<RecordedRide,
+  'batteryUsagePercent'|'batteryUsageSource'|'batteryFeedback'|'bluetooth'>,showBluetooth:boolean){
+  const value=ride.batteryUsagePercent;
+  if(value==null||!validBatteryUsage(value))return;
+  if(ride.batteryFeedback==='skipped'||ride.batteryFeedback==='pending')return;
+  if(ride.batteryUsageSource==='bluetooth'&&(!showBluetooth||ride.bluetooth?.simulated))return;
+  if(ride.batteryUsageSource||ride.batteryFeedback==='answered')return value;
+}
 
 export const previewCount=3;
 export const previewGap=12;

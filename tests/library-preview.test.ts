@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate} from 'node:timers/promises';
-import {memoryTrack,observeCollection,previewCardWidth,previewGap} from '../src/core/libraryPreview';
+import {libraryBattery,memoryTrack,observeCollection,previewCardWidth,previewGap} from '../src/core/libraryPreview';
 import {sampleMemories} from '../src/core/sampleData';
 import type {RecordedRide} from '../src/core/recordings';
 
@@ -61,4 +61,20 @@ test('refresh bursts coalesce and outdated, failed or blurred reads cannot erase
   assert.deepEqual(results,[[2]]);
   assert.equal(reads.length,5);
   assert.equal(stopped,true);
+});
+
+test('library and full history agree on legacy, skipped, hidden and zero battery reports',()=>{
+  const manual={batteryUsagePercent:12,batteryUsageSource:'manual' as const};
+  const sensor={...manual,batteryUsageSource:'bluetooth' as const};
+  assert.equal(libraryBattery(manual,false),12);
+  assert.equal(libraryBattery({...manual,batteryUsagePercent:0},false),0);
+  assert.equal(libraryBattery({batteryUsagePercent:100,batteryFeedback:'answered'},true),100);
+  assert.equal(libraryBattery(sensor,true),12);
+  assert.equal(libraryBattery(sensor,false),undefined);
+  assert.equal(libraryBattery({...sensor,bluetooth:{simulated:true} as RecordedRide['bluetooth']},true),undefined);
+  for (const batteryUsagePercent of [undefined,NaN,Infinity,-1,101])
+    assert.equal(libraryBattery({...manual,batteryUsagePercent},true),undefined);
+  for(const batteryFeedback of ['pending','skipped'] as const)
+    assert.equal(libraryBattery({...manual,batteryFeedback},true),undefined);
+  assert.equal(libraryBattery({batteryUsagePercent:20},true),undefined);
 });
