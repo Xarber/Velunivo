@@ -13,6 +13,7 @@ test('one directed matrix holds fixed endpoints apart from stop positions, inclu
   assert.deepEqual(q.sources,[{lon:12,lat:42},{lon:13,lat:41},{lon:13,lat:41}]);
   assert.deepEqual(q.targets,[{lon:13,lat:41},{lon:13,lat:41},{lon:12,lat:42}]);
   assert.equal(q.costing,'bicycle');
+  assert.ok('use_roads' in q.costing_options.bicycle);
   assert.equal(q.costing_options.bicycle.use_roads,.1);
   assert.equal(stopMatrixRequest([1,1],[9,9],[[2,2],[5,5]],'car',defaultProfile,{}).costing,'auto');
   assert.throws(()=>stopMatrixRequest([1,1],[9,9],[[2,91],[5,5]],'car',defaultProfile,{}));
