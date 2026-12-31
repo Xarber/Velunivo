@@ -21,14 +21,16 @@ export function useTripLocation(active: boolean, background: boolean, accept: (f
     const movement = new MovementTracker(),speedTracker=new GPSSpeedTracker();
     async function receive(incoming: Fix) {
       const next=speedTracker.next(incoming,Platform.OS==='web');
-      if(cancelled||next.timestamp<=previous)return;if(!freshFix(next)){if(displayableFix(next)){setFix({...next,speed:null});publishGroupLocation(next);}return;}
+      if(cancelled||next.timestamp<=previous)return;
+      if(Platform.OS==='web' && displayableFix(next))setError('');
+      if(!freshFix(next)){if(displayableFix(next)){setFix({...next,speed:null});publishGroupLocation(next);}return;}
       previous = next.timestamp;scratchRef.current(next); const tracked=movement.next(next); if(tracked){setFix(tracked.fix);publishGroupLocation(tracked.fix);} await callback.current(next);
     }
     async function start() {
       try {
-        const permission = await Location.requestForegroundPermissionsAsync();
+        const permission = Platform.OS === 'web' ? null : await Location.requestForegroundPermissionsAsync();
         if (cancelled) return;
-        if (!permission.granted) { setStatus('Location permission required'); setError('Allow location in device settings to record your trip.'); return; }
+        if (permission && !permission.granted) { setStatus('Location permission required'); setError('Allow location in device settings to record your trip.'); return; }
         const subscription = await watchLocation({accuracy:Location.Accuracy.BestForNavigation,timeInterval:1000,distanceInterval:2}, p=>{void receive(locationFix(p));}, message=>setError(message));
         if (cancelled) {subscription.remove();return;} watch=subscription; setStatus('Recording · foreground GPS');
         if (background && Platform.OS !== 'web') {

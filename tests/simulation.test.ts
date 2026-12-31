@@ -91,13 +91,14 @@ test('real GPS subscription keeps stationary progress still while delivering ori
 });
 
 
-test('denied GPS warns first, cancels recording and closes navigation on acknowledgement',async()=>{
+for(const platform of ['web','ios'])test(platform+' denied GPS warns first, cancels recording and closes navigation on acknowledgement',async()=>{
  const states:unknown[]=[],effects:(()=>void)[]=[];let notice:{title:string;message:string;confirm:()=>void}|undefined,cancelled=0,watched=0;
  const mocks:Record<string,unknown>={'./scratchMap':{useScratchSession:()=>()=>{}},
   './rideNotice':{notifyRideNotice:(value:typeof notice)=>{notice=value;}},
   react:{useState:(initial:unknown)=>[initial==='idle'?'gps':initial,(value:unknown)=>states.push(value)],useRef:(initial:unknown)=>({current:initial}),useEffect:(fn:()=>void)=>effects.push(fn)},
-  'react-native':{Platform:{OS:'web'},AppState:{currentState:'active',addEventListener:()=>({remove(){}})}},
-  'expo-location':{requestForegroundPermissionsAsync:async()=>({status:'denied'}),watchPositionAsync:async()=>{watched++;}},
+  'react-native':{Platform:{OS:platform},AppState:{currentState:'active',addEventListener:()=>({remove(){}})}},
+  './watchLocation':{watchLocation:async (_opts:unknown,_accept:unknown,fail:(message:string)=>void)=>{watched++;fail('Location permission denied');return{remove(){}};}},
+  'expo-location':{Accuracy:{BestForNavigation:6},requestForegroundPermissionsAsync:async()=>({status:'denied'}),watchPositionAsync:async()=>{watched++;}},
   './backgroundLocation':{},'./directionsVoice':{stopDirections:async()=>{}},'./useNavigationActivity':{},
   'expo-haptics':{ImpactFeedbackStyle:{Medium:'medium'},NotificationFeedbackType:{Error:'error'},impactAsync:async()=>{},notificationAsync:async()=>{}},'../core/navigationHaptics':navigationHaptics,'../core/gpsSpeed':gpsSpeed,'../core/rerouting':rerouting,'../core/movement':movement,'../core/rideView':rideView,'../core/navigation':navigation,'../core/geo':geo,
  };
@@ -106,6 +107,6 @@ test('denied GPS warns first, cancels recording and closes navigation on acknowl
  (context.exports as {useRide:(...args:unknown[])=>unknown}).useRide({coordinates:[[0,0],[.002,0]],steps:[],details:{}},createVehicle('escooter','test'),defaultNavigationOptions,undefined,()=>cancelled++);
  const cleanups=effects.map(fn=>fn()).filter(fn=>typeof fn==='function') as unknown as (()=>void)[];
  for(let i=0;i<10;i++)await Promise.resolve();
- assert.equal(cancelled,1);assert.equal(watched,0);assert.equal(notice?.title,'GPS permission is off');assert.ok(!states.includes('idle'));
+ assert.equal(cancelled,1);assert.equal(watched,platform==="web"?1:0);assert.equal(notice?.title,'GPS permission is off');assert.ok(!states.includes('idle'));
  notice!.confirm();assert.ok(states.includes('idle'));for(const cleanup of cleanups)cleanup();
 });

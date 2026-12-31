@@ -78,9 +78,9 @@ export function useRide(route: Route | null, profile: Profile, preferences: Navi
       setStatus('Requesting GPS permission');
       (async () => {
         try {
-          const permission = await Location.requestForegroundPermissionsAsync();
+          const permission = Platform.OS === 'web' ? null : await Location.requestForegroundPermissionsAsync();
           if (cancelled) return;
-          if (permission.status !== 'granted') { deniedRef.current?.(); setStatus('Location permission denied'); notifyRideNotice({title:'GPS permission is off',message:'Velunivo needs location permission to navigate. Enable it in your browser or device Settings before starting another ride.',confirm:()=>{if(!cancelled)setMode('idle');}}); return; }
+          if (permission && permission.status !== 'granted') { deniedRef.current?.(); setStatus('Location permission denied'); notifyRideNotice({title:'GPS permission is off',message:'Velunivo needs location permission to navigate. Enable it in your browser or device Settings before starting another ride.',confirm:()=>{if(!cancelled)setMode('idle');}}); return; }
           if(Platform.OS!=='web' && preferencesRef.current.backgroundNavigation) {
             try { const stop=await beginBackgroundLocation(accept,msg=>{if(!cancelled){background=false;paused=AppState.currentState!=='active';setStatus(`Background location interrupted: ${msg}`);void markActivityPaused();}},()=>cancelled || halted);
               if(cancelled || halted) {await stop();return;} stopBackground=stop;background=true;paused=false;

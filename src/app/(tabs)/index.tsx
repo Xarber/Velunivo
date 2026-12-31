@@ -277,8 +277,8 @@ export default function Explore() {
     const request = ++locationRequest.current;
     if (ride.mode === 'simulation' && freshFix(ride.fix, Date.now())) { const coordinate = ride.fix!.coordinate; setStart('Simulation location'); setStartPoint(coordinate); setGpsStart(false); return coordinate; }
     if (live.fix && live.fix.accuracy <= 100 && Date.now() - live.fix.timestamp <= 15000) { setStart('Current location'); setStartPoint(live.fix.coordinate); setGpsStart(true); return live.fix.coordinate; }
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (permission.status !== 'granted') throw new Error('Allow precise location to use your current position.');
+    const permission = Platform.OS === 'web' ? null : await Location.requestForegroundPermissionsAsync();
+    if (permission && permission.status !== 'granted') throw new Error('Allow precise location to use your current position.');
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pos: Location.LocationObject;
     try { pos = await Promise.race([getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('GPS took too long. Try again or choose a start on the map.')), 20000); })]); } finally { if (timer) clearTimeout(timer); }

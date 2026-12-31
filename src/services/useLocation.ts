@@ -3,7 +3,7 @@ import {previewLifecycle,sharePermissionRequest} from '../core/firstRun';
 import {usePreviewReady} from './introduction';
 import {watchLocation} from './watchLocation';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import {displayableFix} from '../core/rideView';
 import { Fix } from '../core/types';
@@ -22,10 +22,12 @@ export function useLocation(requested: boolean) {
       locationTimeout = setTimeout(() => { if (!cancelled && token === generation) setStatus('GPS is taking longer · you can choose a start on the map'); }, 20000);
       try {
         launchClock.mark('previewRequested');
-        const permission = await requestForeground();
+        // WebKit can reject Permissions.query or stall its preflight. The
+        // browser enforces permission when the first GPS watch starts.
+        const permission = Platform.OS === 'web' ? null : await requestForeground();
         launchClock.mark('permissionReturned');
         if (cancelled || token !== generation) return;
-        if (!permission.granted) { if (locationTimeout) clearTimeout(locationTimeout); setStatus('Location off · allow it in device settings or choose a start on the map'); return; }
+        if (permission && !permission.granted) { if (locationTimeout) clearTimeout(locationTimeout); setStatus('Location off · allow it in device settings or choose a start on the map'); return; }
         const watch = await watchLocation({ accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 0 }, p => {
           if (cancelled || token !== generation) return;
           const accuracy = p.coords.accuracy ?? 999;
@@ -34,7 +36,7 @@ export function useLocation(requested: boolean) {
           if (locationTimeout) clearTimeout(locationTimeout);
           setFix({ coordinate: [p.coords.longitude, p.coords.latitude], altitude:p.coords.altitude ?? undefined, altitudeAccuracy:p.coords.altitudeAccuracy ?? undefined, accuracy, speed: p.coords.speed !== null && p.coords.speed >= 0 ? p.coords.speed : null, heading: p.coords.heading !== null && p.coords.heading >= 0 ? p.coords.heading : undefined, timestamp: p.timestamp });
           setStatus(accuracy>35?'Approximate location':'Live location');
-        }, () => { if (!cancelled && token === generation) { if (locationTimeout) clearTimeout(locationTimeout); setStatus('Location unavailable · choose a start on the map'); } });
+        }, message => { if (!cancelled && token === generation) { if (locationTimeout) clearTimeout(locationTimeout); setStatus(message==='Location permission denied'?'Location off · allow it in device settings or choose a start on the map':'Location unavailable · choose a start on the map'); } });
         if (cancelled || token !== generation) watch.remove(); else { subscription = watch;launchClock.mark('watchReady'); }
       } catch { if (!cancelled && token === generation) { if (locationTimeout) clearTimeout(locationTimeout); setStatus('Location unavailable · choose a start on the map'); } }
     }

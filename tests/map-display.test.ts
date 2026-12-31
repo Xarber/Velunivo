@@ -86,3 +86,24 @@ test('only tilted imagery narrows the line and casing and doing so is reversible
   }
   assert.ok(routeStroke(true,true,'mapkit').line<routeStroke(true,true,'maplibre').line);
 });
+
+test('hybrid street references stay below labels without new network sources or leftover layers',async()=>{
+ const {aerialStreets}=await import('../src/services/webImagery');
+ const sources=new Set<string>(['openmaptiles']);
+ const initial=['road_minor','waterway_line_label','ride-guidance'];
+ const layers=[...initial];
+ const map={
+   getLayer:(id:string)=>layers.includes(id)?{id}:undefined,
+   getStyle:()=>({layers:layers.map(id=>({id}))}),
+   getSource:(id:string)=>sources.has(id),
+   addSource:(id:string)=>sources.add(id),removeSource:(id:string)=>sources.delete(id),
+   addLayer:(row:{id:string;source:string},before:string)=>{
+     assert(sources.has(row.source));layers.splice(layers.indexOf(before),0,row.id);
+   },
+   removeLayer:(id:string)=>layers.splice(layers.indexOf(id),1),
+ } as unknown as WebMap;
+ setWebImagery(map,true,false);setWebImagery(map,true,false);
+ assert.deepEqual(layers,['road_minor',imagery.layer,aerialStreets+'-edge',aerialStreets,...initial.slice(1)]);
+ setWebImagery(map,false,false);
+ assert.deepEqual(layers,initial);assert.deepEqual([...sources],['openmaptiles']);
+});

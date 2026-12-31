@@ -102,8 +102,8 @@ export default function BrowserMap({ tools, routes, selected, position, follow, 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial.ready]);
   useEffect(()=>{
-    if(loaded&&map.current)setWebAppearance(map.current,peoplePalette.dark);
-  },[loaded,peoplePalette.dark]);
+    if(loaded&&map.current)setWebAppearance(map.current,peoplePalette.dark || savedMapOptions.satellite);
+  },[loaded,peoplePalette.dark,savedMapOptions.satellite]);
   // Use the first live fix immediately, including while style tiles load.
   // Never move a preview, a manually explored area or the planned route.
   useEffect(()=>{
