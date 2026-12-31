@@ -7,6 +7,13 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. You can ride without an account. Sign in to sync your data across devices.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.12.0',items:[
+  {icon:'resize-outline',title:'More room to explore',text:'Drag the panel up for a full view or down to see more of the map.'},
+  {icon:'shuffle-outline',title:'Optimize stops',text:'Compare stops by bike or car while keeping your start and destination fixed.'},
+  {icon:'location-outline',title:'Location',text:'The web map retries when location updates stop and reconnects when you return.'},
+  {icon:'map-outline',title:'Satellite and 3D',text:'See clearer roads and labels over satellite imagery on the web.'},
+  {icon:'download-outline',title:'Maps & downloads',text:'Downloaded street networks reuse recent work between stops.'},
+ ]},
  {version:'2.11.8',items:[
   {icon:'navigate-outline',title:'Plan a ride',text:'Compare time and distance in the route tabs. Expand directions without losing sight of Start ride.'},
  ]},

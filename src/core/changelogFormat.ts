@@ -1,5 +1,6 @@
 /** Historical versions stay unchanged; only their overview is curated. Everything stays in full details. */
 export const featureTitles:Record<string,readonly string[]>={
+ '2.12.0':['More room to explore','Optimize stops'],
  '2.11.1':['Five-day ride forecast'],
  '2.11.0':['Ride weather'],
  '2.10.0':['Directions from Maps','Satellite and 3D'],
@@ -25,6 +26,7 @@ export const featureTitles:Record<string,readonly string[]>={
  '0.1.0':['Your first ride','Plan your journey'],
 };
 const maintenanceNotes:Record<string,string>={
+ '2.12.0':'More reliable web location, clearer satellite maps and faster offline planning.',
  '2.11.8':'Switch routes and keep Start ride in reach as you scroll.',
  '2.11.7':'Consistent ride summaries and clearer results for places with the same name.',
  '2.11.6':'More room for address results, easier replay seeking and a GPS fallback on Android.',
