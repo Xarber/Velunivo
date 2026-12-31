@@ -19,7 +19,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: node --import tsx --test --test-concurrency=2 --experimental-test-coverage --test-coverage-include='**/core/{sheetGesture,stopOrder,offlineRouting}.ts' --test-coverage-include='**/services/{webImagery,watchLocation.web}.ts' --test-coverage-lines=80 --test-coverage-branches=70 tests/map-display.test.ts tests/offline-routing.test.ts tests/web-location.test.ts tests/sheet-gestures.test.ts tests/stop-order.test.ts
+      - run: node --import tsx --test --test-concurrency=2 --experimental-test-coverage --test-coverage-include='**/core/{sheetGesture,stopOrder,offlineRouting}.ts' --test-coverage-include='**/services/{browserLocationTimestamp,positionSource.web,webImagery,watchLocation.web}.ts' --test-coverage-lines=80 --test-coverage-branches=70 tests/map-display.test.ts tests/offline-routing.test.ts tests/web-location.test.ts tests/web-route-location.test.ts tests/sheet-gestures.test.ts tests/stop-order.test.ts
       - run: node --test --experimental-test-coverage --test-coverage-include='**/scripts/metro-cache-version.cjs' --test-coverage-lines=80 --test-coverage-branches=70 tests/metro-cache-version.test.mjs
       - run: node --import tsx --test --test-concurrency=2 --experimental-test-coverage --test-coverage-include='**/core/systemLocation.ts' --test-coverage-lines=80 --test-coverage-branches=70 tests/system-location.test.ts
       - run: node --import tsx --test --test-concurrency=2 --experimental-test-coverage --test-coverage-include='**/core/{proximityDirectory,settingsSearch}.ts' --test-coverage-lines=80 --test-coverage-branches=70 tests/settings-directory.test.ts tests/proximity-directory.test.ts

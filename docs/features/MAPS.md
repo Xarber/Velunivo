@@ -95,6 +95,8 @@ Location boundaries and verification (UADS §43). The module does not ask for pe
 
 ### Web location and satellite streets
 
+When a route needs a new origin, the web adapter requests high accuracy with no cached age allowance. It checks the original sensor timestamp against the same 15-second freshness window as the planner. A rejected or stale reading leaves the manual start picker available.
+
 The visible web app asks the browser for a position directly. Permission remains with the browser even when WebKit has no usable Permissions API. A watch is primary. A quiet watch gets a bounded one-off request after four seconds and is renewed after twenty seconds without a current watch fix. Hidden pages stop watching, and returning from the page cache starts a new subscription. Timestamp, bounds and accuracy checks reject invalid, duplicate, stale and out-of-order results. A transient failure does not invalidate a still-recent position. A permission denial ends the subscription until the user retries. This does not enable tracking in a suspended web app. No new location storage or recipients are introduced.
 
 The satellite layer uses the existing EOX imagery. OpenMapTiles road edges and high-contrast place labels remain readable beyond the image's native zoom. The vector overlays are cartography, not additional detail in the satellite photography. Switching out restores the previous map style. Check both pitch modes, attribution, route overlays, denied location and back-forward cache recovery with the web location and map display tests.

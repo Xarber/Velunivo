@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type * as Location from 'expo-location';
 import {observeVehiclePosition} from './vehiclePosition';
-import {browserLocationTimestamp} from './browserLocationTimestamp';
+import {browserPosition} from './browserLocationTimestamp';
 
 const options = {enableHighAccuracy: true, maximumAge: 0, timeout: 12000};
 const hidden = () => document.visibilityState === 'hidden';
@@ -37,20 +37,16 @@ export async function watchLocation(
   };
   function deliver(p: GeolocationPosition, fromWatch: boolean) {
     if (closed || denied || hidden()) return;
-    const now = Date.now(), timestamp = browserLocationTimestamp(p.timestamp, now);
-    const {latitude, longitude, accuracy, altitude, altitudeAccuracy, heading, speed} = p.coords;
+    const now = Date.now(), position = browserPosition(p, now, 30000);
     // Duplicate cached results must not postpone recovery or move GPS time backwards.
-    if (!Number.isFinite(timestamp) || timestamp <= lastSample || now - timestamp >= 30000 ||
-        timestamp > now + 1000 || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 10000 ||
-        !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
-        Math.abs(latitude) > 85 || Math.abs(longitude) > 180) return;
+    if (!position || position.timestamp <= lastSample) return;
+    const {timestamp} = position;
     lastSample = timestamp;
     if (fromWatch && now - timestamp < 4000) {
       lastWatch = now;
       request++;
       pendingUntil = 0;
     }
-    const position = {timestamp, coords: {latitude, longitude, accuracy, altitude, altitudeAccuracy, heading, speed}};
     observeVehiclePosition(position);
     receive(position);
   }
