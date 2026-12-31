@@ -41,6 +41,7 @@ export default function ExploreSheet(props:ExploreSheetProps) {
     }
     function move(e:PointerEvent) {
       if(!drag || drag.id!==e.pointerId)return;
+      if(e.pointerType==='mouse' && !(e.buttons&1)){blur();return;}
       const dy=e.clientY-drag.y,dx=e.clientX-drag.x;
       if(!drag.moved) {
         if(Math.abs(dx)>8 && Math.abs(dx)>=Math.abs(dy) || drag.body && dy< -4) {drag=undefined;return;}
@@ -85,26 +86,35 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       if(suppress && e.detail!==0){e.preventDefault();e.stopPropagation();}
       suppress=false;
     }
-    function leave(e:PointerEvent) {
-      if(drag && !drag.moved && drag.id===e.pointerId)drag=undefined;
+    function lost(e:PointerEvent) {
+      // Touch input can transfer implicit capture from a child to this sheet.
+      if(e.target===el)up(e);
     }
+    function blur() {
+      const state=drag;
+      drag=undefined;
+      if(state?.moved)settle(current.current.stop,state.height);
+    }
+    // A fast first movement can leave the grip before crossing the drag
+    // threshold. Follow that pointer outside the panel without stealing taps
+    // or focus from child controls on pointerdown.
     el.addEventListener('pointerdown',down,true);
-    el.addEventListener('pointermove',move,true);
-    el.addEventListener('pointerup',up,true);
-    el.addEventListener('pointercancel',up,true);
-    el.addEventListener('lostpointercapture',up);
-    el.addEventListener('pointerleave',leave);
+    window.addEventListener('pointermove',move,true);
+    window.addEventListener('pointerup',up,true);
+    window.addEventListener('pointercancel',up,true);
+    window.addEventListener('blur',blur);
+    el.addEventListener('lostpointercapture',lost);
     el.addEventListener('click',guard,true);
     return ()=>{
       motion?.cancel();
       if(drag && el.hasPointerCapture?.(drag.id))el.releasePointerCapture(drag.id);
       el.style.removeProperty(property);
       el.removeEventListener('pointerdown',down,true);
-      el.removeEventListener('pointermove',move,true);
-      el.removeEventListener('pointerup',up,true);
-      el.removeEventListener('pointercancel',up,true);
-      el.removeEventListener('lostpointercapture',up);
-      el.removeEventListener('pointerleave',leave);
+      window.removeEventListener('pointermove',move,true);
+      window.removeEventListener('pointerup',up,true);
+      window.removeEventListener('pointercancel',up,true);
+      window.removeEventListener('blur',blur);
+      el.removeEventListener('lostpointercapture',lost);
       el.removeEventListener('click',guard,true);
     };
   },[screen,full,disabled,reduced]);
