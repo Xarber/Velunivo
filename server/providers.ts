@@ -27,3 +27,7 @@ export async function publicRoute(start: Coord, end: Coord, kind: 'bike' | 'car'
   const attributes = await provider(`${valhalla}/trace_attributes`, valhallaAttributesRequest(shape, q)).catch(error => ({ verificationError: error instanceof Error ? error.message : 'Road verification unavailable' }));
   const route = fromValhalla(data, attributes, kind, Math.min(profile.maxSpeed, profile.ridingLimit), [start, end]); remember(id, route); return route;
 }
+
+export function travelMatrix(matrix:ReturnType<typeof import('../src/core/stopOrder').stopMatrixRequest>) {
+  return provider(valhalla+'/sources_to_targets',matrix);
+}

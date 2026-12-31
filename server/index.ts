@@ -2,7 +2,8 @@ import {routePreferences,customRoutePreferences} from '../src/core/routePreferen
 import {resolveLanguage} from '../src/i18n/core';
 import { createServer } from 'node:http';
 import { routeRequest } from '../src/core/routing';
-import { addresses, publicRoute } from './providers';
+import {maxStops,stopMatrixRequest} from '../src/core/stopOrder';
+import { addresses, publicRoute, travelMatrix } from './providers';
 import { defaultProfile } from '../src/core/types';
 const key = process.env.GRAPHHOPPER_API_KEY;
 const trafficKey = process.env.TOMTOM_API_KEY;
@@ -50,8 +51,10 @@ createServer(async (req, res) => {
     } catch { send(502, { error: 'Traffic service unavailable' }); }
     return;
   }
-  if (req.method !== 'POST' || req.url !== '/route') { send(404, { error: 'Not found' }); return; }
-  if (!key && !publicEnabled) { send(503, { error: 'Routing server needs GRAPHHOPPER_API_KEY.' }); return; }
+  const matrix = req.url === '/stop-matrix';
+  if (req.method !== 'POST' || (!matrix && req.url !== '/route')) { send(404, { error: 'Not found' }); return; }
+  if (matrix && !publicEnabled && !process.env.VALHALLA_URL) { send(503,{error:'Stop ordering unavailable'}); return; }
+  if (!matrix && !key && !publicEnabled) { send(503, { error: 'Routing server needs GRAPHHOPPER_API_KEY.' }); return; }
   const client = req.socket.remoteAddress || 'unknown';
   const now = Date.now();
   for (const [id, v] of budget) if (v.reset < now) budget.delete(id);
@@ -62,7 +65,14 @@ createServer(async (req, res) => {
     for await (const chunk of req) { raw += chunk; if (raw.length > 8192) { send(413, { error: 'Request too large' }); return; } }
     let body: any; try { body = JSON.parse(raw); } catch { send(400, { error: 'Invalid JSON' }); return; }
     const coord = (p: any) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 85;
-    if (!coord(body.start) || !coord(body.end) || !['bike', 'car'].includes(body.kind) || !Number.isFinite(body.maxSpeed) || body.maxSpeed < 1 || body.maxSpeed > 60 || !Number.isFinite(body.ridingLimit) || body.ridingLimit < 1 || body.ridingLimit > 60) { send(400, { error: 'Invalid route parameters' }); return; }
+    if (!body || !coord(body.start) || !coord(body.end) || !['bike', 'car'].includes(body.kind) || !Number.isFinite(body.maxSpeed) || body.maxSpeed < 1 || body.maxSpeed > 60 || !Number.isFinite(body.ridingLimit) || body.ridingLimit < 1 || body.ridingLimit > 60) { send(400, { error: 'Invalid route parameters' }); return; }
+    if (matrix) {
+      if (!Array.isArray(body.stops) || body.stops.length<2 || body.stops.length>maxStops || !body.stops.every(coord)) {
+        send(400,{error:'Invalid stops'}); return;
+      }
+      const payload = stopMatrixRequest(body.start,body.end,body.stops,body.kind,body,routePreferences(body.routePreferences));
+      send(200,await travelMatrix(payload)); return;
+    }
     if (!key||body.kind==='bike'&&customRoutePreferences(routePreferences(body.routePreferences))) { send(200, { route: await publicRoute(body.start, body.end, body.kind, { ...defaultProfile, maxSpeed: body.maxSpeed, ridingLimit: body.ridingLimit },resolveLanguage('system',body.language),routePreferences(body.routePreferences)) }); return; }
     const upstream = await fetch(`https://graphhopper.com/api/1/route?key=${encodeURIComponent(key)}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

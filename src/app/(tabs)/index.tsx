@@ -1,3 +1,4 @@
+import OptimizeStops from '../../components/OptimizeStops';
 import {phoneForm,usePanelKeyboard} from '../../components/KeyboardPage';
 import {useM365RideControls} from '../../bluetooth/plugins/useM365RideControls';
 import ShfwRideControls from '../../components/ShfwRideControls';
@@ -134,6 +135,8 @@ export default function Explore() {
   const [notice, setNotice] = useState('');
   const [planner, setPlanner] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const explorationCache=useRef(new Map<string,Route>()),explorationAttempts=useRef(new Map<string,number>()),explorationRequest=useRef(0);const [exploring,setExploring]=useState(false),[retryingExploration,setRetryingExploration]=useState(false);
+  const [optimizing,setOptimizing]=useState(false);
+  const [optimized,setOptimized]=useState<{stops:RouteStop[];mode:'bike'|'car'}>();
   const [stops,setStops]=useState<RouteStop[]>([]),[stopPick,setStopPick]=useState<number|null>(null);
   const selectedRef=useRef(selected);useEffect(()=>{selectedRef.current=selected;},[selected]);
   const activeRef=useRef(false);
@@ -246,7 +249,7 @@ export default function Explore() {
       if (request !== planRequest.current) return;
       const good: Route[] = [], failures: string[] = [];
       results.forEach((r, i) => r.status === 'fulfilled' ? good.push({ ...r.value, startLabel:firstLabel,endLabel:lastLabel }) : failures.push(`${i === 0 ? 'Bicycle' : 'Car-road'}: ${r.reason.message}`));
-      if (good.length) { void Promise.all(good.map(enrichElevation)).then(enriched=>{if(request===planRequest.current&&!activeRef.current){setRoutes(enriched);const current=selectedRef.current;if(!current?.exploration)select(enriched.find(r=>r.id===current?.id)||enriched[0]);}});setPreviewPin(undefined);setRoutes(good);select(good.find(r=>r.kind===journey?.preferredKind)??good[0]);setPlanner(false);setPanelOpen(true); }
+      if (good.length) { void Promise.all(good.map(enrichElevation)).then(enriched=>{if(request===planRequest.current&&!activeRef.current){setRoutes(enriched);const current=selectedRef.current;if(!current?.exploration)select(enriched.find(r=>r.id===current?.id)||enriched[0]);}});setPreviewPin(undefined);setRoutes(good);select(good.find(r=>r.kind===(journey?journey.preferredKind:optimized?.stops===stops?optimized.mode:undefined))??good[0]);setPlanner(false);setPanelOpen(true); }
       else { setExternalJourney({ start: a, end: b, stops:itinerary.map(s=>s.coordinate), errors: failures }); setPlanner(false); }
       setError(failures.join('\n'));
     } catch (e) { if (request === planRequest.current) {
@@ -273,10 +276,10 @@ export default function Explore() {
   async function chooseExploration(retry=false){const base=normalCandidate();if(!base||active||exploring)return;if(selected?.exploration&&!retry){explorationRequest.current++;select(base);return;}const cached=explorationCache.current.get(base.id);if(cached&&!retry){select(cached);return;}const request=++explorationRequest.current,planToken=planRequest.current;setRetryingExploration(retry);setExploring(true);try{const attempt=explorationAttempts.current.get(base.id)||0;explorationAttempts.current.set(base.id,attempt+1);const extra=await exploreAlternatives([base],profile,()=>request===explorationRequest.current&&planToken===planRequest.current&&!activeRef.current,attempt,cached);if(request!==explorationRequest.current||planToken!==planRequest.current)return;if(extra[0]){const result={...extra[0],explorationBaseId:base.id};explorationCache.current.set(base.id,result);select(result);}else setNotice('No different exploration route found. Your current route is kept.');}catch{if(request===explorationRequest.current)setNotice('No different exploration route found. Your current route is kept.');}finally{if(request===explorationRequest.current)setExploring(false);}}
   useEffect(()=>()=>{explorationRequest.current++;},[]);
   function shareRoute() { if (!selected) return; const r=selected; setActions([{title:'Save to Library',icon:'bookmark-outline',onPress:()=>void run(async()=>{await save(r);setNotice('Saved to your Library.');})},{title:'Share route link',icon:'link-outline',onPress:()=>void run(()=>shareLink(routeLink(r),'Plan this Velunivo route'))},{title:'Open external maps',icon:'open-outline',onPress:()=>{setActions(null);setExternalJourney({start:r.coordinates[0],end:r.coordinates.at(-1)!,stops:r.waypoints?.map(s=>s.coordinate),errors:[]});}},...(navigationOptions.developerMode?[{title:'Export GPX',icon:'share-outline' as const,onPress:()=>void run(()=>shareTrack(r.coordinates))}]:[])]); }
-  async function resolveCurrentLocation() {
+  async function resolveCurrentLocation(updateStart=true) {
     const request = ++locationRequest.current;
-    if (ride.mode === 'simulation' && freshFix(ride.fix, Date.now())) { const coordinate = ride.fix!.coordinate; setStart('Simulation location'); setStartPoint(coordinate); setGpsStart(false); return coordinate; }
-    if (live.fix && live.fix.accuracy <= 100 && Date.now() - live.fix.timestamp <= 15000) { setStart('Current location'); setStartPoint(live.fix.coordinate); setGpsStart(true); return live.fix.coordinate; }
+    if (ride.mode === 'simulation' && freshFix(ride.fix, Date.now())) { const coordinate = ride.fix!.coordinate; if(!updateStart)return coordinate; setStart('Simulation location'); setStartPoint(coordinate); setGpsStart(false); return coordinate; }
+    if (live.fix && live.fix.accuracy <= 100 && Date.now() - live.fix.timestamp <= 15000) { if(!updateStart)return live.fix.coordinate; setStart('Current location'); setStartPoint(live.fix.coordinate); setGpsStart(true); return live.fix.coordinate; }
     const permission = Platform.OS === 'web' ? null : await Location.requestForegroundPermissionsAsync();
     if (permission && permission.status !== 'granted') throw new Error('Allow precise location to use your current position.');
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -284,7 +287,7 @@ export default function Explore() {
     try { pos = await Promise.race([getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('GPS took too long. Try again or choose a start on the map.')), 20000); })]); } finally { if (timer) clearTimeout(timer); }
     if (pos.coords.accuracy === null || pos.coords.accuracy > 100) throw new Error('GPS is too approximate. Enable precise location or choose a start on the map.');
     if (request !== locationRequest.current) throw new Error('Location request cancelled after the start changed.');
-    const coordinate: Coord = [pos.coords.longitude, pos.coords.latitude]; setStart('Current location'); setStartPoint(coordinate); setGpsStart(true); return coordinate;
+    const coordinate: Coord = [pos.coords.longitude, pos.coords.latitude]; if(!updateStart)return coordinate; setStart('Current location'); setStartPoint(coordinate); setGpsStart(true); return coordinate;
   }
   async function currentArrival() { const old={start,startPoint,gpsStart}; const c=await resolveCurrentLocation(); setStart(old.start);setStartPoint(old.startPoint);setGpsStart(old.gpsStart);return c; }
   function picked(c:Coord){if(!picking)return;const target=picking,index=stopPick,key=index!==null?`stop-${index}`:target;
@@ -343,7 +346,17 @@ export default function Explore() {
         {optionsOpen && <MotionView style={{gap:12,padding:12,borderRadius:16,backgroundColor:panelP.bg}}><View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Button title={t("Depart at")} icon="time-outline" secondary={scheduleMode !== 'depart'} onPress={() => setScheduleMode('depart')} /></View><View style={{ flex: 1 }}><Button title={t("Arrive by")} icon="flag-outline" secondary={scheduleMode !== 'arrive'} onPress={() => setScheduleMode('arrive')} /></View></View><ScheduleControl value={departure} onChange={setDeparture} /><Text accessibilityRole="alert" style={{ color: '#C75A36', fontSize: 12 }}>Scheduled trips do not use traffic conditions or traffic simulation. Allow extra time for delays.</Text><Button title={t(navigationOptions.traffic ? 'Hide live traffic' : 'Show live traffic')} icon="car-outline" secondary disabled={!trafficAvailable} onPress={() => updateNavigationOptions({traffic:!navigationOptions.traffic})} />{!trafficAvailable && <Text style={{ color: panelP.muted, fontSize: 12 }}>Live traffic needs a configured TomTom server key. It is never included in ETA.</Text>}</MotionView>}</View>
       <View style={{backgroundColor:panelP.bg,borderRadius:18,paddingHorizontal:10,paddingTop:3}}><ReorderRows onDraggingChange={setPlannerDragging} items={plannerPoints} disabled={busy||locating} label={(_,i)=>pointLabel(i)} onReorder={reorderPlanner} render={(point,i)=><View style={{flexDirection:'row',alignItems:'flex-start',gap:4}}><View style={{width:24,minHeight:48,alignItems:'center',justifyContent:'center'}}>{i===0||i===plannerPoints.length-1?<Ionicons name={i===0?'radio-button-on-outline':'flag'} color={panelP.accent} size={19}/>:<Text style={{color:panelP.accent,fontWeight:'800'}}>{i}</Text>}</View><View style={{flex:1,minWidth:0}}><EndpointPicker compact origin={freshFix(live.fix)?live.fix?.coordinate:undefined} onFocus={input=>{focusedPoint.current=input;}} onMapsLink={url=>router.push(receiveMapLink(url) as '/share/maps')} disabled={busy} label={pointLabel(i)} value={point.label} onChange={value=>changePlannerPoint(i,value)} onSelect={(label,coordinate)=>choosePlannerPoint(i,label,coordinate)} onLocation={()=>void run(async()=>{const coordinate=await currentArrival();choosePlannerPoint(i,'Current location',coordinate);if(i===0)setGpsStart(true);})} onMap={()=>{pickerTouched.current=false;setPickerFocus(live.fix?.coordinate);setFollow(false);cancelPendingLocation();setStopPick(i>0&&i<plannerPoints.length-1?i-1:null);setPicking(i===0?'start':'end');setPlanner(false);}}/></View>{i>0&&i<plannerPoints.length-1&&<Pressable accessibilityRole="button" accessibilityLabel={t('Remove stop')} disabled={busy} onPress={()=>{cancelLabels();setStops(v=>v.filter((_,j)=>j!==i-1));}} style={{width:36,minHeight:48,alignItems:'center',justifyContent:'center'}} hitSlop={{left:4,right:4}}><Ionicons name="remove-circle-outline" color={panelP.muted} size={20}/></Pressable>}</View>}/>
         <View style={{height:StyleSheet.hairlineWidth,backgroundColor:panelP.line}}/>
-        <InlineAction title={t('Add stop')} icon="add-circle-outline"  disabled={busy||stops.length>=12} onPress={()=>setStops(v=>[...v,{label:'',coordinate:[NaN,NaN]}])}/></View>
+        <InlineAction title={t('Add stop')} icon="add-circle-outline"  disabled={busy||stops.length>=12} onPress={()=>setStops(v=>[...v,{label:'',coordinate:[NaN,NaN]}])}/>
+        {stops.length>=2 && <OptimizeStops
+          key={JSON.stringify([start,startPoint,gpsStart,end,endPoint,profile.id,profile.maxSpeed,profile.ridingLimit,navigationOptions.preferQuietRoads,navigationOptions.preferBikeLanes,navigationOptions.preferFewerHills])}
+          stops={stops} profile={profile} options={navigationOptions} disabled={busy||locating||plannerDragging}
+          pending={optimizing} onBusy={setOptimizing}
+          endpoints={async()=>{
+            const current=gpsStart||end==='Current location'?await resolveCurrentLocation(false):undefined;
+            return [gpsStart?current!:startPoint??parseCoordinate(start),end==='Current location'?current!:endPoint??parseCoordinate(end)];
+          }}
+          onChange={(next,mode)=>{cancelLabels();setError('');setStops(next);setOptimized(mode?{stops:next,mode}:undefined);}}/>}
+      </View>
       <VehicleSelector outlined disabled={busy} />
 
       {locating && <Text style={{ color: panelP.muted }}>Finding your current GPS location…</Text>}
@@ -351,7 +364,7 @@ export default function Explore() {
   </View>;
   const plannerActions = planner && (
       <View style={{gap:3}}>
-        <Button title={t('Plan bicycle & car routes')} icon="navigate" loading={busy} disabled={locating} onPress={() => void plan()} />
+        <Button title={t('Plan bicycle & car routes')} icon="navigate" loading={busy} disabled={locating||optimizing} onPress={() => void plan()} />
         <InlineAction title={t('Open external maps')} icon="open-outline" disabled={busy||locating} onPress={()=>void openExternalMaps()}/>
       </View>
   );

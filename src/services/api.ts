@@ -63,3 +63,16 @@ export async function fetchExplorationItinerary(start:Coord,stops:import('../cor
  const legs:Route[]=[];for(const leg of data.trip.legs){if(!current())throw new Error('Selection cancelled');legs.push(fromValhalla({trip:{legs:[leg]}},{verificationError:'Road verification unavailable'},kind,Math.min(profile.maxSpeed,profile.ridingLimit)));}
  const {joinLegs}=await import('../core/itinerary');return joinLegs(legs,stops);
 }
+
+/** One matrix for the chosen mode. Never send custom-server requests to a second provider. */
+export async function optimizeStops(start:Coord,end:Coord,stops:Coord[],kind:'bike'|'car',profile:Profile,
+  preferences:RoutePreferences,signal:AbortSignal) {
+  const {fastestStopOrder, stopMatrixRequest}=await import('../core/stopOrder');
+  const matrix=stopMatrixRequest(start,end,stops,kind,profile,preferences);
+  if (signal.aborted || (typeof navigator!=='undefined' && navigator.onLine===false)) throw new Error('Offline');
+  const response=serverUrl
+    ? await publicJson(serverUrl.replace(/\/$/,'')+'/stop-matrix',
+      {start,end,stops,kind,maxSpeed:profile.maxSpeed,ridingLimit:profile.ridingLimit,routePreferences:preferences},signal)
+    : await publicJson('https://valhalla1.openstreetmap.de/sources_to_targets',matrix,signal);
+  return fastestStopOrder(response,stops.length);
+}
