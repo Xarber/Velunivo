@@ -237,3 +237,14 @@ Resumed by owner with a 50% weekly usage stop. No private device ideas were impo
 | VN-ROUTE-97 | P1. Only the route selection change and replan arrow, then screenshot, build and deploy. | Implemented | 2.11.8. Check tab selection, scrolling, directions, sharing, replan and fixed actions. Prior unrelated verification stays deferred by request. |
 | VN-ROUTE-98 | P1. Restore the large right-aligned travel time and minimum, add padding without a card. | Implemented | Local preview on a73ddbc. Browser verified bike/car estimates, scrolling, directions, sharing and replan. Typecheck and lint passed. Superseded by the approved layout in VN-ROUTE-99. |
 | VN-ROUTE-99 | P1. Put the vehicle first, show alternatives only and use a raised 26 pt trip time. User approved the preview and local unsigned IPA replacement. | Implemented | Verified light and dark 402 × 874 web previews with sample vehicles, switching, timing, scrolling, share and replan. 14 screenshots. Build the device package on MacOS_Data, check both extensions, copy to iCloud and verify web delivery. |
+
+## 31 December 2026 · Safari maps and route planning
+
+Queue only, in request order. No implementation or platform testing has started. On resumption, begin with VN-GPS-100. The two planner items are independent.
+
+| ID | Request and priority | State | Evidence and next action |
+| --- | --- | --- | --- |
+| VN-GPS-100 | P1. Fix Safari frequently reporting location unavailable and updating too slowly. | Queued | Reproduce on Safari with permission granted, both while moving and after returning to the app. Check fix timestamps, errors and watch recovery. Verify fresh fixes update the marker without treating stale coordinates as live. |
+| VN-SAT-101 | P1. Correct the appearance of satellite view in Safari. | Queued | Capture the affected view and compare the same area, zoom and pitch in another browser. Check imagery and overlay alignment in 2D and 3D while panning and zooming. Verify the fix in Safari. |
+| VN-ROUTE-102 | P2. Offer an action to find the fastest order for intermediate stops with very few routing requests. | Queued | Keep the origin and destination fixed, including a current-location origin. Preserve every stop. Prefer one batched travel-time matrix and local ordering over requesting each permutation. Compare estimated travel times for the selected mode and keep the original order if no faster route is found. Check request counts and handle unavailable routes. |
+| VN-ROUTE-103 | P2. Evaluate faster on-device street routing, especially for downloaded offline areas. | Queued | Benchmark local routing against the hosted planner on equivalent cycling and driving trips. Include cold and warm starts, offline coverage, route quality, storage, memory and battery impact. Implement only if it saves time without degrading the experience. Retain the hosted fallback and document a no-go if the trade-off is unfavorable. |
