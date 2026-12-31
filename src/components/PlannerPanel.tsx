@@ -17,8 +17,11 @@ import {motionProps} from './WebMotion';
 import MotionView from './MotionView';
 import Text from './LocalizedText';
 import {usePalette} from './ui';
+import {SheetGrip,dragSurface} from './SheetGrip';
+import type {SheetStop} from '../core/sheetGesture';
 
 export default function PlannerPanel({
+  stop,compact,onStop,
   busy,
   close,
   measure,
@@ -31,6 +34,9 @@ export default function PlannerPanel({
   focusedPoint,
   pointCount,
 }: {
+  stop:SheetStop;
+  compact:boolean;
+  onStop(stop:SheetStop):void;
   busy: boolean;
   close(): void;
   measure(height: number): void;
@@ -112,7 +118,8 @@ export default function PlannerPanel({
   // room for an editable point and the first search result together.
   const scrollHeader = editing && available < 210;
   const header = (
-    <View onLayout={(e) => measure(e.nativeEvent.layout.height)} style={s.header}>
+    <View onLayout={(e) => measure(e.nativeEvent.layout.height)} style={[s.header,!editing&&dragSurface]}>
+      {!editing && <SheetGrip stop={stop} onChange={onStop}/>}
       <View style={s.row}>
         <Text
           accessibilityRole="header"
@@ -123,6 +130,8 @@ export default function PlannerPanel({
         >
           Where to?
         </Text>
+        {compact && <Pressable accessibilityRole="button" accessibilityLabel={t('Expand ride controls')}
+          style={s.hit} onPress={()=>onStop(1)}><Ionicons name="chevron-up" size={23} color={p.accent}/></Pressable>}
         {editing && (
           <Pressable
             accessibilityRole="button"
@@ -140,6 +149,7 @@ export default function PlannerPanel({
           accessibilityState={{expanded: details}}
           {...motionProps('button')}
           onPress={() => {
+            if(compact)onStop(1);
             if (!details) scroller.current?.scrollTo({y: 0, animated: false});
             setDetails((v) => !v);
           }}
@@ -167,6 +177,7 @@ export default function PlannerPanel({
       </View>
     </View>
   );
+  if(compact)return header;
   return (
     <>
       {!scrollHeader && header}
@@ -205,7 +216,7 @@ export default function PlannerPanel({
   );
 }
 const s = StyleSheet.create({
-  header: {paddingStart: 18, paddingEnd: 10, paddingTop: 10, paddingBottom: 2, flexShrink: 0},
+  header: {paddingStart: 18, paddingEnd: 10, paddingTop: 1, paddingBottom: 5, flexShrink: 0},
   row: {flexDirection: 'row', alignItems: 'center'},
   title: {fontSize: 26, fontWeight: '700', letterSpacing: -0.65, flex: 1},
   hit: {width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center'},

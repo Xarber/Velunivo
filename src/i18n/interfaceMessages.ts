@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Order matches languages in core.ts (excluding English, the lookup key).
 const phrases:Record<string,[string,string,string,string,string]>={
+  "Expand to full height":["Espandi a tutta altezza","Ampliar a toda la altura","Agrandir sur toute la hauteur","Auf volle Höhe erweitern","Expandir para a altura total"],
+  "Restore panel height":["Ripristina altezza del pannello","Restaurar altura del panel","Rétablir la hauteur du panneau","Panelhöhe wiederherstellen","Restaurar altura do painel"],
   "Optimize stops":["Ottimizza tappe","Optimizar paradas","Optimiser les étapes","Stopps optimieren","Otimizar paradas"],
   "Car":["Auto","Coche","Voiture","Auto","Carro"],
   "Undo":["Annulla","Deshacer","Annuler","Rückgängig","Desfazer"],
