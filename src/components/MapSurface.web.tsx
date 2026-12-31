@@ -4,6 +4,7 @@ import {validCenter} from '../core/viewportHint';
 import {useReducedMotion} from './WebMotion';
 import {imagery,type MapToolsProps} from '../core/mapDisplay';
 import {setWebImagery,terrainSource} from '../services/webImagery';
+import {isAerialSource,updateAerialDetail} from '../services/aerialDetail';
 import {useInitialMapLocation} from '../services/initialMapLocation';
 import {useMarkerOpacity} from '../services/useMarkerOpacity';
 import {useGhostRiders} from '../services/sampleData';
@@ -91,7 +92,7 @@ export default function BrowserMap({ tools, routes, selected, position, follow, 
         setLoaded(true);
       }); m.on('error', event=>{
         const source=(event as {sourceId?:string}).sourceId;
-        if(source===terrainSource||source===imagery.source)return;
+        if(source===terrainSource||source===imagery.source||isAerialSource(source))return;
         setError(true);
       });
       m.on('click', e => click.current?.([e.lngLat.lng, e.lngLat.lat],resolution.current));
@@ -117,6 +118,15 @@ export default function BrowserMap({ tools, routes, selected, position, follow, 
     if(!loaded||!m)return;
     setWebImagery(m,savedMapOptions.satellite,tilted);
   },[loaded,savedMapOptions.satellite,tilted]);
+  useEffect(()=>{
+    const m=map.current;
+    if(!loaded||!m)return;
+    const update=()=>updateAerialDetail(m,savedMapOptions.satellite);
+    update();
+    if(!savedMapOptions.satellite)return;
+    m.on('moveend',update);
+    return ()=>{m.off('moveend',update);};
+  },[loaded,savedMapOptions.satellite]);
   useEffect(()=>{if(mapBounds&&loaded)map.current?.fitBounds([[mapBounds[0],mapBounds[1]],[mapBounds[2],mapBounds[3]]],{padding:fitPadding||(preview?12:80),maxZoom:16,pitch:tilted?50:0,duration:cameraDuration});},[loaded,mapBounds,fitPadding,tilted,preview,cameraDuration]);
   useEffect(()=>{const m=map.current;if(!m||!loaded||(!scratch.visible&&!transit))return;const update=()=>{const b=m.getBounds();setScratchBounds([b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]);};m.on('move',update);m.on('resize',update);m.on('moveend',update);update();return()=>{m.off('move',update);m.off('resize',update);m.off('moveend',update);};},[loaded,scratch.visible,transit,setScratchBounds]);
   useEffect(()=>{const m=map.current;if(!m||!loaded)return;if(!m.getSource('scratch-map')){
