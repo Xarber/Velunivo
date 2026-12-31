@@ -22,7 +22,8 @@ try {
     const grip=page.getByTestId('explore-sheet-grip');
     await page.goto(new URL('/?openApp=1',origin).href,{waitUntil:'domcontentloaded'});
     await button('Let’s ride').or(button('Skip tour')).first().click();
-    await button('Plan a ride').waitFor();
+    const plan=panel.getByRole('button',{name:'Plan a ride',exact:true});
+    await plan.waitFor();
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForTimeout(500);
     const cdp=await context.newCDPSession(page);
@@ -70,7 +71,7 @@ try {
     await page.waitForTimeout(400);
     assert((await frame()).y<45);
     await button('Collapse ride controls').click();
-    await button('Plan a ride').click();
+    await plan.click();
     await button('Close planner').waitFor();
     assert.deepEqual(errors,[]);
     await context.close();
