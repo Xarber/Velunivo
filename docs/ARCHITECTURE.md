@@ -26,7 +26,7 @@ Known limitations: projection is not full map matching; parallel roads, loops, G
 
 1. Implemented: native MapLibre region database + separately saved route snapshots.
 2. Next: pack manifests with schema/version, bounding region, style identity, byte budgets, checksum, expiry and route compatibility.
-3. Future: regional routable graph bundles and a native engine interface `route(start,end,vehicle,restrictions)`; benchmark Valhalla or an equivalent engine on device. Map tiles cannot supply this graph. Java GraphHopper is a practical server engine, not an existing drop-in Expo iOS offline SDK.
+3. Downloaded OSM networks already support local A* in [Maps](features/MAPS.md). Future work could add larger regional graph bundles and a native engine interface `route(start,end,vehicle,restrictions)`; benchmark Valhalla or an equivalent engine on device. Map tiles cannot supply this graph. Java GraphHopper is a practical server engine, not an existing drop-in Expo iOS offline SDK.
 4. Then: background task integration, rerouting with debouncing/backoff and permission lifecycle, persistent trip state, field trials, battery profiling and route eligibility enrichment.
 
 ## Sources and decisions

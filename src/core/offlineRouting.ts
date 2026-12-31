@@ -25,9 +25,7 @@ function accessible(tags:Record<string,string>,kind:'bike'|'car'){
  return !['motorway','motorway_link','trunk','trunk_link','steps','cycleway','footway','pedestrian','path','bridleway'].includes(tags.highway);
 }
 class Heap<T>{private values:{score:number;value:T}[]=[];push(value:T,score:number){const v=this.values;v.push({value,score});let i=v.length-1;while(i){const p=(i-1)>>1;if(v[p].score<=score)break;[v[i],v[p]]=[v[p],v[i]];i=p;}}pop(){const v=this.values,first=v[0],last=v.pop();if(v.length&&last){v[0]=last;let i=0;while(true){let j=i*2+1;if(j>=v.length)break;if(j+1<v.length&&v[j+1].score<v[j].score)j++;if(v[i].score<=v[j].score)break;[v[i],v[j]]=[v[j],v[i]];i=j;}}return first?.value;}get length(){return this.values.length;}}
-/** Real local graph search. OSM road access is not legal certification for scooters. */
-export function calculateOfflineRoute(pack:RoadPack,start:Coord,end:Coord,kind:'bike'|'car',profile:Profile,preferences:RoutePreferences={}):Route{
- if(!packContains(pack,start)||!packContains(pack,end))throw new Error('The endpoints are outside downloaded road coverage.');
+function buildRoadIndex(pack:RoadPack,kind:'bike'|'car') {
  const points=new Map<number,Coord>(),graph=new Map<number,Edge[]>(),ways=new Map<number,OSMElement>(),restrictions:Restriction[]=[],blocked=new Set<number>();
  for(const e of pack.elements){if(e.type==='node')points.set(e.id,[e.lon!,e.lat!]);if(e.type==='way')ways.set(e.id,e);}
  for(const e of pack.elements.filter(e=>e.type==='relation'&&e.tags?.type==='restriction')){
@@ -39,7 +37,38 @@ export function calculateOfflineRoute(pack:RoadPack,start:Coord,end:Coord,kind:'
  const restrictionIndex=new Map<string,Restriction[]>();for(const r of restrictions){const key=`${r.via}:${r.from}`;(restrictionIndex.get(key)||restrictionIndex.set(key,[]).get(key)!).push(r);}
  const add=(from:number,to:number,way:OSMElement,tags:Record<string,string>)=>{const a=points.get(from),b=points.get(to);if(!a||!b||blocked.has(from)||blocked.has(to)||!packContains(pack,a)||!packContains(pack,b))return;if(!graph.has(to))graph.set(to,[]);const meters=distance(a,b);if(meters>0)(graph.get(from)||graph.set(from,[]).get(from)!).push({to,way:way.id,meters,tags});};
  for(const way of ways.values()){const tags=way.tags||{};if(!tags.highway||!accessible(tags,kind))continue;let one=tags.oneway;if(kind==='bike'){if(tags['oneway:bicycle']==='no'||tags.cycleway?.startsWith('opposite'))one='no';else one=tags['oneway:bicycle']||one;}const forward=one!=='-1',backward=!['yes','1','true','-1'].includes(one||'')&&tags.junction!=='roundabout'||one==='-1'||one==='no';for(let i=1;i<(way.nodes?.length||0);i++){const a=way.nodes![i-1],b=way.nodes![i];if(forward)add(a,b,way,tags);if(backward)add(b,a,way,tags);}}
- const nearest=(c:Coord)=>{let node:number|undefined,best=75;for(const id of graph.keys()){const d=distance(c,points.get(id)!);if(d<best){best=d;node=id;}}if(node===undefined)throw new Error('No downloaded road is close enough to this location.');return node;};
+ return {points,graph,restrictionIndex};
+}
+
+/** One read-only road pack and mode. Never share search state, costs or directions between legs. */
+export function createOfflineRouter(pack:RoadPack,kind:'bike'|'car') {
+ let index:ReturnType<typeof buildRoadIndex>|undefined;
+ return (start:Coord,end:Coord,profile:Profile,preferences:RoutePreferences={}):Route=>{
+  if(!packContains(pack,start)||!packContains(pack,end))throw new Error('The endpoints are outside downloaded road coverage.');
+  index??=buildRoadIndex(pack,kind);
+  return search(index,start,end,kind,profile,preferences);
+ };
+}
+
+/** Single-use API retained for callers with mutable data. */
+export function calculateOfflineRoute(pack:RoadPack,start:Coord,end:Coord,kind:'bike'|'car',profile:Profile,preferences:RoutePreferences={}):Route{
+ return createOfflineRouter(pack,kind)(start,end,profile,preferences);
+}
+
+function search({points,graph,restrictionIndex}:ReturnType<typeof buildRoadIndex>,start:Coord,end:Coord,
+ kind:'bike'|'car',profile:Profile,preferences:RoutePreferences):Route {
+ const nearest=(c:Coord)=>{
+  let node:number|undefined,best=75;
+  for(const id of graph.keys()){
+   const point=points.get(id)!;
+   // 0.0007 degrees latitude is over 77 m even without longitudinal separation.
+   if(Math.abs(point[1]-c[1])>.0007)continue;
+   const d=distance(c,point);
+   if(d<best){best=d;node=id;}
+  }
+  if(node===undefined)throw new Error('No downloaded road is close enough to this location.');
+  return node;
+ };
  const origin=nearest(start),target=nearest(end),queue=new Heap<string>(),costs=new Map<string,number>(),states=new Map<string,{node:number;way:number;previous:number}>(),parents=new Map<string,{key:string;edge:Edge}>();
  const first=`${origin}:0:0`;states.set(first,{node:origin,way:0,previous:0});costs.set(first,0);queue.push(first,0);let finish:string|undefined,expanded=0;
  while(queue.length){const key=queue.pop()!,state=states.get(key)!,cost=costs.get(key)!;if(state.node===target){finish=key;break;}if(++expanded>250000)throw new Error('Offline routing exceeded this region’s search limit.');
