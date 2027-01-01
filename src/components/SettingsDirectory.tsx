@@ -89,7 +89,13 @@ export default function SettingsDirectory({showPlugins,overview,onSearchStart,ch
   const search=useMemo(()=>createSettingsSearch(text=>t(text,language),showPlugins,Platform.OS!=='web'),[language,showPlugins]);
   const filtered=useMemo(()=>search(query),[query,search]);
   const searching=!!query.trim();
-  const clear=()=>{setQuery('');input.current?.focus();};
+  // Native input owns the composing text while the account card collapses.
+  // Reapplying an older JS value here can discard fast keyboard edits.
+  const clear=()=>{
+    if(Platform.OS!=='web')input.current?.clear();
+    setQuery('');
+    input.current?.focus();
+  };
   const change=(value:string)=>{
     if(!short && !searching && value.trim())onSearchStart();
     setQuery(value);
@@ -107,7 +113,7 @@ export default function SettingsDirectory({showPlugins,overview,onSearchStart,ch
       <Ionicons aria-hidden name="search" size={20} color={p.muted}/>
       <TextInput disableFullscreenUI {...motionProps('directory-search')} ref={input} role="searchbox" accessibilityLabel={t('Search settings')}
         placeholder={t('Search settings')} placeholderTextColor={p.muted} returnKeyType="search"
-        autoCapitalize="none" autoCorrect={false} value={query} onChangeText={change}
+        autoCapitalize="none" autoCorrect={false} value={Platform.OS==='web'?query:undefined} onChangeText={change}
         onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onKeyPress={e=>{
           if(e.nativeEvent.key==='Escape'){if(query)clear();else input.current?.blur();}
         }}
