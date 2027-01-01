@@ -13,3 +13,5 @@ export function peerServerOptions(origin:string,override:{host?:string;port?:str
  const config=override.ice?{iceServers:JSON.parse(override.ice)}:undefined;
  return {host:override.host || url.hostname,port,path,secure,...(config?{config}:{}),debug:0 as const};
 }
+export const SHARE_ORIGIN = resolveShareOrigin(process.env.EXPO_PUBLIC_SHARE_ORIGIN,
+  typeof window!=='undefined' && window.location?.origin ? window.location.origin : undefined);

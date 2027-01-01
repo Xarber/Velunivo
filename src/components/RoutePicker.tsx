@@ -77,22 +77,22 @@ export function RouteDirections({steps, unit}: {steps:Route['steps']; unit:Unit}
   </View>;
 }
 
-export function RouteActions({ready,exploring,retrying,exploration,start,share,explore}: {
-  ready:boolean; exploring:boolean; retrying:boolean; exploration:boolean;
+export function RouteActions({ready,exploring,retrying,exploration,start,share,explore,allowExploration=true}: {
+  ready:boolean; exploring:boolean; retrying:boolean; exploration:boolean; allowExploration?:boolean;
   start():void; share():void; explore(retry?:boolean):void;
 }) {
   const p=usePalette();
   return <View style={[s.actions,{borderTopColor:p.line}]}>
     <View style={{flex:1}}><Button title={t('Start ride')} icon="navigate" disabled={!ready||exploring} onPress={start}/></View>
     <IconButton label={t('Share route')} icon="share-outline" disabled={exploring} onPress={share}/>
-    <Pressable accessibilityRole="button" accessibilityLabel={t('Exploration route')}
+    {allowExploration && <Pressable accessibilityRole="button" accessibilityLabel={t('Exploration route')}
       aria-pressed={exploration} accessibilityState={{selected:exploration,disabled:exploring,busy:exploring&&!retrying}}
       disabled={exploring} onPress={()=>explore()}
       style={({pressed})=>[s.control,{backgroundColor:exploration?p.accent:p.line,borderRadius:14,opacity:pressed ? .65 : 1}]}>
       {exploring&&!retrying ? <ActivityIndicator color={p.accent}/> :
         <Ionicons name={exploration?'compass':'compass-outline'} color={exploration?p.bg:p.accent} size={23}/>}
-    </Pressable>
-    {exploration && <IconButton label={t('Retry exploration route')} icon="refresh-outline" loading={exploring&&retrying} disabled={exploring} onPress={()=>explore(true)}/>}
+    </Pressable>}
+    {allowExploration && exploration && <IconButton label={t('Retry exploration route')} icon="refresh-outline" loading={exploring&&retrying} disabled={exploring} onPress={()=>explore(true)}/>}
   </View>;
 }
 const s=StyleSheet.create({

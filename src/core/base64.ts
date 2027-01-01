@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+export function base64(bytes:Uint8Array){let result='';for(let i=0;i<bytes.length;i+=3){const a=bytes[i],b=bytes[i+1],c=bytes[i+2],value=(a<<16)|((b??0)<<8)|(c??0);result+=alphabet[value>>>18]+alphabet[value>>>12&63]+(b===undefined?'=':alphabet[value>>>6&63])+(c===undefined?'=':alphabet[value&63]);}return result;}
+export function unbase64(text:string){if(!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(text))throw new Error('Invalid sync encoding');const result=new Uint8Array(text.length/4*3-(text.endsWith('==')?2:text.endsWith('=')?1:0));let at=0;for(let i=0;i<text.length;i+=4){const value=(alphabet.indexOf(text[i])<<18)|(alphabet.indexOf(text[i+1])<<12)|((alphabet.indexOf(text[i+2])&63)<<6)|(alphabet.indexOf(text[i+3])&63);for(const shift of [16,8,0])if(at<result.length)result[at++]=value>>>shift&255;}return result;}

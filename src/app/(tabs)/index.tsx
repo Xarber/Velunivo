@@ -39,7 +39,8 @@ import Text from '../../components/LocalizedText';
 import {useRememberMapPosition} from '../../services/initialMapLocation';
 import {minimumRideDistance} from '../../core/recordings';
 import TripSharing from '../../components/TripSharing';
-import {routeLink} from '../../sharing/model';
+import {routeLink} from '../../sharing/routeLinks';
+import {useGroupRide} from '../../groups/GroupProvider';
 import {shareLink} from '../../sharing/shareLink';
 import MapControls from '../../components/MapControls';
 import {receiveMapLink} from '../../sharing/mapInbox';
@@ -165,7 +166,8 @@ export default function Explore() {
   const recordingAccept = useRef<(fix: Fix, arrived?: boolean) => void | Promise<void>>(() => {});
   const pickerTouched=useRef(false),[pickerFocus,setPickerFocus]=useState<Coord>();
   const [picking, setPicking] = useState<'start' | 'end' | null>(null), [follow, setFollow] = useState(true);
-  const ride = useRide(selected, profile, navigationOptions, (fix,arrived) => recordingAccept.current(fix,arrived),()=>cancelRecording.current(),reroute), motion = useMotion((navigationOptions.motion && (ride.mode === 'gps'||ride.mode==='simulation')) || (navigationOptions.recordRides && ride.mode === 'gps'));
+  const groupCode = useGroupRide().code;
+  const ride = useRide(selected, profile, navigationOptions, (fix,arrived) => recordingAccept.current(fix,arrived),()=>cancelRecording.current(),groupCode || selected?.kind==='track' ? undefined : reroute), motion = useMotion((navigationOptions.motion && (ride.mode === 'gps'||ride.mode==='simulation')) || (navigationOptions.recordRides && ride.mode === 'gps'));
   const active = ride.mode === 'gps'||ride.mode==='simulation', g = ride.progress;
   const mapBrowsing=useMapBrowsing(active,resumeFollowing);
   const { capture,plan:plannerIntent } = useLocalSearchParams<{capture?:string;plan?:string}>();
@@ -245,6 +247,16 @@ export default function Explore() {
   const energyLabel = useMemo(() => selected && eta ? routeEnergyLabel(selected, profile, along) : null, [selected, profile, along, eta]);
   useGroupActivity(active,async()=>{if(await recorder.finish()===false)return false;ride.stop();lockVehicle(false);return true;});
   const groupRide=useRideGroup(active,mapPosition??null,selected,mapFix?.timestamp);
+  useLayoutEffect(()=>{
+    // Cancel a solo detour already in flight when the leader creates a
+    // group. Everyone keeps the geometry distributed at admission.
+    if(!groupCode)return;
+    planRequest.current++;
+    if (reroutePending.current) {
+      reroutePending.current=null;
+      setWarningRoute(null);
+    }
+  },[groupCode]);
   const activityEnabled = active && !g?.arrived && navigationOptions.liveActivities;
   const bluetoothSnapshot = useBluetoothDisplay(profile.id, activityEnabled && Platform.OS !== 'web' && 'activity');
   const sharingPresence=useSyncExternalStore(subscribeHostPresence,getHostPresence,getHostPresence);
@@ -282,7 +294,15 @@ export default function Explore() {
     requestJourney(null);
     cancelLabels();cancelPendingLocation();setPicking(null);setStopPick(null);
     setPlanner(false);setPanelOpen(false);setRoutes([]);select(null);setWarningRoute(null);
-    setStart(j.startLabel); setEnd(j.endLabel); setStartPoint(j.startCurrent ? undefined : j.start); setEndPoint(j.end); setGpsStart(!!j.startCurrent); setDeparture('');setStops(j.stops||[]); setPreviewPin(undefined); void plan(j);
+    setStart(j.startLabel); setEnd(j.endLabel); setStartPoint(j.startCurrent ? undefined : j.start); setEndPoint(j.end); setGpsStart(!!j.startCurrent); setDeparture('');setStops(j.stops||[]); setPreviewPin(undefined);
+    if(j.sharedTrack){
+      planRequest.current++;
+      explorationRequest.current++;
+      setExploring(false);setBusy(false);setError('');setNotice('');setExternalJourney(null);
+      setRoutes([j.sharedTrack]);select(j.sharedTrack);setPanelOpen(true);
+      return;
+    }
+    void plan(j);
   });
   useEffect(()=>{
     if(!pendingJourney||active)return;
@@ -294,7 +314,7 @@ export default function Explore() {
   function normalCandidate(){return routes.find(r=>r.id===selected?.id||r.id===selected?.explorationBaseId||explorationCache.current.get(r.id)?.id===selected?.id)??selected;}
   async function chooseExploration(retry=false){const base=normalCandidate();if(!base||active||exploring)return;if(selected?.exploration&&!retry){explorationRequest.current++;select(base);return;}const cached=explorationCache.current.get(base.id);if(cached&&!retry){select(cached);return;}const request=++explorationRequest.current,planToken=planRequest.current;setRetryingExploration(retry);setExploring(true);try{const attempt=explorationAttempts.current.get(base.id)||0;explorationAttempts.current.set(base.id,attempt+1);const extra=await exploreAlternatives([base],profile,()=>request===explorationRequest.current&&planToken===planRequest.current&&!activeRef.current,attempt,cached);if(request!==explorationRequest.current||planToken!==planRequest.current)return;if(extra[0]){const result={...extra[0],explorationBaseId:base.id};explorationCache.current.set(base.id,result);select(result);}else setNotice('No different exploration route found. Your current route is kept.');}catch{if(request===explorationRequest.current)setNotice('No different exploration route found. Your current route is kept.');}finally{if(request===explorationRequest.current)setExploring(false);}}
   useEffect(()=>()=>{explorationRequest.current++;},[]);
-  function shareRoute() { if (!selected) return; const r=selected; setActions([{title:'Save to Library',icon:'bookmark-outline',onPress:()=>void run(async()=>{await save(r);setNotice('Saved to your Library.');})},{title:'Share route link',icon:'link-outline',onPress:()=>void run(()=>shareLink(routeLink(r),'Plan this Velunivo route'))},{title:'Open external maps',icon:'open-outline',onPress:()=>{setActions(null);setExternalJourney({start:r.coordinates[0],end:r.coordinates.at(-1)!,stops:r.waypoints?.map(s=>s.coordinate),errors:[]});}},...(navigationOptions.developerMode?[{title:'Export GPX',icon:'share-outline' as const,onPress:()=>void run(()=>shareTrack(r.coordinates))}]:[])]); }
+  function shareRoute() { if (!selected) return; const r=selected; setActions([{title:'Save to Library',icon:'bookmark-outline',onPress:()=>void run(async()=>{await save(r);setNotice('Saved to your Library.');})},{title:'Share route link',icon:'link-outline',onPress:()=>void run(()=>shareLink(routeLink(r),'Shared route'))},{title:'Open external maps',icon:'open-outline',onPress:()=>{setActions(null);setExternalJourney({start:r.coordinates[0],end:r.coordinates.at(-1)!,stops:r.waypoints?.map(s=>s.coordinate),errors:[]});}},...(navigationOptions.developerMode?[{title:'Export GPX',icon:'share-outline' as const,onPress:()=>void run(()=>shareTrack(r.coordinates))}]:[])]); }
   async function resolveCurrentLocation(updateStart=true) {
     const request = ++locationRequest.current;
     if (ride.mode === 'simulation' && freshFix(ride.fix, Date.now())) { const coordinate = ride.fix!.coordinate; if(!updateStart)return coordinate; setStart('Simulation location'); setStartPoint(coordinate); setGpsStart(false); return coordinate; }
@@ -317,7 +337,14 @@ export default function Explore() {
   }
   function cancelPendingLocation() { locationRequest.current++; setLocating(false); }
   function manualStart() {cancelLabel('start'); cancelPendingLocation();setError(''); setGpsStart(false); }
-  useEffect(()=>subscribeGroupNavigation(()=>{if(selected&&takeGroupNavigation(selected.id)){setPanelOpen(false);resumeFollowing();ride.start();if(active)ride.retryGPS();}}),[selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>subscribeGroupNavigation(()=>{if(selected&&takeGroupNavigation(selected.id)){
+    planRequest.current++;explorationRequest.current++;
+    cancelPendingLocation();cancelLabels();requestJourney(null);setBusy(false);setExploring(false);
+    setStart(selected.startLabel||'Ride start');setEnd(selected.endLabel||'Destination');
+    setStartPoint(selected.coordinates[0]);setEndPoint(selected.coordinates.at(-1));setGpsStart(false);
+    setStops(selected.waypoints||[]);setPicking(null);setPreviewPin(undefined);setPlanner(false);
+    setOptionsOpen(false);setWarningRoute(null);setExternalJourney(null);setError('');setNotice('');
+    setPanelOpen(false);resumeFollowing();ride.start();if(active)ride.retryGPS();}}),[selected]); // eslint-disable-line react-hooks/exhaustive-deps
   function beginRide(simulate = false, confirmed = false) {if(exploring||busy)return; if (vehicleLocked && !active) {setNotice('Finish your trip recording in Library before starting navigation.');return;} if (!confirmed && selected?.safetyWarnings?.length) { warningSimulation.current = simulate; setWarningRoute(selected); return; } setNow(Date.now()); setPanelOpen(false); resumeFollowing(); ride.start(simulate); }
   useEffect(()=>subscribeRideSimulation(()=>{if(takeRideSimulation()&&navigationOptions.developerMode&&selected&&!active)beginRide(true);}),[navigationOptions.developerMode,selected,active]); // eslint-disable-line react-hooks/exhaustive-deps
   function openPlanner() {if(exploring)return;
@@ -340,7 +367,7 @@ export default function Explore() {
     setPreviewPin(undefined); setTurnList(false); setExternalJourney(null); setWarningRoute(null); planRequest.current++; setBusy(false); locationRequest.current++; setLocating(false); ride.stop(); setRoutes([]); select(null); setStart('Current location'); setStartPoint(undefined); setGpsStart(true); setEnd(''); setEndPoint(undefined); setStops([]); setDeparture(''); setScheduleMode('depart'); setOptionsOpen(false);  setPicking(null); setPlanner(false); setPanelOpen(false); setError(''); resumeFollowing();
   }
   async function reroute(fix:Fix,index:number){
-    const original=selected;if(!original||original.kind==='track')return;
+    const original=selected;if(groupCode||!original||original.kind==='track')return;
     const request=++planRequest.current;
     const replacement=await fetchItinerary(fix.coordinate,original.coordinates.at(-1)!,remainingStops(original,index),original.kind,profile);
     if(request!==planRequest.current||!activeRef.current)return;

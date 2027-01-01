@@ -29,9 +29,10 @@ test('untrusted peer data is bounded and only valid route / progress messages su
  assert.deepEqual(parseTripMessage({type:'ended',private:'ignored'}),{type:'ended'});
 });
 test('route links preserve endpoints and labels across web/custom deep links without auto starting',()=>{
- const u=new URL(routeLink(route));const j=readRouteLink(Object.fromEntries(u.searchParams));assert(j);assert.deepEqual(j.start,route.coordinates[0]);assert.deepEqual(j.end,route.coordinates[1]);assert.equal(j.startLabel,route.startLabel);
+ const u=new URL(routeLink(route));const j=readRouteLink(Object.fromEntries(u.searchParams),u.hash.slice(1));assert(j);assert.deepEqual(j.start,route.coordinates[0]);assert.deepEqual(j.end,route.coordinates[1]);assert.equal(j.startLabel,route.startLabel);
  assert.equal(readRouteLink({start:'NaN,3',end:'0,0'}),null);
- assert.equal(redirectSystemPath({path:`velunivo://share/route${u.search}`,initial:true}),`/share/route${u.search}`);
+ const legacy='?start=9.19,45.464&end=9.179,45.47&from=Duomo&to=Castle';
+ assert.equal(redirectSystemPath({path:`velunivo://share/route${legacy}`,initial:true}),`/share/route${legacy}`);
  assert.equal(redirectSystemPath({path:`https://velunivo.xcenter.it/share/trip?pin=${pin}`,initial:true}),`/share/trip?pin=${pin}`);
 });
 test('host caches late viewer state, throttles heartbeat, limits viewers and revokes session',()=>{

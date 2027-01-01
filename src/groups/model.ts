@@ -1,7 +1,7 @@
 import {readBadges} from '../core/riderBadges';
 import {RegroupRequest,readRegroup} from './regroup';
 import {Coord,Route} from '../core/types';
-import {validCoordinate} from '../sharing/model';
+import {trackPath,validCoordinate} from '../sharing/routeTrack';
 export const GROUP_LIMIT=8, MEMBER_LEASE=60000;
 export interface RiderProfile {profileBadges?:import('../core/cosmeticRewards').ProfileBadge[];locationPin?:"classic"|"halo"|"diamond";memoriesAllowed?:boolean;memoriesRecording?:boolean;profileBadge?:import('../core/cosmeticRewards').ProfileBadge;id:string;name:string;photo?:string;video?:boolean;camera?:boolean;voice:boolean;joinApproval?:boolean;}
 export interface GroupMember extends RiderProfile {positionAt?:number;order:number;position:Coord|null;updatedAt:number;}
@@ -15,9 +15,10 @@ export const compactGroupCode=(value:string)=>value.toUpperCase().replace(/-/g,'
 export const riderInitials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase()||'?';
 export function readProfile(raw:unknown):RiderProfile|null{const p=raw as RiderProfile;if(!p||!RIDER_ID.test(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.length>40||typeof p.voice!=='boolean'||p.photo!=null&&(typeof p.photo!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.photo)||p.photo.length>40000))return null;return {locationPin:p.locationPin==='halo'||p.locationPin==='diamond'?p.locationPin:'classic',id:p.id,name:p.name.trim(),voice:p.voice,memoriesAllowed:p.memoriesAllowed===true,memoriesRecording:p.memoriesRecording===true,profileBadges:readBadges(p.profileBadges,p.profileBadge),profileBadge:readBadges(p.profileBadges,p.profileBadge)[0]??'none',joinApproval:p.joinApproval===true,video:p.video===true,camera:p.camera===true,...(p.photo?{photo:p.photo}:{})};}
 export function groupRoute(route:Route):Route|null{
- if(!route||typeof route!=='object'||!Array.isArray(route.coordinates)||route.coordinates.length<2||route.coordinates.length>20000||!route.coordinates.every(validCoordinate)||!Array.isArray(route.steps)||route.steps.length>2000)return null;
- const steps=route.steps.filter(s=>s&&typeof s.text==='string'&&Number.isInteger(s.index)&&s.index>=0&&s.index<route.coordinates.length&&Number.isFinite(s.distance)&&s.distance>=0&&Number.isFinite(s.sign)).map(s=>({text:s.text.slice(0,300),index:s.index,distance:s.distance,sign:s.sign}));
- return {id:String(route.id).slice(0,150),name:String(route.name).slice(0,200),kind:'track',source:'gpx',coordinates:route.coordinates.map(p=>[p[0],p[1]]),steps,waypoints:route.waypoints?.filter(s=>s&&validCoordinate(s.coordinate)&&typeof s.label==='string').slice(0,12).map(s=>({coordinate:s.coordinate,label:s.label.slice(0,200)})),details:{},warnings:['Group route · check road access and local rules.'],startLabel:String(route.startLabel??'Ride start').slice(0,200),endLabel:String(route.endLabel??'Destination').slice(0,200)};
+ const path=trackPath(route);
+ if(!path || typeof route.id!=='string' || typeof route.name!=='string')return null;
+ return {...path,id:route.id.slice(0,150),name:route.name.slice(0,200),kind:'track',source:'gpx',
+   details:{},warnings:['Group route · check road access and local rules.']};
 }
 export function readSnapshot(raw:unknown):GroupSnapshot|null{
  const s=raw as GroupSnapshot;if(!s||!GROUP_CODE.test(s.code)||!RIDER_ID.test(s.leader)||!Number.isSafeInteger(s.revision)||s.revision<0||!Array.isArray(s.members)||s.members.length<1||s.members.length>GROUP_LIMIT||!Array.isArray(s.banned)||s.banned.length>128||!s.banned.every(id=>RIDER_ID.test(id)))return null;

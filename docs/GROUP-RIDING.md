@@ -1,5 +1,14 @@
 # Group rides and audio
 
+## Following the same track
+
+A navigation group carries a snapshot of the route the leader selected. Admission starts that exact path. Participant location updates, a reconnection, passing leadership or a rider leaving the route must not replace the group track. Automatic road replanning stays available on solo road routes. A recording group still has no route and records each rider's own trip.
+
+The separate **Share route** link previews a track and asks the recipient to start it. It does not join a group. Both use `src/sharing/routeTrack.ts` to preserve the original coordinates, stops, turns, return leg and safety warnings without private telemetry. Neither step requires finding another path. Older links contain only endpoints and optional stops and explicitly offer local planning.
+
+New links use a version marker and a compressed, size-bounded URL fragment with a checksum. The fragment is visible to anyone given the link. It is not sent in the initial HTTP request. Treat it as sensitive location data. The checksum detects damaged links and does not authenticate the sender. The native deep link exchanges the payload for a temporary in-memory reference. A damaged or missing track fails closed. Transport limits are 20,000 points and 2,000 instructions, with a 1.5 MB uncompressed limit and 350,000 encoded characters for links. Messaging apps can impose lower limits.
+
+
 Groups admit at most eight riders through a XXXX-XXXX invitation code. A separate admission peer and a full mesh of data channels carry profiles, locations, the exact navigation geometry and instructions. Neither battery nor Bluetooth credentials are shared. Recording groups share locations, while each recorder stores only its own GPS samples. Ending a ride or leaving the screen that owns its active ride leaves the group.
 
 Leadership follows admission order. After a sixty-second absence the earliest reachable rider takes over; an original leader who reconnects with the same room identity regains leadership. An explicit departure relinquishes membership and priority. Leaders can remove riders; removed identities cannot rejoin the same room. Room identities expire after twelve hours and are not included in data backups. Codes are invitations rather than an identity verification system.
