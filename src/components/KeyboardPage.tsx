@@ -134,10 +134,29 @@ export function pointScrollTarget(offset:number,top:number,height:number,y:numbe
   return offset;
 }
 
+// Android can pan the old content before the new keyboard layout is applied.
+// In the map selector the name is the first row during input. Saved Places
+// needs the OS pan during editing, since its name follows a larger heading.
+// Restore the header on dismissal unless the user scrolled elsewhere.
+export function useAndroidNameViewport(reset:()=>void,form:'map'|'places'|undefined){
+  const restore=useRef(false);
+  if(Platform.OS!=='android'||!form)return {};
+  return {
+    onLayout:()=>{
+      const editing=Keyboard.isVisible();
+      if(editing?form==='map':restore.current)reset();
+      restore.current=editing;
+    },
+    onScrollBeginDrag:()=>{restore.current=false;},
+  };
+}
+
 // The selector already fits the native keyboard frame. A second automatic
 // inset would scroll its heading offscreen as the keyboard slides in.
 export function MapNameForm({children}:Children){
-  return <ScrollView automaticallyAdjustKeyboardInsets={false} keyboardDismissMode={phoneForm.keyboardDismissMode}
+  const scroller=useRef<ScrollView>(null);
+  const viewport=useAndroidNameViewport(()=>scroller.current?.scrollTo({y:0,animated:false}),'map');
+  return <ScrollView ref={scroller} {...viewport} automaticallyAdjustKeyboardInsets={false} keyboardDismissMode={phoneForm.keyboardDismissMode}
     keyboardShouldPersistTaps="handled" style={{flex:1,minHeight:0,minWidth:0}}
     contentContainerStyle={{gap:12,paddingBottom:4}}>
     {children}

@@ -1,6 +1,6 @@
 
 import DialogBody from './DialogBody';
-import {FormViewport,phoneForm} from './KeyboardPage';
+import {FormViewport,phoneForm,useAndroidNameViewport} from './KeyboardPage';
 import LocationMapPicker from './LocationMapPicker';
 import {useLibraryName} from './useLibraryName';
 import {subscribeMapDownloads} from '../services/mapDownloads';
@@ -41,6 +41,9 @@ export default function Library({ section }: { section: string }) {
   const [placeMap,setPlaceMap]=useState<'closed'|'opening'|'shown'>('closed');
   const [rename,setRename]=useState<{id:string;name:string}|null>(null);
   const placeName=useLibraryName();
+  const list=useRef<SectionList<Route|RecordedRide|SavedPlace>>(null);
+  const nameViewport=useAndroidNameViewport(
+    ()=>list.current?.getScrollResponder()?.scrollTo({y:0,animated:false}),section==='places'?'places':undefined);
   const [address, setAddress] = useState(''), [placePoint, setPlacePoint] = useState<Coord | null>(null);
   const {items:history,failed,loaded}=useRideSummaries(section==='rides');
   const routeList=useCollection(loadSavedRoutes,subscribeRoutes,ready&&section==='routes');
@@ -91,7 +94,7 @@ export default function Library({ section }: { section: string }) {
     </View>;
   }
   return <SafeAreaView edges={['top','left','right']} style={{flex:1,backgroundColor:p.bg}}>
-    <FormViewport><SectionList<Route|RecordedRide|SavedPlace> {...phoneForm} {...previewsInView.props}
+    <FormViewport><SectionList<Route|RecordedRide|SavedPlace> ref={list} {...nameViewport} {...phoneForm} {...previewsInView.props}
       sections={section==='routes'?[{data:saved}]:section==='rides'?[{data:history}]:section==='places'?[{data:places}]:[]}
       stickySectionHeadersEnabled={false} initialNumToRender={section==='places'?6:2}
       maxToRenderPerBatch={section==='places'?6:2} windowSize={3}

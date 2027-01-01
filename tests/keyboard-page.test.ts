@@ -18,6 +18,7 @@ function fixture(OS='ios',isPad=false,reduced=false){
   let screenY:number|undefined;
   let cleanup:(()=>void)|undefined;
   const react={
+    useRef:(initial:unknown)=>({current:initial}),
     createElement:(type:unknown,props:unknown,...children:unknown[])=>({type,props,children}),
     useState:()=>[state,(next:number|null)=>{state=next;}],
     useEffect:(effect:()=>typeof cleanup,deps:unknown[])=>{
@@ -48,6 +49,7 @@ function fixture(OS='ios',isPad=false,reduced=false){
     default:(p:{children:string})=>Node;
     phoneForm:Record<string,unknown>;
     MapNameForm:(p:{children:string})=>Node;
+    useAndroidNameViewport:(reset:()=>void,form:'map'|'places'|undefined)=>{onLayout?:()=>void;onScrollBeginDrag?:()=>void};
     formKeyboardInset:(y:number,h:number,keyboardY?:number)=>number;
     usePanelKeyboard:(enabled:boolean,height:number,top:number,bottom?:number,fit?:boolean)=>{height:number;bottom:number}|undefined;
     plannerReturnOffset(before:number|null,pointCount:number):number|null;
@@ -149,6 +151,25 @@ test('Android keeps its navigator fixed and web retains the existing fallback',(
     assert.equal(f.usePanelKeyboard(true,750,44),undefined);
     assert.equal(f.events.size,0);
   }
+});
+
+test('map and place editors discard a temporary Android pan on keyboard resize only',()=>{
+  const f=fixture('android');
+  const movements:string[]=[];
+  const map=f.useAndroidNameViewport(()=>movements.push('map'),'map');
+  const places=f.useAndroidNameViewport(()=>movements.push('places'),'places');
+  const resize=()=>{map.onLayout!();places.onLayout!();};
+  resize();
+  f.fire('keyboardDidShow',140);resize();
+  assert.deepEqual(movements,['map']);
+  f.fire('keyboardDidHide');resize();resize();
+  assert.deepEqual(movements,['map','map','places']);
+  f.fire('keyboardDidShow',130);resize();
+  places.onScrollBeginDrag!();map.onScrollBeginDrag!();
+  f.fire('keyboardDidHide');resize();
+  assert.deepEqual(movements,['map','map','places','map']);
+  assert.equal(f.useAndroidNameViewport(()=>{},undefined).onLayout,undefined);
+  assert.equal(fixture('ios').useAndroidNameViewport(()=>{},'map').onLayout,undefined);
 });
 
 test('Android scrollable forms use only the IME overlap left inside the safe area',()=>{
