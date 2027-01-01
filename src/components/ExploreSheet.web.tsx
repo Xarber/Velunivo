@@ -48,8 +48,8 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       el.style.setProperty(edgeProperty,String(edge));
       el.style.setProperty(shadeProperty,String(shadeFor(h,b.compact,edge)));
     }
-    // Both input methods start on the full measured header (or compact
-    // summary). An open list can also be pulled from its top edge.
+    // Both input methods start on the full measured header or compact
+    // summary. An open list can hand a gesture back at its boundary.
     function dragArea(e:MouseEvent) {
       if(!(e.target instanceof Element)||!el.contains(e.target))return null;
       const p=current.current;
@@ -144,13 +144,15 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       if(!wheel||Math.hypot(e.clientX-wheel.x,e.clientY-wheel.y)>12){
         const area=dragArea(e);
         if(!area){finishWheel();return;}
-        if(area!=='header' && (area.scrollTop>1 || e.timeStamp<listWheelUntil ||
-          (dy>0 && area.scrollHeight>area.clientHeight+1))){
-          // Momentum from scrolling a long list back to the top must
-          // finish in the list, without also changing the panel height.
-          listWheelUntil=e.timeStamp+wheelIdleMs;
-          finishWheel();
-          return;
+        if(area!=='header'){
+          const remaining=dy<0?area.scrollTop:area.scrollHeight-area.clientHeight-area.scrollTop;
+          // A list owns its entire stroke, including momentum at either
+          // edge. The next stroke out of the list can move the sheet.
+          if(remaining>1 || e.timeStamp<listWheelUntil){
+            listWheelUntil=e.timeStamp+wheelIdleMs;
+            finishWheel();
+            return;
+          }
         }
       }
       if(e.cancelable)e.preventDefault();

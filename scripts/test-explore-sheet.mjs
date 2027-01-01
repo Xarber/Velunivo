@@ -159,11 +159,17 @@ try {
     await page.mouse.wheel(0,75);
     await page.waitForTimeout(540);
     assert(Math.abs((await frame()).height-wheeled.height)<1,'Title should lower the sheet');
-    assert(await body.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Expected body with room to spare');
     await body.hover();
+    const remaining=await body.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop);
+    if(remaining>1){
+      await page.mouse.wheel(0,remaining+50);
+      await page.waitForTimeout(540);
+      assert(await body.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop<=1),'Body should scroll to its end');
+      assert(Math.abs((await frame()).height-wheeled.height)<1,'A list scroll also lowered the panel');
+    }
     await page.mouse.wheel(0,75);
     await page.waitForTimeout(540);
-    assert((await frame()).height<wheeled.height-40,'Body should lower the sheet when content fits');
+    assert((await frame()).height<wheeled.height-40,'Fresh scroll at the end should lower the sheet');
     await record.hover();
     await page.mouse.wheel(0,-75);
     await page.waitForTimeout(540);
@@ -172,6 +178,14 @@ try {
     for(let i=0;i<6;i++)await page.mouse.wheel(0,-3);
     await page.waitForTimeout(555);
     assert(Math.abs((await frame()).height-side.height)<1,'Two-finger scroll from body should raise the sheet');
+    assert(await body.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Expected expanded body with room to spare');
+    await body.hover();
+    await page.mouse.wheel(0,75);
+    await page.waitForTimeout(540);
+    assert(Math.abs((await frame()).height-wheeled.height)<1,'Body should lower the sheet when content fits');
+    await grip.click();
+    await page.waitForTimeout(450);
+    assert(Math.abs((await frame()).height-side.height)<1);
     const lower=await gesture();
     const midway=await lower.move(92);
     assert(Math.abs(midway.width-side.width)<1 && Math.abs(midway.x-side.x)<1,'Desktop panel changed width while dragging');
