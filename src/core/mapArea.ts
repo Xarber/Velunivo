@@ -4,6 +4,24 @@ export type AreaBounds=[number,number,number,number];
 export interface SelectionRect {x:number;y:number;width:number;height:number;}
 export interface MapAreaSelection {rect:SelectionRect;onChange(bounds:AreaBounds):void;}
 
+// Projected corners are reported after pans, automatic camera fits and
+// layout changes. Only a user gesture may replace the area to restore.
+export function createAreaAnchor(){
+  let dragged=false;
+  let pending=false;
+  let chosen:AreaBounds|undefined;
+  return {
+    move(){dragged=true;pending=true;},
+    sample(bounds:AreaBounds){
+      if(!pending)return;
+      chosen=bounds;
+      pending=false;
+    },
+    canFollow(){return !dragged;},
+    restore(){return chosen;},
+  };
+}
+
 // Coordinates belong to the map view, which already excludes the side
 // insets and the standard tab bar. Keep camera padding and the visible
 // square derived from exactly the same rectangle.

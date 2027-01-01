@@ -1,5 +1,22 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {areaBounds,validateArea,areaDimensions,downloadAreaLayout} from '../src/core/mapArea';
+import {areaBounds,validateArea,areaDimensions,createAreaAnchor,downloadAreaLayout} from '../src/core/mapArea';
+
+test('a keyboard or rotation restores the user-selected area, not the initial GPS box',()=>{
+  const anchor=createAreaAnchor();
+  anchor.sample([9,45,9.01,45.01]);
+  assert.equal(anchor.restore(),undefined);
+  assert.equal(anchor.canFollow(),true);
+  anchor.move();
+  assert.equal(anchor.canFollow(),false);
+  anchor.sample([9.1,45.6,9.12,45.62]);
+  // The keyboard, a resize and a new GPS fix can all cause unprojection.
+  for(let i=0;i<3;i++)anchor.sample([9,45,9.01,45.01]);
+  assert.deepEqual(anchor.restore(),[9.1,45.6,9.12,45.62]);
+  anchor.move();
+  anchor.move();
+  anchor.sample([9.15,45.61,9.17,45.63]);
+  assert.deepEqual(anchor.restore(),[9.15,45.61,9.17,45.63]);
+});
 
 test('map download targets the visible square after rotating or resizing',()=>{
   for(const [width,height,top,bottom] of [
