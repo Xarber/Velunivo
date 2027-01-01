@@ -14,8 +14,24 @@ final class ExploreSheetUITests: XCTestCase {
 
     override func tearDown() {
         if (testRun?.totalFailureCount ?? 0) > 0 { capture("last-frame") }
+        app.terminate()
         XCUIDevice.shared.orientation = .portrait
         super.tearDown()
+    }
+
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let skip = app.buttons["Skip tour"].firstMatch
+        let record = app.buttons["Record trip"].firstMatch
+        let home = XCTNSPredicateExpectation(predicate: NSPredicate { _,_ in
+            skip.exists || record.exists
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [home], timeout: 45), .completed)
+        if skip.exists { skip.tap() }
+        ready(record, "Explore is ready")
     }
 
     private func ready(_ element: XCUIElement, _ label: String) {
@@ -43,12 +59,6 @@ final class ExploreSheetUITests: XCTestCase {
     }
 
     func testPinnedActions() {
-        continueAfterFailure = false
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
-        let skip = app.buttons["Skip tour"].firstMatch
-        XCTAssertTrue(skip.waitForExistence(timeout: 45))
-        skip.tap()
         let grip = app.descendants(matching: .any)["explore-sheet-grip"].firstMatch
         let record = app.buttons["Record trip"].firstMatch
         XCTAssertTrue(record.waitForExistence(timeout: 20))
@@ -127,5 +137,38 @@ final class ExploreSheetUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         ready(controls, "Portrait recording")
         capture("recording-portrait")
+    }
+
+    func testSharedDirections() throws {
+        landscape(.landscapeLeft)
+        // A public Milan sample, generated with routeLink from the same five
+        // points in test-shared-track.mts. No route service or user data.
+        let route = try XCTUnwrap(URL(string: "velunivo://share/route?v=1#371.009bb4829f79ed3376b5.eF5dkMFuwyAQRH_F2jOKTEKxzbVVTz1UyjHygZpVjOqABRs1UeR_L46JI-UGb0ezM3uDzvtgrNOEEdTh0Gx4U3LOmXjbCClkvWvZDGvJZZNhU9UZit2C5DaDUmQgMlgElWhbBpF0oC_9gwMo-Dj7kwcG6MwDfevQ-WKPp9F6h2kWCcc51Q0IL5QU7zqEa0E9Fj7YY0o9FHQObpbaowO1ZWCdwQsozsDYtNB1CKoqy4mtJp_W2djfXWKvA5qCgu5-VxOxmqTX06ScUoU_fR29dbSket4ufV_rw5Br7ZclkfwIUzv9A5BYcAg"))
+        app.open(route)
+        let use = app.buttons["Use shared route"].firstMatch
+        ready(use, "Shared route")
+        capture("landscape-shared")
+        use.tap()
+        let start = app.buttons["Start ride"].firstMatch
+        checkColumn(start, "landscape-route")
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 45.46468, longitude: 9.19011))
+        start.tap()
+        let ride = app.buttons["Ride controls"].firstMatch
+        checkColumn(ride, "landscape-navigation")
+        let turn = app.buttons["Show upcoming directions"].firstMatch
+        ready(turn, "Next turn")
+        XCTAssertLessThanOrEqual(turn.frame.maxY, ride.frame.minY)
+        turn.tap()
+        let close = app.buttons["Close directions"].firstMatch
+        ready(close, "Directions dialog")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        capture("landscape-turns")
+        close.tap()
+        ready(ride, "Close directions")
+        ride.tap()
+        ready(app.buttons["Collapse ride controls"].firstMatch, "Open controls")
+        checkColumn(ride, "landscape-navigation-open")
+        landscape(.landscapeRight)
+        checkColumn(ride, "landscape-navigation-reversed")
     }
 }
