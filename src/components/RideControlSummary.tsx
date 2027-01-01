@@ -17,20 +17,25 @@ type SummaryProps = {
   precise: boolean;
 };
 
-export function RideControlSummary({profile, unit, energy, heading, compassStatus, precise}: SummaryProps) {
+export function RideVehicleSummary({profile,unit}:Pick<SummaryProps,'profile'|'unit'>) {
   const p = usePalette();
   const limit = displaySpeed(Math.min(profile.maxSpeed, profile.ridingLimit), unit).toFixed(0);
-  return <View style={[s.summary,{backgroundColor:p.card}]}>
-    <View style={[s.row,{flexWrap:'wrap'}]}>
+  return <View style={[s.row,{flexWrap:'wrap'}]}>
       <View style={[s.row,{flexGrow:1,flexBasis:142}]}>
         <Ionicons aria-hidden name={profile.kind === 'ebike' ? 'bicycle' : 'flash-outline'} size={19} color={p.accent}/>
         <Text translate={false} style={[s.value,{fontWeight:'700',fontSize:16,color:p.text}]}>{profile.name}</Text>
       </View>
-      <View style={s.row}>
+      <View style={[s.row,{maxWidth:'100%'}]}>
         <Ionicons aria-hidden name="speedometer-outline" size={17} color={p.muted}/>
-        <Text style={{fontWeight:'600',color:p.text}}>Cap {limit} {unit === 'mi' ? 'mph' : 'km/h'}</Text>
+        <Text style={{fontWeight:'600',color:p.text,flexShrink:1}}>Cap {limit} {unit === 'mi' ? 'mph' : 'km/h'}</Text>
       </View>
-    </View>
+  </View>;
+}
+
+export function RideControlSummary({profile, unit, energy, heading, compassStatus, precise}: SummaryProps) {
+  const p = usePalette();
+  return <View style={[s.summary,{backgroundColor:p.card}]}>
+    <RideVehicleSummary profile={profile} unit={unit}/>
     <View style={s.row}>
       <Ionicons aria-hidden name="battery-half-outline" size={19} color={p.muted}/>
       <Text style={[s.value,{color:p.muted}]}>{energy ?? 'Range unknown'}</Text>

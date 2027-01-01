@@ -169,13 +169,11 @@ export default function ExploreSheet({children,frame,screen,stop,target,full,pre
     return disabled||floating?0:sheetEdgeProgress(cfg.bounds.full-gap.get(),cfg.bounds);
   });
   const center=(screenWidth-width)/2-left;
-  const position=useAnimatedStyle(()=>{
-    const t=edge.get();
-    // Landscape has a separate toolbar below the floating panel. Only while
-    // covering it, grow the viewport into that strip without moving the grip.
-    const extra=Math.max(0,bottom-12)*t;
-    return {transform:[{translateX:center*t}],bottom:bottom-extra,height:full+extra};
-  });
+  // The host can gain or lose an entire tab bar after the first layout or
+  // when a ride starts. Let native layout own height and bottom exclusively.
+  // An old animated frame would otherwise override the new measured frame,
+  // putting the grip above the safe area or behind the pinned summary.
+  const position=useAnimatedStyle(()=>({transform:[{translateX:center*edge.get()}]}));
   const lift=useAnimatedStyle(()=>({transform:[{translateY:gap.get()}]}));
   // Extend only the material into the system insets. Keep text at natural
   // size, the grabber reachable and the native toolbar unobstructed.

@@ -38,6 +38,7 @@ import DetailRow from '../../../components/DetailRow';
 import MapControls from '../../../components/MapControls';
 import ExploreSheet,{SheetBody,SheetScroll} from '../../../components/ExploreSheet';
 import {RideSheetTitle,SummaryArea} from '../../../components/RideSheetParts';
+import {RideVehicleSummary} from '../../../components/RideControlSummary';
 import {useRideSheet,useRideSheetStops} from '../../../components/useRideSheet';
 import {dragSurface} from '../../../components/SheetGrip';
 import React, {useEffect,useMemo,useState,useRef} from 'react';
@@ -197,7 +198,7 @@ export default function RecordTrip(){
                 <ExplorationRideOptions fix={preview.fix} vehicle={profile} unit={n.unit} route={explorationRoute}
                   onRoute={r=>{setExplorationRoute(r);setFollow(!r);}}/>
               </> : <>
-                <Text style={{color:p.muted}}>{profile.name} · Riding limit {displaySpeed(Math.min(profile.maxSpeed,profile.ridingLimit),n.unit).toFixed(0)} {unit}</Text>
+                <RideVehicleSummary profile={profile} unit={n.unit}/>
                 <View style={{flexDirection:'row',gap:12}}>
                   {metric('Average speed',`${displaySpeed(tripAverage(meters,startedAt,now),n.unit).toFixed(1)} ${unit}`)}
                   {metric('Top speed',`${displaySpeed(automatic?.peak??peak,n.unit).toFixed(0)} ${unit}`)}

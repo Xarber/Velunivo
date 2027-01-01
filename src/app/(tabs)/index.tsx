@@ -531,7 +531,7 @@ export default function Explore() {
           {active && <RideDashboard etaOnly compact narrow={shortRide||sheetWidth<320} simulation={ride.mode === 'simulation'} profile={profile} route={selected}
             fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit}/>}
           <View style={{flexDirection:stackActions?'column':'row',alignItems:'stretch',gap:10}}>
-            <View style={stackActions?undefined:{flex:inlinePair?1.26:1}}>
+            <View style={stackActions?undefined:{flex:inlinePair && (!shortRide || panelOpen)?1.26:1}}>
               <Button paired={inlinePair} fillRow={!stackActions} loading={busy} disabled={locating||exploring}
                 title={t(active?'Ride controls':panelOpen?'Plan bicycle & car routes':'Plan a ride')} icon={active?(panelOpen?'chevron-down':'navigate'):'search'}
                 onPress={()=>active?snapSheet(panelOpen?0:1):openPlanner()}/>
