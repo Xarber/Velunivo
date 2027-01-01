@@ -136,15 +136,17 @@ def boot_and_install(udid, family):
     # A timeout here does not prove the app is unusable: install, launch, PID
     # survival and framebuffer capture provide the required verification.
     best_effort('xcrun', 'simctl', 'bootstatus', udid, '-b', timeout=int(os.environ.get('VELUNIVO_CAPTURE_BOOT_TIMEOUT','30')))
-    if os.environ.get('VELUNIVO_CAPTURE_INSTALLER')=='devicehub':
-        run('xcrun','devicectl','--timeout','90','device','install','app','--device',udid,'artifacts/Velunivo-simulator.app',timeout=95)
-    else:
-        try:
-            run('xcrun', 'simctl', 'install', udid, 'artifacts/Velunivo-simulator.app', timeout=90)
-        except subprocess.TimeoutExpired:
-            # Do not discard a warm OS and restart its first-boot indexing. The
-            # supported CoreDevice installer can finish the same registration.
-            run('xcrun','devicectl','--timeout','90','device','install','app','--device',udid,'artifacts/Velunivo-simulator.app',timeout=95)
+    if os.environ.get('VELUNIVO_CAPTURE_INSTALLER') != 'devicehub':
+        # A first boot can still be indexing. CoreDevice doesn't necessarily
+        # see a device created by simctl, so retry on the same warm simulator
+        # before trying that alternative. Never retry a rejected package.
+        for attempt in (1, 2):
+            try:
+                run('xcrun', 'simctl', 'install', udid, 'artifacts/Velunivo-simulator.app', timeout=90)
+                return
+            except subprocess.TimeoutExpired:
+                append_log(family, f'simctl install attempt {attempt} timed out')
+    run('xcrun','devicectl','--timeout','90','device','install','app','--device',udid,'artifacts/Velunivo-simulator.app',timeout=95)
 
 
 def diagnostics(udid, family):

@@ -250,6 +250,34 @@ class SimulatorVerificationTests(unittest.TestCase):
             sim.boot_and_install('owned-device', 'ipad')
             self.assertEqual(commands.call_args_list[-1].args[2], 'install')
 
+    def test_install_timeout_keeps_the_owned_simulator_and_retry_is_bounded(self):
+        for timeouts in (1, 2):
+            commands = []
+            def command(*args, **kwargs):
+                if 'install' in args:
+                    self.assertIn('owned-device', args)
+                    self.assertLessEqual(kwargs['timeout'], 95)
+                    commands.append(args[1])
+                    if len(commands) <= timeouts:
+                        raise subprocess.TimeoutExpired(args, 90)
+                return ''
+            with self.subTest(timeouts=timeouts), patch.object(sim, 'run', side_effect=command), \
+                    patch.object(sim, 'simulator_app', return_value=None), patch.object(sim,'append_log'), \
+                    patch.dict(sim.os.environ, {'VELUNIVO_CAPTURE_HEADLESS':'1','VELUNIVO_CAPTURE_INSTALLER':'simctl'}):
+                sim.boot_and_install('owned-device', 'ipad')
+                self.assertEqual(commands, ['simctl', 'simctl'] + (['devicectl'] if timeouts==2 else []))
+
+    def test_install_rejection_is_not_treated_as_a_timeout(self):
+        def command(*args, **kwargs):
+            if 'install' in args:
+                raise subprocess.CalledProcessError(1, args, 'Invalid application')
+        with patch.object(sim, 'run', side_effect=command) as invocations, \
+                patch.object(sim, 'simulator_app', return_value=None), \
+                patch.dict(sim.os.environ, {'VELUNIVO_CAPTURE_HEADLESS':'1','VELUNIVO_CAPTURE_INSTALLER':'simctl'}):
+            with self.assertRaises(subprocess.CalledProcessError):
+                sim.boot_and_install('owned-device', 'ipad')
+            self.assertEqual([x.args[1] for x in invocations.call_args_list if 'install' in x.args], ['simctl'])
+
     def test_shutdown_template_is_never_cloned(self):
         devices = self.devices()
         template = devices['com.apple.CoreSimulator.SimRuntime.iOS-27-2'][1]
