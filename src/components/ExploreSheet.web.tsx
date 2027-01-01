@@ -4,6 +4,7 @@ import {ScrollView,ScrollViewProps,StyleSheet,View,ViewStyle} from 'react-native
 import {dragSheet,sheetBounds,sheetCanStart,sheetEdgeProgress,sheetReleaseSpeed,
   sheetSnap,stopHeight,type SheetStop} from '../core/sheetGesture';
 import type {ExploreSheetProps,SheetBodyProps} from './ExploreSheetTypes';
+import {wheelDistance,wheelIdleMs,wheelStop} from '../core/sheetWheel';
 import {useReducedMotion} from './WebMotion';
 import {usePalette} from './ui';
 import GlassSurface from './GlassSurface';
@@ -36,6 +37,8 @@ export default function ExploreSheet(props:ExploreSheetProps) {
   useLayoutEffect(()=>{
     const el=surface.current as unknown as HTMLElement;
     let drag:Drag|undefined, live:number|undefined, animation=0, suppress=false;
+    let wheel:{x:number;y:number;start:number;height:number;from:SheetStop}|undefined;
+    let wheelTimer=0;
     const bounds=()=>sheetBounds(current.current.minimum,current.current.preferred,full);
     function resize(h:number) {
       live=h;
@@ -47,6 +50,7 @@ export default function ExploreSheet(props:ExploreSheetProps) {
     }
     function down(e:PointerEvent) {
       if(disabled || e.button!==0 || !e.isPrimary || drag)return;
+      finishWheel();
       suppress=false;
       const rect=el.getBoundingClientRect();
       const p=current.current;
@@ -108,10 +112,49 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       animation=requestAnimationFrame(step);
     }
     request.current=next=>{
+      releaseWheel();
       if(disabled||reduced){current.current.onSettle(next);return;}
       current.current.onBegin();
       settle(next,live??current.current.target);
     };
+    function releaseWheel(){
+      window.clearTimeout(wheelTimer);
+      window.removeEventListener('wheel',scrollGrip,true);
+      wheel=undefined;
+    }
+    function finishWheel(){
+      if(!wheel)return;
+      const {from,start,height}=wheel;
+      releaseWheel();
+      settle(wheelStop(from,start,height,bounds()),height);
+    }
+    function scrollGrip(e:WheelEvent){
+      if(disabled||drag||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
+      const grip=(e.target as Element|null)?.closest?.('[data-testid="explore-sheet-grip"]');
+      const overHandle=!!grip&&el.contains(grip);
+      // The handle moves away from a stationary pointer. Keep that stroke
+      // on the handle, but give a moved pointer back to the list or map.
+      if(!overHandle&&(!wheel||Math.hypot(e.clientX-wheel.x,e.clientY-wheel.y)>12)){
+        finishWheel();
+        return;
+      }
+      const mode=e.deltaMode;
+      const dy=wheelDistance(e.deltaX,e.deltaY,mode,full);
+      if(!dy)return;
+      if(e.cancelable)e.preventDefault();
+      e.stopPropagation();
+      if(!wheel){
+        const height=live??current.current.target;
+        wheel={x:e.clientX,y:e.clientY,start:height,height,from:current.current.stop};
+        cancelAnimationFrame(animation);
+        current.current.onBegin();
+        window.addEventListener('wheel',scrollGrip,{capture:true,passive:false});
+      }
+      wheel.height=dragSheet(wheel.height,dy,bounds());
+      resize(wheel.height);
+      window.clearTimeout(wheelTimer);
+      wheelTimer=window.setTimeout(finishWheel,wheelIdleMs);
+    }
     function up(e:PointerEvent) {
       if(!drag || drag.id!==e.pointerId)return;
       const state=drag;
@@ -130,12 +173,14 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       if(e.target===el)up(e);
     }
     function blur() {
+      finishWheel();
       const state=drag;
       drag=undefined;
       if(state?.moved)settle(current.current.stop,state.height);
     }
     // A fast first movement can leave the grip before crossing the threshold.
     el.addEventListener('pointerdown',down,true);
+    el.addEventListener('wheel',scrollGrip,{capture:true,passive:false});
     window.addEventListener('pointermove',move,true);
     window.addEventListener('pointerup',up,true);
     window.addEventListener('pointercancel',up,true);
@@ -143,6 +188,8 @@ export default function ExploreSheet(props:ExploreSheetProps) {
     el.addEventListener('lostpointercapture',lost);
     el.addEventListener('click',guard,true);
     return ()=>{
+      releaseWheel();
+      el.removeEventListener('wheel',scrollGrip,true);
       cancelAnimationFrame(animation);
       if(drag && el.hasPointerCapture?.(drag.id))el.releasePointerCapture(drag.id);
       clearOverride(el);

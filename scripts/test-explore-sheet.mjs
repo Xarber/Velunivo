@@ -128,6 +128,29 @@ try {
     const footerTop=(await page.getByTestId('explore-sheet-actions').boundingBox()).y;
     assert((await record.boundingBox()).y-footerTop>=10,'Space between scrolling content and buttons');
     if(output&&!touch)await page.screenshot({path:output+'/desktop-expanded.png'});
+    // Test a wheel and a fine-grained stroke without holding a mouse button.
+    // A pointer stays at its original position as the grip moves away.
+    await grip.hover();
+    await page.mouse.wheel(0,80);
+    await page.waitForTimeout(540);
+    const wheeled=await frame();
+    assert(wheeled.height<side.height-40,'A notch should lower the handle to the middle stop');
+    await grip.hover();
+    await page.mouse.wheel(80,0);
+    await page.waitForTimeout(199);
+    assert(Math.abs((await frame()).height-wheeled.height)<1,'A sideways stroke moved the panel');
+    const held=await grip.evaluate(el=>el.dispatchEvent(new WheelEvent('wheel',{
+      bubbles:true,cancelable:true,deltaY:-80,ctrlKey:true,
+    })));
+    assert(held,'Browser pinch and zoom must not be captured');
+    await grip.hover();
+    for(let i=0;i<7;i++)await page.mouse.wheel(0,-3);
+    await page.waitForTimeout(555);
+    assert(Math.abs((await frame()).height-side.height)<1,'A two-finger scroll should raise the handle');
+    await record.hover();
+    await page.mouse.wheel(0,120);
+    await page.waitForTimeout(510);
+    assert(Math.abs((await frame()).height-side.height)<1,'The footer captured a handle gesture');
     const lower=await gesture();
     const midway=await lower.move(92);
     assert(Math.abs(midway.width-side.width)<1 && Math.abs(midway.x-side.x)<1,'Desktop panel changed width while dragging');

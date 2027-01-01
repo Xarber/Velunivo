@@ -59,6 +59,10 @@ public class VelunivoAppearanceModule: Module {
  public func definition() -> ModuleDefinition {
   Name("VelunivoAppearance")
   Events("onMapAction")
+  Constant("supportsGripScroll") { true }
+  View(SheetGripScrollView.self) {
+   Events("onGripScroll")
+  }
   AsyncFunction("setTabsHidden") { (hidden: Bool) in
    guard let tabs = self.tabController(self.activeWindow()?.rootViewController) else { return }
    if #available(iOS 18.0, *) {
@@ -122,4 +126,32 @@ public class VelunivoAppearanceModule: Module {
    }
   }.runOnQueue(.main)
  }
+}
+
+// Only pointer scrolling belongs to this view. The enclosing grip still
+// owns taps and the sheet's existing recognizer handles finger drags.
+final class SheetGripScrollView: ExpoView, UIGestureRecognizerDelegate {
+  let onGripScroll = EventDispatcher()
+
+  required init(appContext: AppContext? = nil) {
+    super.init(appContext: appContext)
+    let scroll = UIPanGestureRecognizer(target: self, action: #selector(scrollGrip(_:)))
+    scroll.allowedScrollTypesMask = .all
+    scroll.allowedTouchTypes = []
+    scroll.cancelsTouchesInView = false
+    scroll.delegate = self
+    addGestureRecognizer(scroll)
+  }
+
+  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+    event.type == .scroll
+  }
+
+  @objc private func scrollGrip(_ scroll: UIPanGestureRecognizer) {
+    let delta = scroll.translation(in: window)
+    scroll.setTranslation(.zero, in: window)
+    if abs(delta.y) > abs(delta.x) {
+      onGripScroll(["deltaY": delta.y])
+    }
+  }
 }

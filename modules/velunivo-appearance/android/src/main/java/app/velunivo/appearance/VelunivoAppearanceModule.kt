@@ -7,6 +7,10 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class VelunivoAppearanceModule: Module() {
  override fun definition() = ModuleDefinition {
   Name("VelunivoAppearance")
+  Constant("supportsGripScroll") { true }
+  View(SheetGripScrollView::class) {
+   Events("onGripScroll")
+  }
   AsyncFunction("setIcon") {theme:String ->
    val aliases=mapOf("default" to "Default","sky" to "Sky","sunset" to "Sunset","forest" to "Forest","dusk" to "Dusk")
    require(aliases.containsKey(theme)) {"Unsupported icon"}

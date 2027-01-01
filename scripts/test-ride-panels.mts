@@ -91,6 +91,13 @@ try{
       assert.equal(compact.width,full.width);
       assert(Math.abs(compact.y+compact.height-full.y-full.height)<2,'bottom edge moved');
       assert.equal(middle.x,full.x);
+      for(const [delta,expected] of [[-60,full.height],[60,middle.height]]){
+        await grip.hover();
+        await page.mouse.wheel(0,delta);
+        await settle();
+        const after=await box.boundingBox();
+        assert(after && Math.abs(after.height-expected)<2,name+' wheel gesture missed its stop');
+      }
     }
     async function checkMapCredit(name:string){
       const speed=page.locator('[data-testid="ride-speeds"]:visible').last();

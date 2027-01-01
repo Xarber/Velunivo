@@ -22,6 +22,7 @@ export const releaseDetails=[
   {icon:'search-outline',title:'Search settings',text:'Keep typing while the search results move into view.'},
   {icon:'people-outline',title:'Live trip · full route',text:'See the route beside the trip details, in light or dark mode.'},
   {icon:'map-outline',title:'Route preview',text:'Review the ride and its turns before choosing a vehicle or joining a group.'},
+  {icon:'swap-vertical-outline',title:'Panel scrolling',text:'Scroll over the handle with a mouse or trackpad to raise or lower the panel.'},
  ]},
  {version:'2.12.0',items:[
   {icon:'resize-outline',title:'More room to explore',text:'Drag the panel up for a full view or down to see more of the map.'},
