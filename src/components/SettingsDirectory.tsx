@@ -88,7 +88,7 @@ export default function SettingsDirectory({showPlugins,overview,onSearchStart,ch
     <View style={searching && s.hidden}>{overview}</View>
     <View {...motionProps('directory-field')} style={[s.search,{backgroundColor:p.card,borderColor:focused?p.accent:'transparent'}]}>
       <Ionicons aria-hidden name="search" size={20} color={p.muted}/>
-      <TextInput {...motionProps('directory-search')} ref={input} role="searchbox" accessibilityLabel={t('Search settings')}
+      <TextInput disableFullscreenUI {...motionProps('directory-search')} ref={input} role="searchbox" accessibilityLabel={t('Search settings')}
         placeholder={t('Search settings')} placeholderTextColor={p.muted} returnKeyType="search"
         autoCapitalize="none" autoCorrect={false} value={query} onChangeText={change}
         onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onKeyPress={e=>{

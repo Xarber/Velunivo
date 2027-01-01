@@ -5,9 +5,11 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Platform,View,Switch,useWindowDimensions} from 'react-native';
 import {SafeAreaView,useSafeAreaInsets} from 'react-native-safe-area-context';
 import GlassSurface from '../../../components/GlassSurface';
+import {exploreBottomInset} from '../../../core/adaptiveChrome';
+import {usesLiquidGlassTabs} from '../../../components/NativeTabSafeOverlay';
 import Text from '../../../components/LocalizedText';
-import {Button,Field,IconButton,usePalette,PaletteProvider} from '../../../components/ui';
-import {AreaBounds,areaDimensions,validateArea} from '../../../core/mapArea';
+import {Button,Field,IconButton,usePalette} from '../../../components/ui';
+import {AreaBounds,areaDimensions,downloadAreaLayout,validateArea} from '../../../core/mapArea';
 import {mapAreaFallback} from '../../../core/mapAreaName';
 import {reverseAreaName} from '../../../services/api';
 import {downloadArea} from '../../../services/offline';
@@ -17,12 +19,25 @@ import {useStore} from '../../../services/store';
 import {goBack} from '../../../services/navigation';
 import {distanceLeft} from '../../../core/rideView';
 import {t} from '../../../i18n/core';
-export default function DownloadArea(){const system=usePalette(),p={...system,dark:true,text:'#F6FAFC',muted:'#ADBCC6',line:'#30434B',bg:'#101B21',accent:system.accentDark},insets=useSafeAreaInsets(),{width,height}=useWindowDimensions(),{navigationOptions,vehicleLocked}=useStore(),[bounds,setBounds]=useState<AreaBounds|null>(null),[name,setName]=useState(''),[busy,setBusy]=useState(false),[progress,setProgress]=useState<number|null>(null),[error,setError]=useState(''),[roads,setRoads]=useState(true),[imagery,setImagery]=useState(Platform.OS!=='web'&&!!downloadStyle()),[saved,setSaved]=useState(false),[cardHeight,setCardHeight]=useState(350),[mapHeight,setMapHeight]=useState(height);const nameEdited=useRef(false),request=useRef(0),cancel=useRef<AbortController|undefined>(undefined),alive=useRef(true);
+export default function DownloadArea(){
+ const p=usePalette(),insets=useSafeAreaInsets(),{width,height}=useWindowDimensions();
+ const {navigationOptions,vehicleLocked}=useStore();
+ const [bounds,setBounds]=useState<AreaBounds|null>(null),[name,setName]=useState('');
+ const [busy,setBusy]=useState(false),[progress,setProgress]=useState<number|null>(null),[error,setError]=useState('');
+ const [roads,setRoads]=useState(true),[imagery,setImagery]=useState(Platform.OS!=='web'&&!!downloadStyle()),[saved,setSaved]=useState(false);
+ const [{width:mapWidth,height:mapHeight},setSize]=useState({width:width-insets.left-insets.right,height});
+ const nameEdited=useRef(false),request=useRef(0),cancel=useRef<AbortController|undefined>(undefined),alive=useRef(true);
  useEffect(()=>{const controller=cancel;return()=>{alive.current=false;controller.current?.abort();};},[]);
  const focused=useIsFocused();
- const keyboardPanel=usePanelKeyboard(focused&&!busy,mapHeight,insets.top,insets.bottom+16);
- const side=Math.max(120,Math.min(480,width-48,mapHeight-insets.top-insets.bottom-cardHeight-132));
- const rect=useMemo(()=>({x:(width-side)/2,y:insets.top+84,width:side,height:side}),[width,side,insets.top]);
+ const bottom=exploreBottomInset(insets.bottom,usesLiquidGlassTabs(),vehicleLocked);
+ const keyboardPanel=usePanelKeyboard(focused&&!busy,mapHeight,insets.top,bottom+12,true);
+ // Do not create a new padding object when the map name or bounds update.
+ // It would send the map back to the initial location during a pan.
+ const {rect,fitPadding,form,horizontal,top}=useMemo(
+   ()=>downloadAreaLayout(mapWidth,mapHeight,insets.top,bottom),[mapWidth,mapHeight,insets.top,bottom]);
+ const side=rect.width;
+ const formHeight=keyboardPanel?.height??form.height;
+ const pinActions=formHeight>=(busy?295:212)&&!keyboardPanel;
  const selection=useMemo(()=>({rect,onChange:(b:AreaBounds)=>setBounds(previous=>previous&&b.every((value,i)=>Math.abs(value-previous[i])<.000001)?previous:b)}),[rect]);
  useEffect(()=>{if(!bounds||nameEdited.current)return;const counter=request,id=++counter.current,timer=setTimeout(()=>void reverseAreaName(bounds).then(value=>{if(alive.current&&request.current===id&&!nameEdited.current&&value)setName(value);}).catch(()=>{}),1200);return()=>{clearTimeout(timer);counter.current++;};},[bounds]);
  let tooLarge=false;try{if(bounds)validateArea(bounds);}catch{tooLarge=true;}
@@ -46,5 +61,56 @@ export default function DownloadArea(){const system=usePalette(),p={...system,da
   }catch(e){if(alive.current)setError(e instanceof Error?e.message:String(e));}finally{if(alive.current)setBusy(false);}
  }
 
- return <PaletteProvider value={p}><SafeAreaView edges={[]} onLayout={event=>setMapHeight(event.nativeEvent.layout.height)} style={{flex:1,backgroundColor:p.bg}}><View style={{flex:1}} pointerEvents={busy?'none':'auto'}><LocationMapPicker scratchContext="home" routes={[]} selected={null} areaSelection={selection} fitPadding={{top:insets.top+84,bottom:cardHeight+insets.bottom+24,left:24,right:24}} tilted={false}/></View><View pointerEvents="none" style={{position:'absolute',inset:0}}>{[{top:0,left:0,right:0,height:rect.y},{top:rect.y+side,left:0,right:0,bottom:0},{top:rect.y,left:0,width:rect.x,height:side},{top:rect.y,left:rect.x+side,right:0,height:side}].map((mask,i)=><View key={i} style={{position:'absolute',backgroundColor:'#0005',...mask}}/>)}</View><View pointerEvents="none" style={{position:'absolute',top:rect.y,left:rect.x,width:side,height:side,borderWidth:3,borderColor:p.accent,borderRadius:12}}/><View style={{position:'absolute',top:insets.top+12,left:16,right:16,flexDirection:'row',alignItems:'center',gap:12}}><IconButton label={t('Back to Downloaded Maps')} icon="chevron-back" disabled={busy} onPress={()=>goBack('/offline/maps')}/><GlassSurface expanded style={{padding:12,borderRadius:18}}><Text style={{color:p.text,fontSize:20,fontWeight:'700'}}>Select map area</Text></GlassSurface></View><GlassSurface expanded onLayout={event=>{if(!busy&&!keyboardPanel)setCardHeight(event.nativeEvent.layout.height);}} style={[{position:'absolute',bottom:insets.bottom+16,left:16,right:16,padding:18,gap:12,borderRadius:24,maxWidth:620,alignSelf:'center'},keyboardPanel]}><MapNameForm><Field label={t('Map name')} value={name} placeholder={t('Map region')} editable={!busy} onChangeText={value=>{nameEdited.current=true;setName(value);}}/>{dimensions&&<Text style={{color:tooLarge?'#E49235':p.muted,fontSize:12}}>{distanceLeft(dimensions.width,navigationOptions.unit)} × {distanceLeft(dimensions.height,navigationOptions.unit)} · {tooLarge?'Zoom in to select a smaller map area.':'Pan and zoom to choose what is inside the square.'}</Text>}<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,color:p.text}}>Offline road network</Text><Switch accessibilityLabel={t('Offline road network')} disabled={busy} value={roads} onValueChange={setRoads}/></View>{Platform.OS!=='web'&&<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,color:p.text}}>Map imagery</Text><Switch accessibilityLabel={t('Map imagery')} disabled={busy||!downloadStyle()} value={imagery} onValueChange={setImagery}/></View>}<Text style={{color:p.muted,fontSize:12}}>Road networks are free. Map imagery requires the native app and a configured download provider. Existing size limits apply.</Text>{!!error&&<Text accessibilityRole="alert" style={{color:'#D75451'}}>{error}</Text>}<Button title={t(saved?'Done':busy?'Downloading…':'Download area')} loading={busy} progress={progress} disabled={!saved&&(!bounds||tooLarge||(!roads&&!imagery)||vehicleLocked)} icon={saved?'checkmark-outline':'download-outline'} onPress={()=>saved?goBack('/offline/maps'):void download()}/>{busy&&<Button title={t('Cancel download')} secondary icon="close" onPress={()=>cancel.current?.abort()}/>}</MapNameForm></GlassSurface></SafeAreaView></PaletteProvider>;
+ const actions=<>
+   <Button title={t(saved?'Done':busy?'Downloading…':'Download area')} loading={busy} progress={progress}
+     disabled={!saved&&(!bounds||tooLarge||(!roads&&!imagery)||vehicleLocked)} icon={saved?'checkmark-outline':'download-outline'}
+     onPress={()=>saved?goBack('/offline/maps'):void download()}/>
+   {busy&&<Button title={t('Cancel download')} secondary icon="close" onPress={()=>cancel.current?.abort()}/>}
+ </>;
+ const back=<IconButton label={t('Back to Downloaded Maps')} icon="chevron-back" disabled={busy} onPress={()=>goBack('/offline/maps')}/>;
+ const title=<Text accessibilityRole="header" style={{color:p.text,fontSize:horizontal?18:20,fontWeight:'700',flexShrink:1}}>Select map area</Text>;
+ return <SafeAreaView edges={['left','right']} style={{flex:1,backgroundColor:p.bg}}>
+  <View style={{flex:1}} onLayout={e=>{
+    const {width:w,height:h}=e.nativeEvent.layout;
+    if(w>0&&h>0)setSize(prev=>prev.width===w&&prev.height===h?prev:{width:w,height:h});
+  }}>
+   <View style={{flex:1}} pointerEvents={busy?'none':'auto'}>
+     <LocationMapPicker scratchContext="home" routes={[]} selected={null} toolsTop={top}
+       areaSelection={selection} fitPadding={fitPadding} tilted={false}/>
+   </View>
+   <View pointerEvents="none" style={{position:'absolute',inset:0}}>
+     {[{top:0,left:0,right:0,height:rect.y},{top:rect.y+side,left:0,right:0,bottom:0},
+       {top:rect.y,left:0,width:rect.x,height:side},{top:rect.y,left:rect.x+side,right:0,height:side}]
+       .map((mask,i)=><View key={i} style={{position:'absolute',backgroundColor:'#0004',...mask}}/>)}
+   </View>
+   <View testID="download-square" pointerEvents="none"
+     style={{position:'absolute',top:rect.y,left:rect.x,width:side,height:side,borderWidth:3,borderColor:p.accent,borderRadius:12}}/>
+   {!horizontal&&!keyboardPanel&&<View style={{position:'absolute',top,left:12,right:72,flexDirection:'row',alignItems:'center',gap:8}}>
+     {back}<GlassSurface expanded style={{padding:10,borderRadius:18,flexShrink:1}}>{title}</GlassSurface>
+   </View>}
+   <GlassSurface expanded testID="download-options"
+     style={{position:'absolute',...form,top:keyboardPanel?insets.top+8:form.top,height:formHeight,padding:horizontal?12:16,gap:10,borderRadius:24}}>
+     <MapNameForm>
+       {(horizontal||!!keyboardPanel)&&<View style={{flexDirection:'row',alignItems:'center',gap:10}}>{back}{title}</View>}
+       <Field label={t('Map name')} value={name} placeholder={t('Map region')} editable={!busy}
+         onChangeText={value=>{nameEdited.current=true;setName(value);}}/>
+       {dimensions&&<Text style={{color:tooLarge?(p.dark?'#F5BB69':'#8A4F07'):p.muted,fontSize:12}}>
+         {distanceLeft(dimensions.width,navigationOptions.unit)} × {distanceLeft(dimensions.height,navigationOptions.unit)} · {tooLarge?'Zoom in to select a smaller map area.':'Pan and zoom to choose what is inside the square.'}
+       </Text>}
+       <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+         <Text style={{flex:1,color:p.text}}>Offline road network</Text>
+         <Switch accessibilityLabel={t('Offline road network')} disabled={busy} value={roads} onValueChange={setRoads}/>
+       </View>
+       {Platform.OS!=='web'&&<View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+         <Text style={{flex:1,color:p.text}}>Map imagery</Text>
+         <Switch accessibilityLabel={t('Map imagery')} disabled={busy||!downloadStyle()} value={imagery} onValueChange={setImagery}/>
+       </View>}
+       <Text style={{color:p.muted,fontSize:12}}>Road networks are free. Map imagery requires the native app and a configured download provider. Existing size limits apply.</Text>
+       {!!error&&<Text accessibilityRole="alert" style={{color:'#D75451'}}>{error}</Text>}
+       {!pinActions&&actions}
+     </MapNameForm>
+     {pinActions&&actions}
+   </GlassSurface>
+  </View>
+ </SafeAreaView>;
 }

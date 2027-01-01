@@ -3,6 +3,30 @@ import {distance} from './geo';
 export type AreaBounds=[number,number,number,number];
 export interface SelectionRect {x:number;y:number;width:number;height:number;}
 export interface MapAreaSelection {rect:SelectionRect;onChange(bounds:AreaBounds):void;}
+
+// Coordinates belong to the map view, which already excludes the side
+// insets and the standard tab bar. Keep camera padding and the visible
+// square derived from exactly the same rectangle.
+export function downloadAreaLayout(width:number,height:number,safeTop:number,safeBottom:number){
+  const horizontal=width>=460&&width>height;
+  const inset=width<620?10:16;
+  const top=safeTop+inset;
+  const available=Math.max(0,height-top-safeBottom-inset);
+  const formWidth=Math.max(0,Math.min(horizontal?Math.min(390,Math.max(244,width*.44)):540,width-inset*2));
+  const formHeight=horizontal ? available :
+    Math.min(390,Math.max(0,Math.min(available*.52,available-122)));
+  const form={
+    left:horizontal?inset:(width-formWidth)/2,top:top+available-formHeight,width:formWidth,height:formHeight,
+  };
+  const mapLeft=horizontal?form.left+form.width+inset:inset;
+  const mapTop=top+56;
+  const mapWidth=Math.max(0,width-inset-mapLeft);
+  const mapHeight=Math.max(0,(horizontal?height-safeBottom-inset:form.top-inset)-mapTop);
+  const side=Math.max(0,Math.floor(Math.min(480,mapWidth,mapHeight)));
+  const rect={x:Math.round(mapLeft+(mapWidth-side)/2),y:Math.round(mapTop+(mapHeight-side)/2),width:side,height:side};
+  const fitPadding={left:rect.x,top:rect.y,right:width-rect.x-side,bottom:height-rect.y-side};
+  return {rect,fitPadding,form,horizontal,top};
+}
 export function areaBounds(a:Coord,b:Coord):AreaBounds {const bounds:AreaBounds=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];if(!bounds.every(Number.isFinite)||bounds[0]<-180||bounds[2]>180||bounds[1]<-85||bounds[3]>85||bounds[0]===bounds[2]||bounds[1]===bounds[3])throw new Error('Choose a valid map area.');return bounds;}
 export function validateArea(bounds:AreaBounds){if(bounds[2]-bounds[0]>.18||bounds[3]-bounds[1]>.12)throw new Error('Zoom in to select a smaller map area.');return areaBounds([bounds[0],bounds[1]],[bounds[2],bounds[3]]);}
 export function areaDimensions(b:AreaBounds){const latitude=(b[1]+b[3])/2,longitude=(b[0]+b[2])/2;return {width:distance([b[0],latitude],[b[2],latitude]),height:distance([longitude,b[1]],[longitude,b[3]])};}

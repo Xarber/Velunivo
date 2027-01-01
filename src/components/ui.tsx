@@ -80,7 +80,7 @@ export function Field({label,...props}:TextInputProps & {label:string}) {
     <Text style={{color:p.muted,fontSize:13,fontWeight:'600'}}>{label}</Text>
     <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
       {resolving&&<ActivityIndicator size="small" color={p.muted}/>}
-      <TextInput returnKeyType="done" onSubmitEditing={Keyboard.dismiss} {...motionProps('field')} accessibilityLabel={t(label)}
+      <TextInput disableFullscreenUI returnKeyType="done" onSubmitEditing={Keyboard.dismiss} {...motionProps('field')} accessibilityLabel={t(label)}
         placeholderTextColor={p.muted} {...props} placeholder={props.placeholder?t(props.placeholder):undefined}
         style={[styles.field,{flex:1,color:resolving?p.muted:p.text,backgroundColor:p.bg,borderColor:p.line},props.style]}/>
     </View>

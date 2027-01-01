@@ -98,11 +98,11 @@ export function pointScrollTarget(offset:number,top:number,height:number,y:numbe
   return offset;
 }
 
-// The map-download card normally has no scroller. Keep its map outside the
-// form and its selected square fixed while the user edits its name.
+// The square stays fixed when a long name, a warning or the keyboard
+// changes how much of the download form fits in the available space.
 export function MapNameForm({children}:Children){
-  if(!formOwnsKeyboard)return <>{children}</>;
-  return <ScrollView {...phoneForm} style={{flexShrink:1}} contentContainerStyle={{gap:12}}>
+  return <ScrollView {...phoneForm} keyboardShouldPersistTaps="handled" style={{flex:1,minHeight:0}}
+    contentContainerStyle={{gap:12,paddingBottom:4}}>
     {children}
   </ScrollView>;
 }
