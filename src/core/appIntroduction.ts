@@ -8,11 +8,13 @@ export const welcomePages=[
 ] as const;
 export const releaseDetails=[
  {version:'2.12.1',ideaIds:['VN-UI-106'],items:[
-  {icon:'resize-outline',title:'Your ride',text:'Expand to the edges on your phone or keep the map alongside a floating panel on desktop.'},
+  {icon:'resize-outline',title:'Your ride',text:'Drag the panel up in portrait. In landscape and on desktop the map stays beside it.'},
   {icon:'navigate-outline',title:'Ride controls',text:'More room for trip details and a compact volume selector above the pinned controls.'},
   {icon:'compass-outline',title:'Compass',text:'The home map turns with your phone. Navigation still waits for you to turn.'},
   {icon:'people-outline',title:'Shared route',text:'New route links and riding groups keep the same path, stops and turns for everyone.'},
   {icon:'play-circle-outline',title:'Replay',text:'Replays follow matching streets and keep gaps when GPS was interrupted.'},
+  {icon:'recording-outline',title:'Record a trip',text:'Drag recording controls just like Explore. Trip time and distance stay in view.'},
+  {icon:'download-outline',title:'Downloaded Maps',text:'In landscape, adjust the download options beside the area you select.'},
  ]},
  {version:'2.12.0',items:[
   {icon:'resize-outline',title:'More room to explore',text:'Drag the panel up for a full view or down to see more of the map.'},
