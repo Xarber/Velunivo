@@ -87,8 +87,19 @@ try{
     await button('Use shared route').click();
     await button('Start ride').waitFor();
     assert.equal(await button('Exploration route').count(),0);
-    await button('Turn-by-turn directions').click();
+    const directions=button('Turn-by-turn directions');
+    const sheet=page.getByTestId('explore-sheet');
+    const vehicle=sheet.getByRole('button',{name:/Choose ride vehicle/i});
+    const group=sheet.getByText('Group riding',{exact:true});
+    await directions.waitFor();
+    assert.equal(await directions.getAttribute('aria-expanded'),'false');
+    const rows=[sheet.getByText('Track only',{exact:true}),directions,vehicle,group];
+    const positions=await Promise.all(rows.map(row=>row.evaluate((element:Element)=>element.getBoundingClientRect().top)));
+    assert(positions.every((top,i)=>!i||top>positions[i-1]),
+      'Details, directions, vehicle and group should appear in that order. Got '+positions.join(', '));
+    await directions.click();
     await page.getByText('Carry the original turn').waitFor();
+    assert.equal(await directions.getAttribute('aria-expanded'),'true');
     await shot('track-preview');
     await button('Start ride').click();
     await button('Ride controls').click();

@@ -486,7 +486,7 @@ export default function Explore() {
         {!navigationOptions.voice && <Text style={{ color: panelP.muted }}>Spoken directions are off in Settings.</Text>}{!!recorder.error && <Text accessibilityRole="alert" style={{ color: '#D75451' }}>{publicError(recorder.error,navigationOptions.developerMode)}</Text>}<Text style={{ color: panelP.muted, fontSize: 11 }}>{navigationOptions.recordRides ? 'Ride recording on · saved locally to Library' : 'Ride recording off'}</Text>{navigationOptions.developerMode && !!activity.status && Platform.OS==='ios' && <Text style={{color:panelP.muted,fontSize:12}}>{publicError(activity.status,navigationOptions.developerMode)}</Text>}<Button title={t("End ride")} icon="stop-circle-outline" onPress={endNavigation} />
       </View> : <>
 
-        <VehicleSelector outlined />
+        {!selected && <VehicleSelector outlined/>}
         {selected && eta && <View style={{gap:12}}>
           <View style={{flexDirection:'row',alignItems:'flex-start',columnGap:12,rowGap:8,flexWrap:'wrap'}}>
             <View style={{flexGrow:1,flexShrink:1,flexBasis:154,gap:6}}>
@@ -507,7 +507,10 @@ export default function Explore() {
         {error !== '' && <Text accessibilityRole="alert" style={{ color: '#C75A36', lineHeight: 20 }}>{publicError(error,navigationOptions.developerMode)}</Text>}
         {(!!selected||!!departure||!!profile.learnedSpeedKmh)&&<Text style={{ color: panelP.muted, fontSize: 12 }}>{departure ? scheduleSummary(departure, eta?.seconds, scheduleMode) : 'Depart now'} · ETA excludes traffic.{profile.learnedSpeedKmh ? ` Learned from ${profile.learnedRideCount} rides · ${displaySpeed(profile.learnedSpeedKmh, navigationOptions.unit).toFixed(1)} ${navigationOptions.unit === 'mi' ? 'mph' : 'km/h'} overall pace.` : ''}</Text>}
         {selected && <RouteDirections steps={selected.steps} unit={navigationOptions.unit}/>}
-        {selected && <VehicleLockControls vehicleId={profile.id} inset/>}
+        {selected && <>
+          <VehicleSelector outlined/>
+          <VehicleLockControls vehicleId={profile.id} inset/>
+        </>}
         <GroupRiding active={false} onRoute={useGroupRoute}/>
         <PluginCards slot="home"/>
         {routes.length === 0 && <FrequentRides fix={live.fix} onSelect={r=>requestJourney({start:r.start,end:r.end,startCurrent:true,startLabel:r.startLabel,endLabel:r.endLabel,requestedAt:Date.now()})}/>}
