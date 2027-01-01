@@ -4,6 +4,12 @@
 set -euo pipefail
 device=${1:?Pass the identifier of the owned simulator}
 [[ "$device" =~ ^[0-9A-Fa-f-]{36}$ ]]
+shift
+options=(-maximum-concurrent-test-simulator-destinations 1)
+for method in "$@"; do
+  [[ "$method" =~ ^test[A-Za-z0-9]+$ ]]
+  options+=("-only-testing:SheetCheck/ExploreSheetUITests/$method")
+done
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/velunivo-sheet.XXXXXXXX")
 mkdir -p artifacts/sheet-results
 cp tests/ios/ExploreSheetUITests.swift "$work/"
@@ -41,4 +47,4 @@ trap export_results EXIT
 xcodebuild test -project "$work/SheetCheck.xcodeproj" -scheme SheetCheck \
   -derivedDataPath "$work/derived" -destination "id=$device" \
   -resultBundlePath "$work/check.xcresult" -parallel-testing-enabled NO \
-  -maximum-concurrent-test-simulator-destinations 1 2>&1 | tee artifacts/sheet-tests.log
+  "${options[@]}" 2>&1 | tee artifacts/sheet-tests.log

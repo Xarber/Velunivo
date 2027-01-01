@@ -147,6 +147,31 @@ class SimulatorVerificationTests(unittest.TestCase):
                 sim.main(['--family', family, '--explore-sheet'])
                 capture.assert_called_once_with(self.devices(), family, explore_sheet=True)
 
+    def test_focused_checks_require_every_selected_case_to_pass(self):
+        import os
+        swift = (Path(__file__).parents[1] / 'tests/ios/ExploreSheetUITests.swift').read_text()
+        for focus, methods in [('editing', ('testLandscapePlaceEditor', 'testLandscapeSearch')),
+                               ('replay', ('testTimelineWithSampleMemory',))]:
+            with self.subTest(focus=focus), patch.dict(os.environ, {'VELUNIVO_SHEET_FOCUS': focus}), \
+                    patch.object(sim, 'append_log'), patch.object(sim, 'run') as command:
+                for method in methods:
+                    self.assertIn(f'func {method}()', swift)
+                lines = [f"Test Case '-[SheetCheck.ExploreSheetUITests {method}]' passed (16.3 seconds)."
+                         for method in methods]
+                command.return_value = '\n'.join(lines)
+                self.assertEqual(sim.check_sheet('device', 'iphone', 90), focus)
+                command.assert_called_once_with('bash', 'scripts/test-explore-sheet-ios.sh', 'device', *methods, timeout=90)
+                command.return_value = '\n'.join(lines[:-1])
+                with self.assertRaisesRegex(RuntimeError, methods[-1]):
+                    sim.check_sheet('device', 'iphone', 90)
+
+    def test_interactive_check_does_not_accept_arbitrary_runner_flags(self):
+        import os
+        with patch.dict(os.environ, {'VELUNIVO_SHEET_FOCUS': '-skip-testing'}), patch.object(sim, 'run') as command:
+            with self.assertRaises(ValueError):
+                sim.check_sheet('device', 'ipad', 90)
+            command.assert_not_called()
+
     def test_interactive_suite_never_uses_or_deletes_template_devices(self):
         import os
         environment = {'GITHUB_ACTIONS': 'true', 'VELUNIVO_CAPTURE_USE_TEMPLATE': '1'}

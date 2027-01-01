@@ -361,6 +361,25 @@ def capture_gallery(udid, family, pid):
     return screens
 
 
+def check_sheet(udid, family, timeout):
+    """Run the full suite by default. A focused rerun cannot pass with zero cases."""
+    focus = os.environ.get('VELUNIVO_SHEET_FOCUS', 'all')
+    methods = {
+        'all': (),
+        'editing': ('testLandscapePlaceEditor', 'testLandscapeSearch'),
+        'replay': ('testTimelineWithSampleMemory',),
+    }
+    if focus not in methods:
+        raise ValueError('Unknown simulator test selection')
+    selected = methods[focus]
+    append_log(family, f'Simulator checks selected: {focus}')
+    log = run('bash', 'scripts/test-explore-sheet-ios.sh', udid, *selected, timeout=timeout)
+    for method in selected:
+        if not re.search(rf"Test Case .*ExploreSheetUITests {method}\]' passed", log):
+            raise RuntimeError(f'Missing passing test result for {method}')
+    return focus
+
+
 def capture_once(devices, family, gallery=False, explore_sheet=False):
     global ATTEMPT_DEADLINE
     ATTEMPT_DEADLINE=time.monotonic()+max(480,int(os.environ.get('VELUNIVO_CAPTURE_BOOT_TIMEOUT','30'))+480)
@@ -396,9 +415,9 @@ def capture_once(devices, family, gallery=False, explore_sheet=False):
             # cases. Per-element timeouts still catch an unavailable action.
             suite_timeout=15*60
             ATTEMPT_DEADLINE=time.monotonic()+suite_timeout+40
-            run('bash', 'scripts/test-explore-sheet-ios.sh', udid, timeout=suite_timeout)
-            append_log(family, f'Explore sheet gestures passed on {template["name"]} {runtime}')
-            return ['explore-sheet']
+            focus = check_sheet(udid, family, suite_timeout)
+            append_log(family, f'Interactive checks ({focus}) passed on {template["name"]} {runtime}')
+            return ['explore-sheet' if focus == 'all' else 'explore-sheet-' + focus]
         if family == 'ipad' and not orientation_locked:
             landscape(udid)
         launch = run('xcrun', 'simctl', 'launch', udid, BUNDLE, timeout=90)

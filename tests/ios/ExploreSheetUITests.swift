@@ -192,12 +192,21 @@ final class ExploreSheetUITests: XCTestCase {
         ready(field, "Return to the place editor")
         field.tap()
         field.typeText("Park")
+        // Geometry alone passed on an iPad with only "P" in this field.
+        // Keep the frame even on failure so a delayed keyboard event and
+        // a genuinely truncated value can be distinguished.
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            field.value as? String == "Park"
+        }, object: field)
+        let input = XCTWaiter.wait(for: [typed], timeout: 5)
+        capture("landscape-place-keyboard")
+        XCTAssertEqual(input, .completed, "Place name input")
+        XCTAssertEqual(field.value as? String, "Park")
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertTrue(app.frame.contains(field.frame))
         if app.keyboards.firstMatch.exists {
             XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
         }
-        capture("landscape-place-keyboard")
         // Leave the form unsaved. No address lookup or account is required.
     }
 

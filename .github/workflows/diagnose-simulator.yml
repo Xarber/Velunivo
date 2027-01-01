@@ -23,6 +23,11 @@ on:
         type: choice
         options: [iphone, ipad, both]
         default: iphone
+      test_focus:
+        description: Interactive checks only. Use all unless rechecking a specific failure
+        type: choice
+        options: [all, editing, replay]
+        default: all
 permissions:
   contents: read
   actions: read
@@ -42,6 +47,7 @@ jobs:
       VELUNIVO_CAPTURE_MIN_IOS: ${{ inputs.runner == 'xcode-27' && '27' || '0' }}
       VELUNIVO_CAPTURE_IPHONE_NAME: ${{ inputs.runner == 'xcode-27' && 'iPhone 17 Pro' || '' }}
       VELUNIVO_CAPTURE_BOOT_TIMEOUT: '120'
+      VELUNIVO_SHEET_FOCUS: ${{ inputs.test_focus || 'all' }}
     steps:
       - uses: actions/checkout@v4
       - name: Select installed capture tools and fetch existing Simulator build
