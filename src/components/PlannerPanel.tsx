@@ -18,6 +18,7 @@ import MotionView from './MotionView';
 import Text from './LocalizedText';
 import {usePalette} from './ui';
 import {SheetGrip,dragSurface} from './SheetGrip';
+import {SheetBody} from './ExploreSheet';
 import type {SheetStop} from '../core/sheetGesture';
 
 export default function PlannerPanel({
@@ -177,9 +178,9 @@ export default function PlannerPanel({
       </View>
     </View>
   );
-  if(compact)return header;
+  if(compact)return <SheetBody>{header}</SheetBody>;
   return (
-    <>
+    <SheetBody pinned={pinned?footer:null} pinnedHeight={pinned?buttons:0}>
       {!scrollHeader && header}
       <ScrollView
         {...phoneForm}
@@ -211,8 +212,7 @@ export default function PlannerPanel({
         {children}
         {!pinned && footer}
       </ScrollView>
-      {pinned && footer}
-    </>
+    </SheetBody>
   );
 }
 const s = StyleSheet.create({

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dragSheet,sheetBounds,sheetDecision,sheetPull,sheetSnap,stopHeight} from '../src/core/sheetGesture';
+import {dragSheet,sheetBounds,sheetCanStart,sheetCommand,sheetDecision,sheetEdgeProgress,sheetPull,sheetReleaseSpeed,sheetSnap,stopHeight} from '../src/core/sheetGesture';
 
 test('a panel accepts deliberate vertical pulls and ignores taps or sideways gestures',()=>{
   assert.equal(sheetDecision(1,-26),true);
@@ -49,4 +49,43 @@ test('sheet release chooses compact, middle and full using both height and veloc
   const tiny=sheetBounds(205,241,139);
   assert.equal(sheetSnap(140,90,1,tiny),1);
   assert.equal(dragSheet(220,0,tiny),139);
+});
+
+test('grip and list agree on when a drag belongs to the panel',()=>{
+  assert.equal(sheetCanStart(1,5,false),'wait');
+  assert.equal(sheetCanStart(1,-8,false),'drag');
+  assert.equal(sheetCanStart(1,-8,true),'scroll');
+  assert.equal(sheetCanStart(13,9,true),'scroll');
+  assert.equal(sheetCanStart(1,10,true),'drag');
+});
+
+test('flicks can reach the next position without crossing a tall phone and holds lose momentum',()=>{
+  const b=sheetBounds(145,500,980);
+  assert.equal(sheetSnap(163,-700,0,b),1);
+  assert.equal(sheetSnap(958,700,2,b),1);
+  assert.equal(sheetSnap(510,-740,1,b),2);
+  assert.equal(sheetSnap(490,740,1,b),0);
+  assert.equal(sheetSnap(163,sheetReleaseSpeed(-2000,110),0,b),0);
+  assert.equal(sheetSnap(162,NaN,0,b),0);
+  assert.equal(sheetReleaseSpeed(Infinity,0),0);
+  assert.equal(sheetReleaseSpeed(-2900,10),-2200);
+  assert.equal(sheetReleaseSpeed(2400,90),2200);
+  assert.equal(sheetReleaseSpeed(-714,25),-714);
+});
+
+test('edge expansion is continuous, starts above the middle and can be reversed on short screens',()=>{
+  for(const b of [sheetBounds(143,389,733),sheetBounds(158,225,249)]){
+    const start=b.middle<b.full?b.middle:b.compact;
+    assert.equal(sheetEdgeProgress(start,b),0);
+    assert.equal(sheetEdgeProgress(b.full,b),1);
+    for(let i=start;i<b.full;i++){
+      const step=sheetEdgeProgress(i+1,b)-sheetEdgeProgress(i,b);
+      assert.ok(step>=0 && step<.03);
+    }
+  }
+  assert.equal(sheetCommand(1,2,true),0);
+  assert.equal(sheetCommand(1,0,true),2);
+  assert.equal(sheetCommand(1,2,false),1);
+  assert.equal(sheetCommand(0,2,true),0);
+  assert.equal(sheetCommand(2,0,false),2);
 });

@@ -45,7 +45,7 @@ export function WeatherPreference(){
 
 type Props={
   compact:boolean;fix:Fix|null;kind:Vehicle['kind'];miles:boolean;now:number;top:number;
-  focused:boolean;capture:boolean;blurTarget:React.RefObject<View|null>;
+  focused:boolean;capture:boolean;covered?:boolean;blurTarget:React.RefObject<View|null>;
 };
 const emptySize={width:0,height:0};
 type PanelState='closed'|'open'|'closing';
@@ -65,7 +65,7 @@ export default function RideWeather(props:Props){
   const visible=useAppVisible() && props.focused;
   return visible?<WeatherControl {...props}/>:null;
 }
-function WeatherControl({compact,fix,kind,miles,now,top,capture,blurTarget}:Props){
+function WeatherControl({compact,fix,kind,miles,now,top,capture,covered=false,blurTarget}:Props){
   const p=usePalette();
   const {height}=useWindowDimensions();
   const insets=useSafeAreaInsets();
@@ -140,7 +140,9 @@ function WeatherControl({compact,fix,kind,miles,now,top,capture,blurTarget}:Prop
     <View style={[s.rule,{backgroundColor:p.text+'36'}]}/>
     <WeatherGlyph size={23} reading={next} stale={stale}/>
   </View>;
-  return <View style={StyleSheet.absoluteFill} pointerEvents="box-none" accessibilityViewIsModal={mounted}
+  return <View style={[StyleSheet.absoluteFill,mounted&&{zIndex:110}]} pointerEvents={covered?'none':'box-none'} accessibilityViewIsModal={mounted}
+    {...(Platform.OS==='web'?{inert:covered}:{})}
+    accessibilityElementsHidden={covered} importantForAccessibility={covered?'no-hide-descendants':'auto'} aria-hidden={covered}
     onAccessibilityEscape={()=>close()}>
     {mounted && <Pressable accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       accessible={false} focusable={false} onPress={()=>close()} style={StyleSheet.absoluteFill}/>}

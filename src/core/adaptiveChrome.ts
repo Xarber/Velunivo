@@ -1,6 +1,18 @@
 export function mapHeaderTop(_width:number,safeTop:number,bar?:{top:number;bottom:number}){return Math.max(safeTop,bar?.bottom??0)+8;}
 export function libraryColumns(width:number){return width>=900?4:width>=700?3:1;}
 
+// Standard tabs already place their entire bar (including the navigation
+// inset) outside the map. A floating or hidden bar leaves it inside the map.
+export function exploreBottomInset(safeBottom:number,overlayTabs:boolean,rideActive:boolean) {
+  return overlayTabs || rideActive ? safeBottom : 0;
+}
+
+// Keep a usable map alongside a tall floating web panel. Short landscape
+// phones still need the whole window for the expanded list.
+export function browserSidePanel(width:number,height:number) {
+  return width >= 1024 || (width >= 700 && height >= 520);
+}
+
 // The browser's portrait map uses four 44pt controls with dividers and a
 // glass rim. A tall sheet can cover the lower controls. In that case use
 // the same horizontal presentation as landscape, in the exposed map strip.

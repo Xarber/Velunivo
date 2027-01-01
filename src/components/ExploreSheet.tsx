@@ -1,110 +1,210 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{createContext,useContext,useLayoutEffect,useMemo} from 'react';
-import {ScrollViewProps} from 'react-native';
+import React,{createContext,useCallback,useContext,useImperativeHandle,useLayoutEffect,useMemo} from 'react';
+import {StyleSheet,View,type ScrollViewProps} from 'react-native';
 import {Gesture,GestureDetector} from 'react-native-gesture-handler';
-import Animated,{cancelAnimation,ReduceMotion,useAnimatedScrollHandler,
+import Animated,{cancelAnimation,ReduceMotion,useAnimatedScrollHandler,useDerivedValue,
   useAnimatedStyle,useSharedValue,withSpring,type SharedValue} from 'react-native-reanimated';
-import {scheduleOnRN} from 'react-native-worklets';
-import {dragSheet,sheetBounds,sheetSnap,stopHeight} from '../core/sheetGesture';
-import type {ExploreSheetProps} from './ExploreSheetTypes';
+import {scheduleOnRN,scheduleOnUI} from 'react-native-worklets';
+import {dragSheet,sheetBounds,sheetCanStart,sheetEdgeProgress,sheetReleaseSpeed,
+  sheetSnap,stopHeight,type SheetStop} from '../core/sheetGesture';
+import type {ExploreSheetProps,SheetBodyProps} from './ExploreSheetTypes';
+import GlassSurface from './GlassSurface';
+import {usePalette} from './ui';
 import {useReducedMotion} from './WebMotion';
 
-const ScrollLink=createContext<{offset:SharedValue<number>;pan:ReturnType<typeof Gesture.Pan>}|null>(null);
+const Pane=createContext<{
+  scroll:SharedValue<number>;
+  pan:ReturnType<typeof Gesture.Pan>;
+  gap:SharedValue<number>;
+  viewportInset:number;
+  travel:number;
+}|null>(null);
+
+function gestureTime(){
+  'worklet';
+  return performance.now();
+}
+
+// Keep callbacks already queued on the JS thread from committing an old
+// gesture after rotation, a keyboard change or a switch to another screen.
+function sheetCallbacks(onBegin:()=>void,onSettle:(next:SheetStop)=>void){
+  let epoch=0;
+  return {
+    nextEpoch:()=>++epoch,
+    begin:(id:number)=>{if(id===epoch)onBegin();},
+    finish:(id:number,next:SheetStop)=>{if(id===epoch)onSettle(next);},
+  };
+}
 
 // The scroll view waits just long enough to disambiguate a downward pull at
 // its top. Upward swipes and a scrolled list keep normal native scrolling.
 export function SheetScroll({children,...props}:ScrollViewProps) {
-  const link=useContext(ScrollLink)!;
-  const {offset,pan}=link;
-  const handler=useAnimatedScrollHandler(e=>{offset.set(e.contentOffset.y);});
+  const {scroll,pan}=useContext(Pane)!;
+  const handler=useAnimatedScrollHandler(e=>{scroll.set(e.contentOffset.y);});
   const native=useMemo(()=>Gesture.Native().requireExternalGestureToFail(pan),[pan]);
-  useLayoutEffect(()=>{offset.set(0);},[offset]);
+  useLayoutEffect(()=>{scroll.set(0);},[scroll]);
   return <GestureDetector gesture={native}>
-    <Animated.ScrollView {...props} onScroll={handler} scrollEventThrottle={16}>{children}</Animated.ScrollView>
+    <Animated.ScrollView {...props} testID="explore-sheet-scroll" onScroll={handler} scrollEventThrottle={16}>
+      {children}
+    </Animated.ScrollView>
   </GestureDetector>;
 }
 
-export default function ExploreSheet({children,style,screen,stop,target,full,preferred,minimum,grabHeight,
-  allowPull,tracking,disabled,onBegin,onSettle}:ExploreSheetProps) {
-  const measured=useSharedValue(0);
+// The clip ends at the footer, which never moves with the list. Only adjust
+// the list's actual scroll viewport at rest, never on every finger sample.
+export function SheetBody({children,pinned,pinnedHeight=0}:SheetBodyProps) {
+  const {gap,viewportInset,travel}=useContext(Pane)!;
+  // Only the planner has a header-only compact stop. Slide its extra row
+  // below the mask when the header needs that last bit of space.
+  const threshold=Math.max(0,travel-pinnedHeight);
+  const spill=useAnimatedStyle(()=>({transform:[{translateY:Math.max(0,gap.get()-threshold)}]}));
+  const shift=useAnimatedStyle(()=>({transform:[{translateY:Math.min(gap.get(),threshold)}]}));
+  return <Animated.View style={[s.flex,spill]} pointerEvents="box-none">
+    <View style={s.clip} pointerEvents="box-none">
+      <Animated.View style={[s.flex,shift]}>
+        <View style={[s.flex,{marginBottom:viewportInset}]}>{children}</View>
+      </Animated.View>
+    </View>
+    {pinned}
+  </Animated.View>;
+}
+
+export default function ExploreSheet({children,frame,screen,stop,target,full,preferred,minimum,grabHeight,
+  allowPull,tracking,disabled,onBegin,onSettle,ref}:ExploreSheetProps) {
+  const p=usePalette();
   const reduced=useReducedMotion();
-  const live=useSharedValue(-1),lastY=useSharedValue(0),startX=useSharedValue(0),startY=useSharedValue(0);
-  const moving=useSharedValue(false),offset=useSharedValue(0),body=useSharedValue(false),compact=useSharedValue(0);
-  const options=useSharedValue({stop,full,preferred,minimum,grabHeight,allowPull});
+  const live=useSharedValue(-1),lastY=useSharedValue(0),lastMove=useSharedValue(0);
+  const startX=useSharedValue(0),startY=useSharedValue(0);
+  const moving=useSharedValue(false),scroll=useSharedValue(0),body=useSharedValue(false);
+  const bounds=useMemo(()=>sheetBounds(minimum,preferred,full),[minimum,preferred,full]);
+  const options=useSharedValue({stop,target,bounds,grabHeight,allowPull});
+  const epoch=useSharedValue(0);
+  const {nextEpoch,begin,finish}=useMemo(()=>sheetCallbacks(onBegin,onSettle),[onBegin,onSettle]);
   useLayoutEffect(()=>{
-    options.set({stop,full,preferred,minimum,grabHeight,allowPull});
-  },[options,stop,full,preferred,minimum,grabHeight,allowPull]);
+    options.set({stop,target,bounds,grabHeight,allowPull});
+  },[options,stop,target,bounds,grabHeight,allowPull]);
   useLayoutEffect(()=>{
-    compact.set(0);
+    epoch.set(nextEpoch());
+    moving.set(false);
+    scroll.set(0);
     cancelAnimation(live);
     live.set(-1);
-  },[screen,full,compact,live]);
+    return ()=>{nextEpoch();cancelAnimation(live);};
+  },[screen,full,disabled,epoch,moving,scroll,live,nextEpoch]);
   useLayoutEffect(()=>{
-    if(!tracking || disabled){cancelAnimation(live);live.set(-1);}
-  },[tracking,disabled,live]);
+    if(!tracking){cancelAnimation(live);live.set(-1);}
+  },[tracking,live,stop,target]);
+  const settle=useCallback((next:SheetStop,speed:number)=>{
+    'worklet';
+    const cfg=options.get(),generation=epoch.get();
+    const destination=stopHeight(next,cfg.bounds);
+    if(live.get()<0)live.set(cfg.target);
+    if(reduced || Math.abs(destination-live.get())<1){
+      live.set(destination);
+      scheduleOnRN(finish,generation,next);
+      return;
+    }
+    live.set(withSpring(destination,{duration:300,dampingRatio:speed===0?1:.8,overshootClamping:true,
+      velocity:-speed,reduceMotion:ReduceMotion.System},done=>{
+      if(done)scheduleOnRN(finish,generation,next);
+    }));
+  },[options,live,reduced,epoch,finish]);
+  useImperativeHandle(ref,()=>({snap(next){
+    if(reduced||disabled){onSettle(next);return;}
+    onBegin();
+    scheduleOnUI(settle,next,0);
+  }}),[disabled,onBegin,onSettle,reduced,settle]);
 
+  const gap=useDerivedValue(()=>{
+    const cfg=options.get();
+    return Math.max(0,cfg.bounds.full-(live.get()<0?cfg.target:live.get()));
+  });
   const pan=useMemo(()=>Gesture.Pan().enabled(!disabled).manualActivation(true).maxPointers(1)
     .onTouchesDown((e,manager)=>{
-      const touch=e.allTouches[0], config=options.get();
-      if(!touch || e.numberOfTouches>1){manager.fail();return;}
-      body.set(touch.y>config.grabHeight);
-      if(body.get() && (!config.allowPull || offset.get()>1)){manager.fail();return;}
+      const touch=e.allTouches[0],cfg=options.get();
+      if(!touch || e.numberOfTouches>1 || touch.y<gap.get()){manager.fail();return;}
+      body.set(touch.y-gap.get()>cfg.grabHeight);
+      if(body.get() && (!cfg.allowPull || scroll.get()>1)){manager.fail();return;}
       startX.set(touch.absoluteX);startY.set(touch.absoluteY);
     })
     .onTouchesMove((e,manager)=>{
       if(moving.get())return;
       const touch=e.allTouches[0];
       if(!touch || e.numberOfTouches>1){manager.fail();return;}
-      const dx=touch.absoluteX-startX.get(),dy=touch.absoluteY-startY.get();
-      if(Math.abs(dx)>8 && Math.abs(dx)>=Math.abs(dy)){manager.fail();return;}
-      if(body.get() && dy < -4){manager.fail();return;}
-      if(Math.abs(dy)>7) manager.activate();
+      const intent=sheetCanStart(touch.absoluteX-startX.get(),touch.absoluteY-startY.get(),body.get());
+      if(intent==='scroll')manager.fail();
+      else if(intent==='drag')manager.activate();
     })
     .onTouchesUp((_,manager)=>{if(!moving.get())manager.fail();})
     .onStart(e=>{
       moving.set(true);
       cancelAnimation(live);
       const cfg=options.get();
-      const height=live.get()>=0 ? live.get() : measured.get()||cfg.minimum;
-      if(cfg.stop===0 && live.get()<0)compact.set(height);
-      const bounds=sheetBounds(compact.get()||cfg.minimum,cfg.preferred,cfg.full);
+      const height=live.get()>=0 ? live.get() : cfg.target;
       lastY.set(e.absoluteY);
-      live.set(dragSheet(height,e.absoluteY-startY.get(),bounds));
-      scheduleOnRN(onBegin);
+      lastMove.set(gestureTime());
+      live.set(dragSheet(height,e.absoluteY-startY.get(),cfg.bounds));
+      scheduleOnRN(begin,epoch.get());
     })
     .onUpdate(e=>{
-      const cfg=options.get(),bounds=sheetBounds(compact.get()||cfg.minimum,cfg.preferred,cfg.full);
-      live.set(dragSheet(live.get(),e.absoluteY-lastY.get(),bounds));
+      const dy=e.absoluteY-lastY.get();
+      if(dy===0)return;
+      live.set(dragSheet(live.get(),dy,options.get().bounds));
       lastY.set(e.absoluteY);
+      lastMove.set(gestureTime());
     })
     .onFinalize((e,ok)=>{
       if(!moving.get())return;
       moving.set(false);
       if(live.get()<0)return;
-      const cfg=options.get(),bounds=sheetBounds(compact.get()||cfg.minimum,cfg.preferred,cfg.full);
-      const velocity=ok && Number.isFinite(e.velocityY)?e.velocityY:0;
-      const next=ok?sheetSnap(live.get(),velocity,cfg.stop,bounds):cfg.stop;
-      const destination=stopHeight(next,bounds);
-      if(reduced || Math.abs(destination-live.get())<1) {
-        live.set(destination);
-        scheduleOnRN(onSettle,next);
-      } else {
-        live.set(withSpring(destination,{duration:310,dampingRatio:.88,overshootClamping:true,
-          velocity:Math.min(1750,Math.max(-1750,-velocity)),reduceMotion:ReduceMotion.System},
-          done=>{if(done)scheduleOnRN(onSettle,next);}));
-      }
-    }),[disabled,moving,body,offset,startX,startY,lastY,options,measured,live,compact,reduced,onBegin,onSettle]);
-  // Resize only this pane on the UI thread. The map never relayouts and the
-  // footer stays anchored to the bottom even at an intermediate drag height.
-  const extent=useAnimatedStyle(()=>({height:live.get()<0?target??'auto':live.get()}));
-  const link=useMemo(()=>({pan,offset}),[pan,offset]);
-  return <ScrollLink.Provider value={link}>
+      const cfg=options.get();
+      const velocity=ok?sheetReleaseSpeed(e.velocityY,gestureTime()-lastMove.get()):0;
+      const next=ok?sheetSnap(live.get(),velocity,cfg.stop,cfg.bounds):cfg.stop;
+      settle(next,velocity);
+    }),[disabled,moving,body,scroll,gap,startX,startY,lastY,lastMove,options,live,begin,epoch,settle]);
+
+  const {width,left,screenWidth,top,bottom,insetBottom}=frame;
+  const edge=useDerivedValue(()=>{
+    const cfg=options.get();
+    return disabled?0:sheetEdgeProgress(cfg.bounds.full-gap.get(),cfg.bounds);
+  });
+  const center=(screenWidth-width)/2-left;
+  const position=useAnimatedStyle(()=>({transform:[{translateX:center*edge.get()}]}));
+  const lift=useAnimatedStyle(()=>({transform:[{translateY:gap.get()}]}));
+  // Extend only the material into the system insets. Keep text at natural
+  // size, the grabber reachable and the native toolbar unobstructed.
+  const bleed=useAnimatedStyle(()=>{
+    const t=edge.get();
+    return {opacity:t,transform:[{translateX:-center*(1-t)},
+      {translateY:gap.get()+top*(1-t)},{scaleX:t+(1-t)*width/screenWidth}]};
+  });
+  const shade=useAnimatedStyle(()=>{
+    const cfg=options.get();
+    const rise=cfg.bounds.full-gap.get()-cfg.bounds.compact;
+    return {opacity:Math.max(edge.get(),Math.max(0,Math.min(.86,rise/150)))};
+  });
+  const viewportInset=tracking?0:Math.max(0,full-target);
+  const travel=full-minimum;
+  const link=useMemo(()=>({pan,scroll,gap,viewportInset,travel}),[pan,scroll,gap,viewportInset,travel]);
+  return <Pane.Provider value={link}>
+    <Animated.View testID="explore-sheet-edges" pointerEvents={stop===2&&!tracking&&!disabled?'auto':'none'}
+      style={[StyleSheet.absoluteFill,{bottom:-insetBottom,backgroundColor:p.bg},bleed]}/>
     <GestureDetector gesture={pan}>
-      <Animated.View testID="explore-sheet" collapsable={false}
-        onLayout={tracking?undefined:e=>{
-          const h=e.nativeEvent.layout.height;
-          if(h>0){measured.set(h);if(stop===0)compact.set(h);}
-        }} style={[style,extent]}>{children}</Animated.View>
+      <Animated.View testID="explore-sheet" collapsable={false} pointerEvents="box-none"
+        style={[s.stage,{left,bottom,width,height:full},position]}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,s.surface,lift]}>
+          <GlassSurface style={[StyleSheet.absoluteFill,{borderRadius:26}]}/>
+          <Animated.View style={[StyleSheet.absoluteFill,{backgroundColor:p.bg},shade]}/>
+        </Animated.View>
+        {children}
+      </Animated.View>
     </GestureDetector>
-  </ScrollLink.Provider>;
+  </Pane.Provider>;
 }
+
+const s=StyleSheet.create({
+  flex:{flex:1,minHeight:0},
+  clip:{flex:1,minHeight:0,overflow:'hidden'},
+  stage:{position:'absolute',overflow:'hidden',borderBottomLeftRadius:26,borderBottomRightRadius:26},
+  surface:{borderRadius:26,overflow:'hidden'},
+});

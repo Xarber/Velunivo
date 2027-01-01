@@ -25,9 +25,9 @@ export function usePalette() {
 
 type ButtonProps = {
   title: string; onPress(): void; secondary?: boolean; disabled?: boolean;
-  fillRow?: boolean; loading?: boolean; progress?: number | null; icon?: keyof typeof Ionicons.glyphMap;
+  fillRow?: boolean; paired?: boolean; loading?: boolean; progress?: number | null; icon?: keyof typeof Ionicons.glyphMap;
 };
-export function Button({title,onPress,fillRow=false,secondary=false,disabled=false,loading=false,progress=null,icon='chevron-forward'}:ButtonProps) {
+export function Button({title,onPress,fillRow=false,paired=false,secondary=false,disabled=false,loading=false,progress=null,icon='chevron-forward'}:ButtonProps) {
   const p = usePalette();
   const color = secondary ? p.text : p.dark ? '#102A28' : '#FFFFFF';
   const fill = secondary ? p.line : p.accent;
@@ -36,14 +36,14 @@ export function Button({title,onPress,fillRow=false,secondary=false,disabled=fal
     accessibilityState={{disabled:disabled || loading,busy:loading}}
     accessibilityValue={loading && fraction!==null ? {min:0,max:100,now:Math.round(fraction*100)} : undefined}
     aria-busy={loading} disabled={disabled || loading} onPress={onPress}
-    style={({pressed})=>[styles.button, fillRow && {flexGrow:1}, {
+    style={({pressed})=>[styles.button, fillRow && {flexGrow:1}, paired && {paddingHorizontal:10,paddingVertical:8,minHeight:58,gap:6}, {
       backgroundColor:loading ? darkenButton(fill) : fill,
       opacity:disabled && !loading ? .45 : pressed ? .8 : 1,
     }]} >
     {loading && (fraction === null ? <IndeterminateFill color={fill}/> :
       <View pointerEvents="none" style={[styles.fill,{width:`${fraction*100}%`,backgroundColor:fill}]}/>)}
     {loading ? <ActivityIndicator color={color} size="small"/> : icon && <Ionicons name={icon} size={19} color={color}/>}
-    <Text style={[styles.buttonLabel,{color}]}>{title}</Text>
+    <Text style={[styles.buttonLabel,paired&&{fontSize:15,lineHeight:19},{color}]}>{title}</Text>
   </PressMotion>;
 }
 

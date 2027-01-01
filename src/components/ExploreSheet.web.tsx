@@ -1,86 +1,125 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{useLayoutEffect,useRef} from 'react';
-import {ScrollView,ScrollViewProps,View,ViewStyle} from 'react-native';
-import {dragSheet,sheetBounds,sheetSnap,stopHeight,type SheetStop} from '../core/sheetGesture';
-import type {ExploreSheetProps} from './ExploreSheetTypes';
+import React,{useImperativeHandle,useLayoutEffect,useRef} from 'react';
+import {ScrollView,ScrollViewProps,StyleSheet,View,ViewStyle} from 'react-native';
+import {dragSheet,sheetBounds,sheetCanStart,sheetEdgeProgress,sheetReleaseSpeed,
+  sheetSnap,stopHeight,type SheetStop} from '../core/sheetGesture';
+import type {ExploreSheetProps,SheetBodyProps} from './ExploreSheetTypes';
 import {useReducedMotion} from './WebMotion';
+import {usePalette} from './ui';
+import GlassSurface from './GlassSurface';
 
+export function SheetBody({children,pinned}:SheetBodyProps) {
+  return <View style={s.body}>{children}{pinned}</View>;
+}
 export function SheetScroll(props:ScrollViewProps) {
   return <ScrollView {...props} testID="explore-sheet-scroll" style={[props.style,{overscrollBehaviorY:'contain'} as ViewStyle]}/>;
 }
 
 type Drag={id:number;x:number;y:number;at:number;height:number;speed:number;body:boolean;moved:boolean};
 const property='--velunivo-drag-height';
+const edgeProperty='--velunivo-sheet-edge';
+const shadeProperty='--velunivo-sheet-shade';
 
 export default function ExploreSheet(props:ExploreSheetProps) {
-  const {children,style,screen,full,target,disabled,tracking}=props;
+  const {children,screen,full,target,disabled,tracking,frame,minimum,preferred,onSettle,ref}=props;
+  const p=usePalette();
   const surface=useRef<View>(null);
   const current=useRef(props);
+  const request=useRef<(stop:SheetStop)=>void>(onSettle);
+  useImperativeHandle(ref,()=>({snap:stop=>request.current(stop)}),[]);
   const reduced=useReducedMotion();
   useLayoutEffect(()=>{current.current=props;});
   useLayoutEffect(()=>{
     const el=surface.current as unknown as HTMLElement;
-    if(!tracking)el.style.removeProperty(property);
-  },[tracking]);
+    if(!tracking)clearOverride(el);
+  },[tracking,target,props.stop]);
   useLayoutEffect(()=>{
     const el=surface.current as unknown as HTMLElement;
-    let drag:Drag|undefined, compact=0, motion:Animation|undefined, suppress=false;
-    const bounds=()=>sheetBounds(compact||current.current.minimum,current.current.preferred,full);
-    const resize=(h:number)=>el.style.setProperty(property,h+'px');
+    let drag:Drag|undefined, live:number|undefined, animation=0, suppress=false;
+    const bounds=()=>sheetBounds(current.current.minimum,current.current.preferred,full);
+    function resize(h:number) {
+      live=h;
+      const b=bounds();
+      const edge=disabled||current.current.frame.floating?0:sheetEdgeProgress(h,b);
+      el.style.setProperty(property,h+'px');
+      el.style.setProperty(edgeProperty,String(edge));
+      el.style.setProperty(shadeProperty,String(shadeFor(h,b.compact,edge)));
+    }
     function down(e:PointerEvent) {
       if(disabled || e.button!==0 || !e.isPrimary || drag)return;
       suppress=false;
       const rect=el.getBoundingClientRect();
       const p=current.current;
-      const body=e.clientY-rect.top>p.grabHeight;
+      const body=e.clientY-rect.top>p.grabHeight+(p.frame.floating?0:p.frame.top*sheetEdgeProgress(live??p.target,bounds()));
       if(body){
         const scroller=(e.target as Element).closest<HTMLElement>('[data-testid="explore-sheet-scroll"]');
         if(!p.allowPull || !scroller || scroller.scrollTop>1)return;
       }
-      drag={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,height:rect.height,speed:0,body,moved:false};
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,height:live??p.target,speed:0,body,moved:false};
     }
     function move(e:PointerEvent) {
       if(!drag || drag.id!==e.pointerId)return;
       if(e.pointerType==='mouse' && !(e.buttons&1)){blur();return;}
       const dy=e.clientY-drag.y,dx=e.clientX-drag.x;
       if(!drag.moved) {
-        if(Math.abs(dx)>8 && Math.abs(dx)>=Math.abs(dy) || drag.body && dy< -4) {drag=undefined;return;}
-        if(Math.abs(dy)<=7)return;
-        const height=el.getBoundingClientRect().height;
-        if(!motion && current.current.stop===0)compact=height;
-        motion?.cancel();
-        motion=undefined;
+        const intent=sheetCanStart(dx,dy,drag.body);
+        if(intent==='scroll'){drag=undefined;return;}
+        if(intent==='wait')return;
+        cancelAnimationFrame(animation);
         drag.moved=true;
-        drag.height=height;
+        drag.height=live??current.current.target;
         suppress=true;
         el.setPointerCapture?.(e.pointerId);
         current.current.onBegin();
       }
       if(e.cancelable)e.preventDefault();
+      if(!dy)return;
       const elapsed=Math.max(8,e.timeStamp-drag.at);
-      const velocity=Math.max(-2200,Math.min(2200,dy*1000/elapsed));
+      const velocity=sheetReleaseSpeed(dy*1000/elapsed,0);
       drag.speed=drag.speed*velocity<0 || elapsed>100?velocity:.35*drag.speed+.65*velocity;
       drag.height=dragSheet(drag.height,dy,bounds());
       drag.y=e.clientY;
       drag.at=e.timeStamp;
       resize(drag.height);
     }
-    function settle(next:SheetStop,height:number) {
+    function settle(next:SheetStop,height:number,speed=0) {
+      cancelAnimationFrame(animation);
       const to=stopHeight(next,bounds());
-      resize(to);
-      const finish=()=>{motion=undefined;current.current.onSettle(next);};
-      if(reduced || !el.animate || Math.abs(height-to)<1){finish();return;}
-      motion=el.animate([{height:height+'px'},{height:to+'px'}],
-        {duration:235,easing:'cubic-bezier(.22,1,.36,1)'});
-      motion.onfinish=finish;
+      const finish=()=>{
+        resize(to);
+        current.current.onSettle(next);
+        live=undefined;
+        // A reduced-motion release can be batched with the first move. If
+        // React has nothing to commit, the temporary height must still go.
+        if(!current.current.tracking && current.current.target===to)clearOverride(el);
+      };
+      if(reduced || Math.abs(height-to)<1){finish();return;}
+      // Critically damped response. Resume from the displayed value and carry
+      // the release velocity without overshooting into the system bars.
+      const start=performance.now(),delta=height-to,omega=2*Math.PI/.24;
+      const velocity=Math.sign(delta)===Math.sign(speed)?-speed:0;
+      const step=(now:number)=>{
+        const t=Math.max(0,now-start)/1000;
+        const remaining=(delta+(velocity+omega*delta)*t)*Math.exp(-omega*t);
+        if(t>=.29 || Math.abs(remaining)<.5 || delta*remaining<=0){finish();return;}
+        resize(to+remaining);
+        animation=requestAnimationFrame(step);
+      };
+      animation=requestAnimationFrame(step);
     }
+    request.current=next=>{
+      if(disabled||reduced){current.current.onSettle(next);return;}
+      current.current.onBegin();
+      settle(next,live??current.current.target);
+    };
     function up(e:PointerEvent) {
       if(!drag || drag.id!==e.pointerId)return;
       const state=drag;
       drag=undefined;
       if(!state.moved)return;
-      const speed=e.timeStamp-state.at>90?0:state.speed;
-      settle(e.type==='pointerup'?sheetSnap(state.height,speed,current.current.stop,bounds()):current.current.stop,state.height);
+      const speed=e.type==='pointerup'?sheetReleaseSpeed(state.speed,e.timeStamp-state.at):0;
+      const from=current.current.stop;
+      settle(e.type==='pointerup'?sheetSnap(state.height,speed,from,bounds()):from,state.height,speed);
     }
     function guard(e:MouseEvent) {
       if(suppress && e.detail!==0){e.preventDefault();e.stopPropagation();}
@@ -95,9 +134,7 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       drag=undefined;
       if(state?.moved)settle(current.current.stop,state.height);
     }
-    // A fast first movement can leave the grip before crossing the drag
-    // threshold. Follow that pointer outside the panel without stealing taps
-    // or focus from child controls on pointerdown.
+    // A fast first movement can leave the grip before crossing the threshold.
     el.addEventListener('pointerdown',down,true);
     window.addEventListener('pointermove',move,true);
     window.addEventListener('pointerup',up,true);
@@ -106,9 +143,9 @@ export default function ExploreSheet(props:ExploreSheetProps) {
     el.addEventListener('lostpointercapture',lost);
     el.addEventListener('click',guard,true);
     return ()=>{
-      motion?.cancel();
+      cancelAnimationFrame(animation);
       if(drag && el.hasPointerCapture?.(drag.id))el.releasePointerCapture(drag.id);
-      el.style.removeProperty(property);
+      clearOverride(el);
       el.removeEventListener('pointerdown',down,true);
       window.removeEventListener('pointermove',move,true);
       window.removeEventListener('pointerup',up,true);
@@ -117,7 +154,43 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       el.removeEventListener('lostpointercapture',lost);
       el.removeEventListener('click',guard,true);
     };
-  },[screen,full,disabled,reduced]);
-  const height=('var('+property+', '+(target===undefined?'auto':target+'px')+')') as ViewStyle['height'];
-  return <View testID="explore-sheet" ref={surface} style={[style,{height}]}>{children}</View>;
+  },[screen,full,disabled,reduced,frame.floating]);
+
+  // Only compact screens fill the edges. On desktop keep the same map-side
+  // column and corner radius throughout the drag, including at the top.
+  const b=sheetBounds(minimum,preferred,full);
+  const edge=disabled||frame.floating?0:sheetEdgeProgress(target,b);
+  const q='var('+edgeProperty+', '+edge+')';
+  const base='var('+property+', '+target+'px)';
+  const {left,width,screenWidth,top,bottom,insetBottom}=frame;
+  const extra=screenWidth-width;
+  const scaled=(distance:number)=>'calc('+distance+'px * '+q+')';
+  const style={
+    left:'calc('+left+'px * (1 - '+q+'))',
+    width:'calc('+width+'px + '+extra+'px * '+q+')',
+    height:'calc('+base+' + '+(top+bottom+insetBottom)+'px * '+q+')',
+    bottom:'calc('+bottom+'px - '+(bottom+insetBottom)+'px * '+q+')',
+    borderRadius:'calc(26px * (1 - '+q+'))',
+    paddingTop:scaled(top),paddingBottom:scaled(bottom+insetBottom),
+    paddingHorizontal:scaled(extra/2),
+  } as unknown as ViewStyle;
+  const shade={backgroundColor:p.bg,opacity:'var('+shadeProperty+', '+shadeFor(target,b.compact,edge)+')'} as unknown as ViewStyle;
+  return <View testID="explore-sheet" ref={surface} style={[s.surface,style]}>
+    <GlassSurface pointerEvents="none" style={StyleSheet.absoluteFill}/>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill,shade]}/>
+    {children}
+  </View>;
 }
+
+function shadeFor(h:number,compact:number,edge:number){
+  return Math.max(edge,Math.max(0,Math.min(.86,(h-compact)/150)));
+}
+function clearOverride(el:HTMLElement) {
+  el.style.removeProperty(property);
+  el.style.removeProperty(edgeProperty);
+  el.style.removeProperty(shadeProperty);
+}
+const s=StyleSheet.create({
+  surface:{position:'absolute',overflow:'hidden',boxShadow:'0 8px 32px #00000030'},
+  body:{flex:1,minHeight:0,overflow:'hidden'},
+});

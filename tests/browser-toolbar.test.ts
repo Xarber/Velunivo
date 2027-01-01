@@ -1,7 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserToolbar,mapHeaderTop,rideSheetLayout} from '../src/core/adaptiveChrome';
+import {browserSidePanel,browserToolbar,exploreBottomInset,mapHeaderTop,rideSheetLayout} from '../src/core/adaptiveChrome';
+
+test('only roomy browser layouts keep the map alongside a fully expanded floating sheet',()=>{
+  assert.equal(browserSidePanel(402,874),false);
+  assert.equal(browserSidePanel(874,402),false);
+  assert.equal(browserSidePanel(699,920),false);
+  assert.equal(browserSidePanel(700,520),true);
+  assert.equal(browserSidePanel(1024,480),true);
+  assert.equal(browserSidePanel(1440,900),true);
+});
+
+test('Explore counts the system navigation inset once with buttons, gestures or floating tabs',()=>{
+  for(const inset of [0,24,34,48]){
+    const gap=rideSheetLayout(412,784,40,1,false,false,20).bottom;
+    assert.equal(gap+exploreBottomInset(inset,false,false),12);
+    assert.equal(gap+exploreBottomInset(inset,false,true),12+inset);
+    assert.equal(gap+exploreBottomInset(inset,true,false),12+inset);
+    assert.equal(gap+exploreBottomInset(inset,true,true),12+inset);
+  }
+});
 
 test('a narrow browser keeps the normal portrait stack only if it clears the sheet',()=>{
   const headerTop=mapHeaderTop(375,0);
