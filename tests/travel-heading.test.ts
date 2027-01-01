@@ -37,3 +37,34 @@ test('free compass responds immediately on a straight road while navigation wait
  assert.equal(home.next(fix(1),{heading:null,timestamp:base},true,fallback,base+1000).heading,90);
  assert.equal(home.next(fix(2),{heading:0,timestamp:base},false,fallback,base+2000).heading,90);
 });
+
+test('a steady free compass keeps the camera angle when Android stops repeating headings',()=>{
+ const home=new TravelHeadingTracker(true);
+ const unknown={heading:0,source:'Direction unavailable'};
+ const steady=(s:number,angle:number|null,enabled=true)=>home.next(
+  fix(s,0,0),{heading:angle,timestamp:base+s*1000},enabled,unknown,base+s*1000);
+ assert.equal(steady(0,null).heading,0);
+ assert.equal(steady(1,269).heading,269);
+ // A held camera angle is not a new compass observation.
+ assert.deepEqual(steady(5,null),{heading:269,source:unknown.source,travelOverride:false});
+ assert.equal(steady(30,null).heading,269);
+ assert.equal(steady(31,90).heading,90);
+ assert.equal(steady(35,null).heading,90);
+ assert.equal(steady(36,0).heading,0);
+ assert.equal(steady(37,214).heading,214);
+ assert.equal(steady(38,null,false).heading,0);
+ assert.equal(steady(39,null,true).heading,0);
+});
+
+test('an expired compass does not mask a real course or change guided navigation',()=>{
+ const unknown={heading:0,source:'Direction unavailable'};
+ const compass={heading:270,timestamp:base};
+ for (const free of [false,true]) {
+  const tracker=new TravelHeadingTracker(free);
+  tracker.next(fix(0,0,0),compass,true,unknown,base);
+  const silent=tracker.next(fix(4,0,0),compass,true,unknown,base+4000);
+  assert.equal(silent.heading,free?270:0);
+  const moving=tracker.next(fix(5,90,6),compass,true,unknown,base+5000);
+  if(free)assert.deepEqual(moving,{heading:90,source:'GPS direction',travelOverride:false});
+ }
+});

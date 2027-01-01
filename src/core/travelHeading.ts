@@ -49,7 +49,15 @@ export class TravelHeadingTracker {
    }
   }
   const compassValid=enabled&&compass.heading!==null&&Number.isFinite(compass.heading)&&now>=compass.timestamp-1000&&now-compass.timestamp<3000;
-  if(!compassValid){this.mismatchSince=null;this.alignedSince=null;return this.confirm({heading:freshCourse?this.course!:fallback.heading,source:freshCourse?'GPS direction':fallback.source,travelOverride:false},moving,now);}
+  if(!compassValid){
+   this.mismatchSince=null;
+   this.alignedSince=null;
+   // Android suppresses unchanged heading events. A missing bearing uses
+   // zero as a placeholder. Keep the viewport, never refresh the sensor.
+   const holdView=this.freeLook&&enabled&&fallback.source==='Direction unavailable';
+   const heading=freshCourse?this.course!:holdView?(this.displayed?.heading??fallback.heading):fallback.heading;
+   return this.confirm({heading,source:freshCourse?'GPS direction':fallback.source,travelOverride:false},moving,now);
+  }
   const disagreement=freshCourse?Math.abs(headingDelta(compass.heading!,this.course!)):0;
   if(moving&&freshCourse&&disagreement>=40){this.alignedSince=null;this.stoppedSince=null;this.mismatchSince??=now;if(now-this.mismatchSince>=8000&&!this.override){this.override=true;this.compassOffset=headingDelta(compass.heading!,this.course!);}}
   else{
