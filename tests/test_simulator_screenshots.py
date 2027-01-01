@@ -147,6 +147,25 @@ class SimulatorVerificationTests(unittest.TestCase):
                 sim.main(['--family', family, '--explore-sheet'])
                 capture.assert_called_once_with(self.devices(), family, explore_sheet=True)
 
+    def test_interactive_suite_never_uses_or_deletes_template_devices(self):
+        import os
+        environment = {'GITHUB_ACTIONS': 'true', 'VELUNIVO_CAPTURE_USE_TEMPLATE': '1'}
+        def command(*args, **kwargs):
+            return 'test-only-device' if args[2] == 'create' else ''
+        with patch.dict(os.environ, environment), patch.object(sim, 'append_log'), \
+                patch.object(sim, 'boot_and_install') as boot, \
+                patch.object(sim, 'run', side_effect=command) as invocations:
+            result = sim.capture_once(self.devices(), 'ipad', explore_sheet=True)
+            self.assertEqual(result, ['explore-sheet'])
+            boot.assert_called_once_with('test-only-device', 'ipad')
+            self.assertTrue(any(c.args == ('bash', 'scripts/test-explore-sheet-ios.sh', 'test-only-device')
+                                for c in invocations.call_args_list))
+            self.assertEqual(invocations.call_args_list[-1].args, ('xcrun', 'simctl', 'delete', 'test-only-device'))
+            for call in invocations.call_args_list:
+                self.assertNotIn('newer-ipad', call.args)
+                self.assertNotIn('existing-ipad', call.args)
+            self.assertIsNone(sim.ATTEMPT_DEADLINE)
+
     def test_newest_installed_family_and_missing_runtime(self):
         self.assertTrue(sim.select_device(self.devices(), 'ipad')[0].endswith('iOS-27-2'))
         with self.assertRaisesRegex(RuntimeError, 'does not download'):

@@ -35,14 +35,19 @@ final class ExploreSheetUITests: XCTestCase {
             // A clipped introduction must fail the test without preventing
             // the remaining tabs, recorder and directions from being tested.
             continueAfterFailure = true
-            let first = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Compare bicycle and road routes")).firstMatch
-            let advance = app.buttons["Continue"].firstMatch
-            ready(first, "First-run explanation")
-            ready(advance, "First-run action")
-            if first.exists && advance.exists {
-                XCTAssertLessThanOrEqual(first.frame.maxY, advance.frame.minY)
+            let descriptions = ["Compare bicycle and road routes", "Choose your vehicle",
+                                "Follow directions", "Check road signs"]
+            for (index, description) in descriptions.enumerated() {
+                let copy = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", description)).firstMatch
+                let last = index == descriptions.count - 1
+                let advance = app.buttons[last ? "Let’s ride" : "Continue"].firstMatch
+                ready(copy, "First-run explanation \(index + 1)")
+                ready(advance, "First-run action \(index + 1)")
+                capture(index == 0 ? "landscape-tour" : "landscape-tour-\(index + 1)")
+                guard copy.exists, advance.isHittable else { break }
+                XCTAssertLessThanOrEqual(copy.frame.maxY, advance.frame.minY)
+                if !last { advance.tap() }
             }
-            capture("landscape-tour")
             continueAfterFailure = false
             XCUIDevice.shared.orientation = .portrait
             ready(skip, "Close welcome")
@@ -210,6 +215,65 @@ final class ExploreSheetUITests: XCTestCase {
         clear.tap()
         XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
     }
+
+    // The test runner creates a fresh, disposable simulator for this suite.
+    // Reach the built-in sample through the real controls, leaving the
+    // app's storage format and the signed-in user's data out of the test.
+    #if targetEnvironment(simulator)
+    func testTimelineWithSampleMemory() throws {
+        landscape(.landscapeRight)
+        tab("Settings")
+        let version = app.buttons["App version"].firstMatch
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.69))
+        let finish = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.20))
+        func scroll() {
+            start.press(forDuration: 0.1, thenDragTo: finish, withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        for _ in 0..<6 where !version.exists || !version.isHittable { scroll() }
+        ready(version, "App version")
+        version.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        let developer = app.switches["Developer Mode"].firstMatch
+        if !developer.waitForExistence(timeout: 3) || !developer.isHittable { scroll() }
+        ready(developer, "Local developer options")
+        if developer.value as? String != "1" { developer.tap() }
+        app.open(try XCTUnwrap(URL(string: "velunivo://settings/developer-simulation")))
+        let sample = app.switches["Show sample data"].firstMatch
+        ready(sample, "Use local sample data")
+        if sample.value as? String != "1" { sample.tap() }
+        app.open(try XCTUnwrap(URL(string: "velunivo://offline/memories?id=sample-memory-0")))
+        let play = app.buttons["Replay"].firstMatch
+        let seek = app.buttons["Forward 30 seconds"].firstMatch
+        let collapse = app.buttons["Collapse replay"].firstMatch
+        checkColumn(play, "landscape-memory")
+        ready(seek, "Skip forward")
+        seek.tap()
+        let rewind = app.buttons["Back 30 seconds"].firstMatch
+        ready(rewind, "Skip back")
+        XCTAssertTrue(rewind.isEnabled)
+        play.tap()
+        let pause = app.buttons["Pause"].firstMatch
+        ready(pause, "Replay started")
+        ready(collapse, "Collapse the replay panel")
+        collapse.tap()
+        ready(app.buttons["Expand replay"].firstMatch, "Reopen the replay panel")
+        landscape(.landscapeLeft)
+        checkColumn(pause, "landscape-memory-playing")
+        pause.tap()
+        ready(play, "Paused after rotation")
+        app.buttons["Expand replay"].firstMatch.tap()
+        ready(collapse, "Replay controls expanded")
+        let rider = app.staticTexts["Sample · Alex"].firstMatch
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.65))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.24))
+        if !rider.exists || !rider.isHittable {
+            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.25)
+        }
+        ready(rider, "First rider")
+        capture("landscape-memory-riders")
+        app.buttons["Back to Memories"].firstMatch.tap()
+        XCTAssertTrue(play.waitForNonExistence(timeout: 5))
+    }
+    #endif
 
     private func checkColumn(_ element: XCUIElement, _ name: String) {
         ready(element, name)

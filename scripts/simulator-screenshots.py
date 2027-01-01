@@ -376,7 +376,9 @@ def capture_once(devices, family, gallery=False, explore_sheet=False):
     # A shutdown template is not a clean OS image. Its cloned launchd/service
     # state stalled installation on the hosted beta image. Create owned data
     # from the installed runtime instead; never alter a runner template.
-    reuse_template=os.environ.get('VELUNIVO_CAPTURE_USE_TEMPLATE')=='1' and os.environ.get('GITHUB_ACTIONS')=='true' and template.get('udid')
+    # Interactive tests exercise preferences and sample data. They may only
+    # run on a newly created device, even when gallery capture uses a template.
+    reuse_template=not explore_sheet and os.environ.get('VELUNIVO_CAPTURE_USE_TEMPLATE')=='1' and os.environ.get('GITHUB_ACTIONS')=='true' and template.get('udid')
     udid=template['udid'] if reuse_template else run('xcrun', 'simctl', 'create', name, device_type, runtime)
     append_log(family, f'Owned fresh Simulator {udid}; type {device_type}; runtime {runtime}')
     try:
@@ -390,8 +392,11 @@ def capture_once(devices, family, gallery=False, explore_sheet=False):
         if explore_sheet:
             # Run the UI test against the installed release-mode app without
             # the gallery's storage preset, launch URL or JS development server.
-            ATTEMPT_DEADLINE=time.monotonic()+660
-            run('bash', 'scripts/test-explore-sheet-ios.sh', udid, timeout=620)
+            # Allow for test-runner compilation and all seven cold-start
+            # cases. Per-element timeouts still catch an unavailable action.
+            suite_timeout=15*60
+            ATTEMPT_DEADLINE=time.monotonic()+suite_timeout+40
+            run('bash', 'scripts/test-explore-sheet-ios.sh', udid, timeout=suite_timeout)
             append_log(family, f'Explore sheet gestures passed on {template["name"]} {runtime}')
             return ['explore-sheet']
         if family == 'ipad' and not orientation_locked:
