@@ -48,6 +48,60 @@ final class ExploreSheetUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 12), .completed)
     }
 
+    private func tab(_ label: String) {
+        let target = app.tabBars.buttons[label].firstMatch
+        ready(target, "Select " + label)
+        target.tap()
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+    }
+
+    func testLandscapeLibraryVehiclesAndSearch() {
+        landscape(.landscapeRight)
+        tab("Library")
+        let places = app.buttons["Saved Places"].firstMatch
+        ready(places, "Library first row")
+        capture("landscape-library")
+        // The layout is a scrollable list. It must remain scrollable even
+        // when there are no saved rides or offline packs yet.
+        let maps = app.buttons["Downloaded Maps"].firstMatch
+        for _ in 0..<3 where !maps.isHittable { app.swipeUp() }
+        ready(maps, "Library last row")
+        maps.tap()
+        let download = app.buttons["Download a map area"].firstMatch
+        ready(download, "Select an offline area")
+        download.tap()
+        let name = app.textFields["Map name"].firstMatch
+        checkColumn(name, "landscape-download")
+        landscape(.landscapeLeft)
+        checkColumn(name, "landscape-download-reversed")
+        let back = app.buttons["Back to Downloaded Maps"].firstMatch
+        ready(back, "Leave without downloading")
+        back.tap()
+        ready(download, "Returned to maps")
+        tab("Vehicles")
+        let add = app.buttons["Add vehicle"].firstMatch
+        ready(add, "Garage")
+        capture("landscape-vehicles")
+        add.tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        ready(cancel, "Dismiss the vehicle menu")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        capture("landscape-vehicle-menu")
+        cancel.tap()
+        tab("Settings")
+        let search = app.descendants(matching: .any)["Search settings"].firstMatch
+        ready(search, "Settings search")
+        capture("landscape-settings")
+        search.tap()
+        search.typeText("battery")
+        let clear = app.buttons["Clear search"].firstMatch
+        ready(clear, "Clear search with the keyboard open")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        capture("landscape-settings-results")
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+    }
+
     private func checkColumn(_ element: XCUIElement, _ name: String) {
         ready(element, name)
         let bounds = element.frame
@@ -105,12 +159,6 @@ final class ExploreSheetUITests: XCTestCase {
         checkColumn(close, "landscape-planner")
         close.tap()
         checkColumn(record, "landscape-home")
-        for label in ["Library", "Vehicles", "Settings", "Explore"] {
-            let tab = app.tabBars.buttons[label].firstMatch
-            ready(tab, label)
-            tab.tap()
-            capture("landscape-" + label.lowercased())
-        }
         ready(grip, "Explore grip")
         drag(to: 24)
         checkColumn(record, "landscape-expanded")

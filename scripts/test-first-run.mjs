@@ -85,6 +85,17 @@ async function visit(theme, mode) {
           db.close();
         }
       }, changes);
+    // Dismissal and routing intentionally do not block on IndexedDB. Verify
+    // the committed values from a separate transaction before reloading.
+    const expectAcknowledgment = async (releases) => {
+      const deadline = Date.now() + 2500;
+      let actual = await flags();
+      while ((actual[0] !== 'true' || !actual[1].includes(version)) && Date.now() < deadline) {
+        await page.waitForTimeout(40);
+        actual = await flags();
+      }
+      assert.deepEqual(actual, ['true', releases]);
+    };
     if (mode === 'direct') {
       await go('/settings/changelog/' + version);
       await page
@@ -207,7 +218,7 @@ async function visit(theme, mode) {
     await record.waitFor();
     await page.waitForFunction(() => window.geoChecks > 0);
     await mainMap.waitFor();
-    assert.deepEqual(await flags(), ['true', [version]]);
+    await expectAcknowledgment([version]);
     await page.setViewportSize({width: 393, height: 852});
     await go('/');
     await record.waitFor();
@@ -220,7 +231,7 @@ async function visit(theme, mode) {
     assert.deepEqual((await flags())[1], ['2.10.1']);
     await button('Full changelog').click();
     await page.waitForURL('**/settings/changelog/' + version);
-    assert.deepEqual((await flags())[1], ['2.10.1', version]);
+    await expectAcknowledgment(['2.10.1', version]);
     await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, {timeout: 30000});
     await context.setOffline(true);
     await go('/');
