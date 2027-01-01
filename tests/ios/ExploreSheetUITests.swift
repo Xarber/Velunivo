@@ -65,6 +65,33 @@ final class ExploreSheetUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 12), .completed)
     }
 
+    // The automatic recording prompt may appear after the first GPS fix.
+    // Keep this test at the simulator's existing foreground-only permission.
+    private func keepWhileUsing() {
+        #if targetEnvironment(simulator)
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let keep = system.alerts.buttons["Keep Only While Using"].firstMatch
+        if keep.waitForExistence(timeout: 4) {
+            capture("landscape-location-request")
+            keep.tap()
+            XCTAssertTrue(keep.waitForNonExistence(timeout: 5))
+        }
+        #endif
+    }
+
+    private func checkRideReturn(_ label: String, _ controls: XCUIElement, _ name: String) {
+        let settings = app.buttons["Settings"].firstMatch
+        ready(settings, "Settings in ride toolbar")
+        settings.tap()
+        let back = app.buttons[label].firstMatch
+        ready(back, label)
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertTrue(app.frame.contains(back.frame))
+        capture(name + "-settings")
+        back.tap()
+        checkColumn(controls, name + "-return")
+    }
+
     private func tab(_ label: String) {
         // The iPad's floating strip can be exposed outside the tab bar
         // subtree. Look for its visible label, then verify the destination.
@@ -240,6 +267,7 @@ final class ExploreSheetUITests: XCTestCase {
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate { _,_ in startRecording.isEnabled }, object: startRecording)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 15), .completed)
         startRecording.tap()
+        keepWhileUsing()
         let controls = app.buttons["Recording controls"].firstMatch
         checkColumn(controls, "landscape-recording")
         controls.tap()
@@ -248,6 +276,8 @@ final class ExploreSheetUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         ready(controls, "Portrait recording")
         capture("recording-portrait")
+        landscape(.landscapeLeft)
+        checkRideReturn("Back to recording", controls, "landscape-recording")
     }
 
     func testSharedDirections() throws {
@@ -264,6 +294,7 @@ final class ExploreSheetUITests: XCTestCase {
         checkColumn(start, "landscape-route")
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 45.46468, longitude: 9.19011))
         start.tap()
+        keepWhileUsing()
         let ride = app.buttons["Ride controls"].firstMatch
         checkColumn(ride, "landscape-navigation")
         let turn = app.buttons["Show upcoming directions"].firstMatch
@@ -281,5 +312,6 @@ final class ExploreSheetUITests: XCTestCase {
         checkColumn(ride, "landscape-navigation-open")
         landscape(.landscapeRight)
         checkColumn(ride, "landscape-navigation-reversed")
+        checkRideReturn("Back to navigation", ride, "landscape-navigation")
     }
 }
