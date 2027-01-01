@@ -51,6 +51,7 @@ export function useReplayLayout(screen:'ride-replay'|'memory-replay',focused:boo
   const reserved=visibleStop===2?Math.min(target,panel.expandedHeight):target;
   const padding=useMemo(()=>replayMapPadding(width,height,insets,reserved),[width,height,insets,reserved]);
   return {insets,panel,width,onLayout,padding,covered,expanded:controller.expandedPanel,
+    memory:screen==='memory-replay',fontScale:window.fontScale,
     visibleStop,snapSheet,props:{...props,onSettle:settle},setHeaderHeight:controller.setHeaderHeight};
 }
 
@@ -72,6 +73,8 @@ export default function ReplayDock({title,distance,clock,layout,onBack,backLabel
   const p=usePalette();
   const {insets,panel,width,visibleStop,snapSheet,props,expanded,setHeaderHeight}=layout;
   const {compactTimeline:compact,inlineTime}=panel;
+  const backWidth=layout.memory?panel.memoryHeaderWidth:controls&&panel.headerTools?panel.headerWidth:panel.panelWidth;
+  const captionLines=layout.memory&&!compact&&layout.fontScale<=1.15?2:1;
   const open=visibleStop!==0;
   const gutter=compact?8:14;
   const sideClip=expanded?clipWidth:0;
@@ -113,11 +116,11 @@ export default function ReplayDock({title,distance,clock,layout,onBack,backLabel
         </SheetScroll>}
       </SheetBody>
     </ExploreSheet>
-    <View pointerEvents="box-none" style={[s.back,{top:insets.top+12,left:insets.left+12,maxWidth:controls&&panel.headerTools?panel.headerWidth:panel.panelWidth}]}>
+    <View pointerEvents="box-none" style={[s.back,{top:insets.top+12,left:insets.left+12,maxWidth:backWidth}]}>
       <IconButton label={t(backLabel)} icon="chevron-back" onPress={onBack}/>
       <View style={[s.source,compact&&s.shortSource,{backgroundColor:p.card}]}>
         {compact&&<Text translate={false} numberOfLines={1} accessibilityRole="header" style={[s.shortTitle,{color:p.text}]}>{title}</Text>}
-        <Text numberOfLines={1} style={[s.caption,compact&&s.shortCaption,{color:compact?p.muted:p.text}]}
+        <Text numberOfLines={captionLines} style={[s.caption,compact&&s.shortCaption,{color:compact?p.muted:p.text}]}
           translate={compact&&distance?false:undefined}>{compact&&distance?`${t('Replay')} · ${distance}`:'Replay · recorded data'}</Text>
       </View>
       {panel.headerTools&&controls}

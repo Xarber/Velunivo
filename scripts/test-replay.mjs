@@ -272,7 +272,18 @@ try {
   if(!baseline)await replaySheet.getByTestId('explore-sheet-grip').waitFor();
   await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
   await capture('memory');
-  if(!baseline)await assertReachable(button('Back to Memories'));
+  if(!baseline){
+    await assertReachable(button('Back to Memories'));
+    await page.setViewportSize({width:314,height:681});
+    await capture('narrow-memory');
+    const tilt=button('Use 3D tilted map');
+    await assertReachable(tilt);
+    await assertReachable(button('Use satellite map'));
+    const caption=await page.getByText('Replay · recorded data',{exact:true}).last().boundingBox();
+    assert.ok(caption.x+caption.width+20<=(await tilt.boundingBox()).x,'Memory caption clears the map buttons');
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForTimeout(380);
+  }
   await button('Replay').click();
   await button('Pause').waitFor();
   const original=await page.locator('video').elementHandle();

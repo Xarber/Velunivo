@@ -28,6 +28,9 @@ export function replayPanel(width:number,height:number,insets:Insets) {
   // 4 map actions and reserve room on the right for the speed readout.
   const headerTools=landscape&&space>=556&&available<430;
   const headerWidth=headerTools?Math.max(0,space-158):panelWidth;
+  // Memories use the two separate map buttons at the top right. Allow
+  // 96 pt for their glass, 12 pt at both edges and 10 pt between groups.
+  const memoryHeaderWidth=Math.min(panelWidth,Math.max(44,space-130));
   // The middle stop leaves the map tools clear. At full height Back stays
   // in the top row even when the phone sheet fills its surrounding edges.
   const top=insets.top+72,bottom=12;
@@ -38,7 +41,7 @@ export function replayPanel(width:number,height:number,insets:Insets) {
   const compactTimeline=maxHeight<206;
   const inlineTime=maxHeight<300;
   return {side,landscape,margin,panelWidth,top,bottom,maxHeight,expandedHeight,
-    compactTimeline,inlineTime,headerTools,headerWidth,inlineTools:landscape||(!side&&available<580)};
+    compactTimeline,inlineTime,headerTools,headerWidth,memoryHeaderWidth,inlineTools:landscape||(!side&&available<580)};
 }
 
 /** On short displays give one playing clip the space beside the transport.

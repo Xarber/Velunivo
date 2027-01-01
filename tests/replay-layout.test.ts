@@ -38,6 +38,14 @@ test('wide portrait, landscape and desktop replays stay on one side at full heig
   }
 });
 
+test('the Memory header leaves the compact tilt and satellite buttons tappable',()=>{
+  for(const [w,h,left,right] of [[314,681,0,0],[320,568,0,0],[375,666,0,0],[681,314,58,50],[768,980,15,12]]){
+    const panel=replayPanel(w,h,{left,right,top:32,bottom:40});
+    assert.ok(panel.memoryHeaderWidth>=44+10+120);
+    assert.ok(left+12+panel.memoryHeaderWidth+10<=w-right-12-96);
+  }
+});
+
 test('a short screen scrolls clips that would hide the rider list',()=>{
   const frame=(w:number,h:number)=>replayPanel(w,h,{left:0,right:0,top:0,bottom:0});
   assert.ok(replayMediaPlacement(frame(844,341),1,1).width>=78);
