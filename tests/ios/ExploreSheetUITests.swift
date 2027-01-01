@@ -414,9 +414,23 @@ final class ExploreSheetUITests: XCTestCase {
         XCTAssertLessThan(grip.frame.midY, start - 60)
         XCTAssertGreaterThan(grip.frame.midY, display.height * 0.20)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ride weather")).firstMatch.isHittable)
-        drag(to: display.height * 0.09)
+        // Exercise the body in both directions. Pulling only the grabber
+        // would miss a nested list that swallowed the first upward swipe.
+        let middleY = grip.frame.midY
+        let rows = app.descendants(matching: .any)["explore-sheet-scroll"].firstMatch
+        XCTAssertTrue(rows.waitForExistence(timeout: 8))
+        func dragList(by distance: CGFloat) {
+            let from = rows.coordinate(withNormalizedOffset: CGVector(dx: 0.035, dy: 0.5))
+            let finish = from.withOffset(CGVector(dx: 0, dy: distance))
+            from.press(forDuration: 0.1, thenDragTo: finish, withVelocity: .slow, thenHoldForDuration: 0.35)
+        }
+        let travel = middleY - display.height * 0.10
+        dragList(by: -travel)
         check("expanded")
         XCTAssertLessThan(grip.frame.midY, display.height * 0.18)
+        dragList(by: travel)
+        check("body-return")
+        XCTAssertEqual(grip.frame.midY, middleY, accuracy: 3)
         drag(to: start)
         check("restored")
         XCTAssertEqual(grip.frame.midY, start, accuracy: 3)

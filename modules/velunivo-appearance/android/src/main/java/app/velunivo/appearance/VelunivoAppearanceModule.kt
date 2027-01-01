@@ -8,8 +8,12 @@ class VelunivoAppearanceModule: Module() {
  override fun definition() = ModuleDefinition {
   Name("VelunivoAppearance")
   Constant("supportsGripScroll") { true }
+  Constant("supportsPanelScroll") { true }
   View(SheetGripScrollView::class) {
    Events("onGripScroll")
+   Prop("panelScrollEnabled") { view: SheetGripScrollView, enabled: Boolean ->
+    view.panelScrollEnabled = enabled
+   }
   }
   AsyncFunction("setIcon") {theme:String ->
    val aliases=mapOf("default" to "Default","sky" to "Sky","sunset" to "Sunset","forest" to "Forest","dusk" to "Dusk")

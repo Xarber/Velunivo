@@ -456,7 +456,7 @@ export default function Explore() {
       frame={{floating,left:sheetLeft,width:sheetWidth,screenWidth:width,top:sheetTop,
         bottom:keyboardPanel?.bottom??panelBottom,insetBottom:bottomInset}}
       grabHeight={!expandedPanel&&!planner&&!previewing&&panelFooterHeight<summaryLimit?fullHeight:panelHeaderHeight}
-      allowPull={expandedPanel&&!planner}>
+      allowPull={expandedPanel}>
       {planner?<PaletteProvider value={panelP}>
         <PlannerPanel stop={visibleStop} compact={!expandedPanel} onStop={snapSheet} pointCount={plannerPoints.length} busy={busy} actions={plannerActions} available={keyboardPanel?.height??(visibleStop===2?fullHeight:sheetLimit)} editing={!!keyboardPanel} focusedPoint={focusedPoint} close={()=>setPlanner(false)} measure={setPanelHeaderHeight} measureContent={setPlannerContentHeight} dragging={plannerDragging}>
           {plannerContent}

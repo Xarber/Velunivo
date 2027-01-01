@@ -18,7 +18,7 @@ import MotionView from './MotionView';
 import Text from './LocalizedText';
 import {usePalette} from './ui';
 import {SheetGrip,dragSurface} from './SheetGrip';
-import {SheetBody} from './ExploreSheet';
+import {SheetBody,SheetScroll} from './ExploreSheet';
 import type {SheetStop} from '../core/sheetGesture';
 
 export default function PlannerPanel({
@@ -182,17 +182,10 @@ export default function PlannerPanel({
   return (
     <SheetBody pinned={pinned?footer:null} pinnedHeight={pinned?buttons:0}>
       {!scrollHeader && header}
-      <ScrollView
+      <SheetScroll
         {...phoneForm}
         automaticallyAdjustKeyboardInsets={false}
-        onScroll={
-          Platform.OS === 'web'
-            ? undefined
-            : (event) => {
-                offset.current = event.nativeEvent.contentOffset.y;
-              }
-        }
-        scrollEventThrottle={32}
+        offsetRef={offset}
         ref={scroller}
         scrollEnabled={!dragging}
         onContentSizeChange={(_, h) => setFields(h)}
@@ -211,7 +204,7 @@ export default function PlannerPanel({
         )}
         {children}
         {!pinned && footer}
-      </ScrollView>
+      </SheetScroll>
     </SheetBody>
   );
 }

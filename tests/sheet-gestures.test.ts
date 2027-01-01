@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dragSheet,sheetBodyOffsets,sheetBounds,sheetCanStart,sheetCommand,sheetDecision,sheetEdgeProgress,sheetHeaderHeight,sheetPull,sheetReleaseSpeed,sheetSnap,sheetTravelOffset,stopHeight} from '../src/core/sheetGesture';
+import {dragSheet,scrollSheetBy,sheetBodyOffsets,sheetBounds,sheetCanStart,sheetCommand,sheetDecision,sheetEdgeProgress,sheetHeaderHeight,sheetPull,sheetReleaseSpeed,sheetSnap,sheetTravelOffset,stopHeight} from '../src/core/sheetGesture';
 
 test('switching a folded recorder to a taller summary keeps Finish reachable before any drag',()=>{
   const header=sheetHeaderHeight(72,55);
@@ -94,11 +94,42 @@ test('sheet release chooses compact, middle and full using both height and veloc
 });
 
 test('grip and list agree on when a drag belongs to the panel',()=>{
-  assert.equal(sheetCanStart(1,5,false),'wait');
-  assert.equal(sheetCanStart(1,-8,false),'drag');
-  assert.equal(sheetCanStart(1,-8,true),'scroll');
-  assert.equal(sheetCanStart(13,9,true),'scroll');
-  assert.equal(sheetCanStart(1,10,true),'drag');
+  assert.equal(sheetCanStart(1,5),'wait');
+  assert.equal(sheetCanStart(1,-8),'drag');
+  assert.equal(sheetCanStart(8,-8),'scroll');
+  assert.equal(sheetCanStart(13,9),'scroll');
+  assert.equal(sheetCanStart(1,10),'drag');
+});
+
+test('one continuous scroll expands first, reverses in the list and lowers only past its top',()=>{
+  const b=sheetBounds(148,362,545);
+  let state={height:b.middle,offset:0};
+  for(const [dy,height,offset] of [
+    [-120,482,0],[-100,545,37],[-20.5,545,57.5],[21,545,36.5],[62,519.5,0],
+    [-25.5,545,0],[397,148,0],[100,148,0],[-.25,148.25,0],[-420,545,23.25],
+  ]){
+    state=scrollSheetBy(state.height,state.offset,dy,b);
+    assert.deepEqual(state,{height,offset});
+  }
+});
+
+test('the split is independent of sample size, bounces and intermediate stops',()=>{
+  for(const bounds of [sheetBounds(124,330,724),sheetBounds(124,330,348),sheetBounds(200,184,184)]){
+    for(const step of [.5,7,84,301]){
+      let state={height:bounds.compact,offset:-2};
+      const count=Math.ceil(760/step);
+      for(let i=0;i<count;i++)state=scrollSheetBy(state.height,state.offset,-step,bounds);
+      assert.deepEqual(state,{height:bounds.full,offset:count*step-(bounds.full-bounds.compact)});
+      assert.deepEqual(scrollSheetBy(state.height,state.offset,count*step,bounds),{height:bounds.compact,offset:0});
+    }
+  }
+});
+
+test('a restored offset is never discarded when the keyboard changes panel height',()=>{
+  const b=sheetBounds(100,300,450);
+  assert.deepEqual(scrollSheetBy(300,24,-10,b),{height:310,offset:24});
+  assert.deepEqual(scrollSheetBy(300,24,12,b),{height:300,offset:12});
+  assert.deepEqual(scrollSheetBy(300,24,27,b),{height:297,offset:0});
 });
 
 test('flicks can reach the next position without crossing a tall phone and holds lose momentum',()=>{

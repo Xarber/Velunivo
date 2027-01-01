@@ -2,7 +2,7 @@
 // Against a loopback production export. No user cookies or device coordinates.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 
 const {chromium}=createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE||import.meta.url)('playwright');
 const origin=new URL(process.argv[2]||'http://127.0.0.1:8898');
@@ -35,11 +35,11 @@ try {
     await page.waitForTimeout(500);
     const cdp=await context.newCDPSession(page);
     const frame=async()=>{const r=await panel.boundingBox();assert(r);return r;};
-    async function gesture() {
+    async function gesture(point) {
       const handle=await grip.boundingBox();
       assert(handle);
-      const x=Math.round(handle.x+handle.width/2);
-      const y=Math.round(handle.y+handle.height/2);
+      const x=Math.round(point?.x??(handle.x+handle.width/2));
+      const y=Math.round(point?.y??(handle.y+handle.height/2));
       const send=(type,dy=0)=>cdp.send('Input.dispatchTouchEvent',{
         type,touchPoints:type==='touchEnd'?[]:[{x,y:y+dy,id:1}],
       });
@@ -160,40 +160,26 @@ try {
     await page.waitForTimeout(540);
     assert(Math.abs((await frame()).height-wheeled.height)<1,'Title should lower the sheet');
     await body.hover();
-    const overflow=await body.evaluate(el=>el.scrollHeight-el.clientHeight);
-    if(overflow>1){
-      // Compare visible movement with actual browser scrolled content.
-      // The offset of a scrollbar goes the other way.
-      const contentY=()=>body.evaluate(el=>el.firstElementChild.getBoundingClientRect().top);
-      const before=await contentY();
-      await page.mouse.wheel(0,overflow+50);
-      await page.waitForTimeout(540);
-      assert(await body.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop<=1),'Body should scroll to its end');
-      const movement=await contentY()-before;
-      assert(movement<0 && Math.abs((await frame()).height-wheeled.height)<1,'Only the list should move');
-      await page.mouse.wheel(0,75);
-      await page.waitForTimeout(540);
-      const raised=await frame();
-      assert.equal(Math.sign(raised.y-wheeled.y),Math.sign(movement),'List and panel should move the same way');
-      assert(Math.abs(raised.height-side.height)<1,'Fresh scroll at list end should raise the sheet');
-      await title.hover({position:{x:12,y:10}});
-      await page.mouse.wheel(0,-75);
-      await page.waitForTimeout(540);
-      await body.hover();
-    }
-    assert(await body.evaluate(el=>el.scrollTop<=1),'List must be at the top after fitting in full view');
+    const wheelFrame=await frame();
+    // Even when the middle viewport clips the list, expand before scrolling.
+    await page.mouse.wheel(0,22);
+    await page.waitForTimeout(48);
+    assert(Math.abs((await frame()).height-wheelFrame.height-22)<2,'First stroke must lift the panel');
+    assert(await body.evaluate(el=>el.scrollTop<=1),'The list moved before the panel reached full height');
+    await page.waitForTimeout(520);
+    assert(Math.abs((await frame()).height-side.height)<1,'Body should raise the sheet');
+    await title.hover({position:{x:12,y:10}});
     await page.mouse.wheel(0,-75);
     await page.waitForTimeout(540);
-    assert((await frame()).height<wheeled.height-40,'Fresh scroll at the top should lower the sheet');
+    await body.hover();
+    await page.mouse.wheel(0,-75);
+    await page.waitForTimeout(540);
+    assert((await frame()).height<wheeled.height-40,'A top-edge scroll should lower the sheet');
     await record.hover();
     await page.mouse.wheel(0,75);
     await page.waitForTimeout(540);
     assert(Math.abs((await frame()).height-wheeled.height)<1,'Compact summary should raise the sheet');
     await body.hover();
-    if(overflow>1){
-      await page.mouse.wheel(0,overflow+50);
-      await page.waitForTimeout(540);
-    }
     for(let i=0;i<6;i++)await page.mouse.wheel(0,3);
     await page.waitForTimeout(555);
     assert(Math.abs((await frame()).height-side.height)<1,'Two-finger scroll from body should raise the sheet');
@@ -226,6 +212,56 @@ try {
     const after=await footer.boundingBox();
     assert(before && after && Math.abs(before.y-after.y)<2,'Planner footer moved');
     await plannerGesture.end();
+    // The shared five-point route has a long directions list. Its desktop
+    // middle stop is close enough to full to cross both ways in one drag.
+    const fixture=await readFile(new URL('../tests/ios/ExploreSheetUITests.swift',import.meta.url),'utf8');
+    const token=fixture.match(/velunivo:\/\/share\/route\?v=1#([^"]+)/)[1];
+    await page.setViewportSize({width:1366,height:900});
+    await page.goto(new URL('/share/route?v=1#'+token,origin).href,{waitUntil:'domcontentloaded'});
+    await button('Use shared route').click();
+    const start=button('Start ride');
+    await start.waitFor();
+    await page.waitForTimeout(600);
+    const mid=(await frame()).height;
+    await grip.click();
+    await page.waitForTimeout(440);
+    const top=(await frame()).height;
+    await grip.click();
+    await page.waitForTimeout(440);
+    await button('Turn-by-turn directions').click();
+    await page.waitForTimeout(520);
+    const gap=top-mid,sticky=(await start.boundingBox()).y;
+    const region=await body.boundingBox();
+    assert(gap>25&&region&&await body.evaluate(n=>n.scrollHeight-n.clientHeight)>gap+68);
+    const x=region.x+13,y=region.y+region.height*.65;
+    const near=(a,b)=>Math.abs(a-b)<2;
+    const check=async(h,offset)=>{
+      const actual={height:(await frame()).height,offset:await body.evaluate(el=>el.scrollTop)};
+      assert(near(actual.height,h)&&near(actual.offset,offset),JSON.stringify({actual,h,offset}));
+      assert(near((await start.boundingBox()).y,sticky),'Scrolling displaced Start ride');
+    };
+    await check(mid,0);
+    const pass=await gesture({x,y});
+    for(const [travel,height,offset] of [[18,mid+18,0],[gap+60,top,60],[gap+20,top,20],[gap-18,top-18,0],[0,mid,0]]){
+      await pass.move(-travel);
+      await check(height,offset);
+    }
+    await page.waitForTimeout(130);
+    await pass.end();
+    await check(mid,0);
+    if(!touch){
+      await page.mouse.move(x,y);
+      await page.mouse.wheel(0,Math.round(gap)+60);
+      await page.waitForTimeout(510);
+      await check(top,60);
+      await grip.hover();
+      await page.mouse.wheel(0,-20);
+      await page.waitForTimeout(210);
+      await check(top,40);
+      await page.mouse.wheel(0,-60);
+      await page.waitForTimeout(530);
+      await check(mid,0);
+    }
     assert.deepEqual(errors,[]);
     await context.close();
     console.log(touch?'Touch and reduced motion passed':'Mouse and keyboard passed');

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{useImperativeHandle,useLayoutEffect,useRef} from 'react';
-import {ScrollView,ScrollViewProps,StyleSheet,View,ViewStyle} from 'react-native';
-import {dragSheet,sheetBounds,sheetCanStart,sheetEdgeProgress,sheetReleaseSpeed,
+import React,{createContext,useContext,useImperativeHandle,useLayoutEffect,useRef} from 'react';
+import {ScrollView,StyleSheet,View,ViewStyle} from 'react-native';
+import {dragSheet,scrollSheetBy,sheetBounds,sheetCanStart,sheetEdgeProgress,sheetReleaseSpeed,
   sheetSnap,stopHeight,type SheetStop} from '../core/sheetGesture';
-import type {ExploreSheetProps,SheetBodyProps} from './ExploreSheetTypes';
+import type {ExploreSheetProps,SheetBodyProps,SheetScrollProps} from './ExploreSheetTypes';
 import {wheelDistance,wheelIdleMs,wheelStop} from '../core/sheetWheel';
 import {useReducedMotion} from './WebMotion';
 import {usePalette} from './ui';
@@ -12,11 +12,18 @@ import GlassSurface from './GlassSurface';
 export function SheetBody({children,pinned}:SheetBodyProps) {
   return <View style={s.body}>{children}{pinned}</View>;
 }
-export function SheetScroll(props:ScrollViewProps) {
-  return <ScrollView {...props} testID="explore-sheet-scroll" style={[props.style,{overscrollBehaviorY:'contain'} as ViewStyle]}/>;
+const CoordinateScroll=createContext(false);
+export function SheetScroll({offsetRef,...props}:SheetScrollProps) {
+  const coordinated=useContext(CoordinateScroll);
+  return <ScrollView {...props} testID="explore-sheet-scroll"
+    onScroll={offsetRef?e=>{offsetRef.current=e.nativeEvent.contentOffset.y;}:undefined}
+    style={[props.style,{overscrollBehaviorY:'contain',overflowAnchor:'none',
+      touchAction:coordinated?'pan-x pinch-zoom':'auto'} as ViewStyle]}/>;
 }
 
-type Drag={id:number;x:number;y:number;at:number;height:number;speed:number;body:boolean;moved:boolean};
+type Travel={height:number;offset:number;resizing:boolean};
+type Drag=Travel & {id:number;x:number;y:number;at:number;speed:number;body:boolean;moved:boolean};
+const scrollSelector='[data-testid="explore-sheet-scroll"]';
 const property='--velunivo-drag-height';
 const edgeProperty='--velunivo-sheet-edge';
 const shadeProperty='--velunivo-sheet-shade';
@@ -37,8 +44,9 @@ export default function ExploreSheet(props:ExploreSheetProps) {
   useLayoutEffect(()=>{
     const el=surface.current as unknown as HTMLElement;
     let drag:Drag|undefined, live:number|undefined, animation=0, suppress=false;
-    let wheel:{x:number;y:number;start:number;height:number;from:SheetStop}|undefined;
+    let wheel:(Travel & {x:number;y:number;start:number;from:SheetStop})|undefined;
     let wheelTimer=0;
+    let momentum=0,afterMount=0;
     const bounds=()=>sheetBounds(current.current.minimum,current.current.preferred,full);
     function resize(h:number) {
       live=h;
@@ -48,48 +56,102 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       el.style.setProperty(edgeProperty,String(edge));
       el.style.setProperty(shadeProperty,String(shadeFor(h,b.compact,edge)));
     }
-    // Both input methods start on the full measured header or compact
-    // summary. An open list can hand a gesture back at its boundary.
+    const list=()=>el.querySelector<HTMLElement>(scrollSelector);
+    // Keep fractional travel between events. Some browsers round scrollTop
+    // to whole pixels, especially with a high-resolution trackpad.
+    function setOffset(state:Travel,view:HTMLElement){
+      state.offset=Math.min(state.offset,Math.max(0,view.scrollHeight-view.clientHeight));
+      view.scrollTop=state.offset;
+    }
+    function travel(state:Travel,dy:number,includeList:boolean){
+      const b=bounds();
+      const next=includeList?scrollSheetBy(state.height,state.offset,dy,b)
+        :{height:dragSheet(state.height,dy,b),offset:state.offset};
+      if(next.height!==state.height||(!state.resizing&&live!==undefined)){
+        if(!state.resizing){
+          state.resizing=true;
+          cancelAnimationFrame(animation);
+          current.current.onBegin();
+        }
+        state.height=next.height;
+        resize(next.height);
+      }
+      if(next.offset===state.offset)return;
+      state.offset=next.offset;
+      const view=list();
+      if(view)setOffset(state,view);
+      else if(state.offset>0){
+        // A page-sized wheel event can cross both stops in one frame,
+        // before React has mounted the compact panel's list.
+        cancelAnimationFrame(afterMount);
+        afterMount=requestAnimationFrame(()=>{
+          const mounted=list();
+          if(mounted && state===wheel)setOffset(state,mounted);
+        });
+      }
+    }
+    function coast(state:Drag,speed:number){
+      if(reduced||Math.abs(speed)<80)return;
+      let prev=performance.now();
+      const step=(now:number)=>{
+        const view=list();
+        if(!view)return;
+        const dt=Math.max(0,(now-prev)/1000);
+        prev=now;
+        const nextSpeed=speed*Math.exp(-5*dt);
+        state.offset=Math.max(0,state.offset+(nextSpeed-speed)/5);
+        speed=nextSpeed;
+        setOffset(state,view);
+        // Only a deliberate continued pull can lower the sheet.
+        if(Math.abs(speed)>12&&state.offset>0&&state.offset<view.scrollHeight-view.clientHeight)
+          momentum=requestAnimationFrame(step);
+      };
+      momentum=requestAnimationFrame(step);
+    }
+    // The pinned footer remains independent. The header is directly
+    // draggable, while a scroll over either region follows the same order.
     function dragArea(e:MouseEvent) {
       if(!(e.target instanceof Element)||!el.contains(e.target))return null;
       const p=current.current;
       const inset=p.frame.floating?0:p.frame.top*sheetEdgeProgress(live??p.target,bounds());
       if(e.clientY-el.getBoundingClientRect().top<=p.grabHeight+inset)return 'header';
-      return p.allowPull?e.target.closest<HTMLElement>('[data-testid="explore-sheet-scroll"]'):null;
+      return p.allowPull?e.target.closest<HTMLElement>(scrollSelector):null;
     }
     function down(e:PointerEvent) {
+      cancelAnimationFrame(momentum);
       if(disabled || e.button!==0 || !e.isPrimary || drag)return;
       finishWheel();
       suppress=false;
       const area=dragArea(e);
-      if(!area || (area!=='header' && area.scrollTop>1))return;
+      if(!area)return;
+      if(area!=='header'){
+        if(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable=true],[aria-orientation=vertical]'))return;
+        if(e.pointerType==='mouse'&&e.clientX>=area.getBoundingClientRect().left+area.clientWidth)return;
+      }
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,height:live??current.current.target,
-        speed:0,body:area!=='header',moved:false};
+        offset:area==='header'?0:area.scrollTop,resizing:false,speed:0,body:area!=='header',moved:false};
     }
     function move(e:PointerEvent) {
       if(!drag || drag.id!==e.pointerId)return;
       if(e.pointerType==='mouse' && !(e.buttons&1)){blur();return;}
       const dy=e.clientY-drag.y,dx=e.clientX-drag.x;
       if(!drag.moved) {
-        const intent=sheetCanStart(dx,dy,drag.body);
+        const intent=sheetCanStart(dx,dy);
         if(intent==='scroll'){drag=undefined;return;}
         if(intent==='wait')return;
-        cancelAnimationFrame(animation);
         drag.moved=true;
         drag.height=live??current.current.target;
         suppress=true;
         el.setPointerCapture?.(e.pointerId);
-        current.current.onBegin();
       }
       if(e.cancelable)e.preventDefault();
       if(!dy)return;
       const elapsed=Math.max(8,e.timeStamp-drag.at);
       const velocity=sheetReleaseSpeed(dy*1000/elapsed,0);
       drag.speed=drag.speed*velocity<0 || elapsed>100?velocity:.35*drag.speed+.65*velocity;
-      drag.height=dragSheet(drag.height,dy,bounds());
+      travel(drag,dy,drag.body);
       drag.y=e.clientY;
       drag.at=e.timeStamp;
-      resize(drag.height);
     }
     function settle(next:SheetStop,height:number,speed=0) {
       cancelAnimationFrame(animation);
@@ -117,6 +179,7 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       animation=requestAnimationFrame(step);
     }
     request.current=next=>{
+      cancelAnimationFrame(momentum);
       releaseWheel();
       if(disabled||reduced){current.current.onSettle(next);return;}
       current.current.onBegin();
@@ -129,11 +192,10 @@ export default function ExploreSheet(props:ExploreSheetProps) {
     }
     function finishWheel(){
       if(!wheel)return;
-      const {from,start,height}=wheel;
+      const {from,start,height,resizing}=wheel;
       releaseWheel();
-      settle(wheelStop(from,start,height,bounds()),height);
+      if(resizing)settle(wheelStop(from,start,height,bounds()),height);
     }
-    let listWheelUntil=0;
     function scrollSheet(e:WheelEvent){
       if(disabled||drag||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
       const mode=e.deltaMode;
@@ -142,32 +204,20 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       // The moving sheet can leave the pointer behind. Keep ownership of
       // that stroke, then hit-test again if the pointer moves elsewhere.
       if(!wheel||Math.hypot(e.clientX-wheel.x,e.clientY-wheel.y)>12){
-        const area=dragArea(e);
-        if(!area){finishWheel();return;}
-        if(area!=='header'){
-          const remaining=scrollY<0?area.scrollTop:area.scrollHeight-area.clientHeight-area.scrollTop;
-          // A list owns its entire stroke, including momentum at either
-          // edge. The next stroke out of the list can move the sheet.
-          if(remaining>1 || e.timeStamp<listWheelUntil){
-            listWheelUntil=e.timeStamp+wheelIdleMs;
-            finishWheel();
-            return;
-          }
-        }
+        if(!dragArea(e)){finishWheel();return;}
       }
+      cancelAnimationFrame(momentum);
       if(e.cancelable)e.preventDefault();
       e.stopPropagation();
       if(!wheel){
         const height=live??current.current.target;
-        wheel={x:e.clientX,y:e.clientY,start:height,height,from:current.current.stop};
-        cancelAnimationFrame(animation);
-        current.current.onBegin();
+        wheel={x:e.clientX,y:e.clientY,start:height,height,from:current.current.stop,
+          offset:list()?.scrollTop??0,resizing:false};
         window.addEventListener('wheel',scrollSheet,{capture:true,passive:false});
       }
       // The browser reports a change in scroll offset. Visible content moves
-      // the opposite way, and dragSheet expects that on-screen displacement.
-      wheel.height=dragSheet(wheel.height,-scrollY,bounds());
-      resize(wheel.height);
+      // the opposite way. Convert once, before splitting the distance.
+      travel(wheel,-scrollY,true);
       window.clearTimeout(wheelTimer);
       wheelTimer=window.setTimeout(finishWheel,wheelIdleMs);
     }
@@ -178,7 +228,12 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       if(!state.moved)return;
       const speed=e.type==='pointerup'?sheetReleaseSpeed(state.speed,e.timeStamp-state.at):0;
       const from=current.current.stop;
-      settle(e.type==='pointerup'?sheetSnap(state.height,speed,from,bounds()):from,state.height,speed);
+      const b=bounds();
+      if(state.resizing){
+        const next=state.body&&state.height>=b.full?2:e.type==='pointerup'?sheetSnap(state.height,speed,from,b):from;
+        settle(next,state.height,speed);
+      }
+      if(state.body&&state.height>=b.full&&state.offset>0&&e.pointerType==='touch')coast(state,speed);
     }
     function guard(e:MouseEvent) {
       if(suppress && e.detail!==0){e.preventDefault();e.stopPropagation();}
@@ -189,10 +244,11 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       if(e.target===el)up(e);
     }
     function blur() {
+      cancelAnimationFrame(momentum);
       finishWheel();
       const state=drag;
       drag=undefined;
-      if(state?.moved)settle(current.current.stop,state.height);
+      if(state?.resizing)settle(current.current.stop,state.height);
     }
     // A fast first movement can leave the grip before crossing the threshold.
     el.addEventListener('pointerdown',down,true);
@@ -205,6 +261,8 @@ export default function ExploreSheet(props:ExploreSheetProps) {
     el.addEventListener('click',guard,true);
     return ()=>{
       releaseWheel();
+      cancelAnimationFrame(momentum);
+      cancelAnimationFrame(afterMount);
       el.removeEventListener('wheel',scrollSheet,true);
       cancelAnimationFrame(animation);
       if(drag && el.hasPointerCapture?.(drag.id))el.releasePointerCapture(drag.id);
@@ -243,7 +301,7 @@ export default function ExploreSheet(props:ExploreSheetProps) {
   return <View testID="explore-sheet" ref={surface} style={[s.surface,style]}>
     <GlassSurface pointerEvents="none" style={StyleSheet.absoluteFill}/>
     <View pointerEvents="none" style={[StyleSheet.absoluteFill,shade]}/>
-    {children}
+    <CoordinateScroll.Provider value={!disabled&&props.allowPull}>{children}</CoordinateScroll.Provider>
   </View>;
 }
 

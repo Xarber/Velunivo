@@ -60,8 +60,12 @@ public class VelunivoAppearanceModule: Module {
   Name("VelunivoAppearance")
   Events("onMapAction")
   Constant("supportsGripScroll") { true }
+  Constant("supportsPanelScroll") { true }
   View(SheetGripScrollView.self) {
    Events("onGripScroll")
+   Prop("panelScrollEnabled") { (view: SheetGripScrollView, enabled: Bool) in
+    view.panelScrollEnabled = enabled
+   }
   }
   AsyncFunction("setTabsHidden") { (hidden: Bool) in
    guard let tabs = self.tabController(self.activeWindow()?.rootViewController) else { return }
@@ -128,10 +132,11 @@ public class VelunivoAppearanceModule: Module {
  }
 }
 
-// Only pointer scrolling belongs to this view. The enclosing grip still
-// owns taps and the sheet's existing recognizer handles finger drags.
+// Only pointer scrolling belongs to this view. Finger drags stay with
+// the sheet's existing recognizer, including when a field has focus.
 final class SheetGripScrollView: ExpoView, UIGestureRecognizerDelegate {
   let onGripScroll = EventDispatcher()
+  var panelScrollEnabled = true
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -144,7 +149,21 @@ final class SheetGripScrollView: ExpoView, UIGestureRecognizerDelegate {
   }
 
   func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
-    event.type == .scroll
+    panelScrollEnabled && event.type == .scroll && event.modifierFlags.intersection([.command, .control, .alternate, .shift]).isEmpty
+  }
+
+  override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+    let motion = pan.translation(in: window)
+    return abs(motion.y) > abs(motion.x)
+  }
+
+  // A nested list should wait for this scroll-only recognizer. Otherwise
+  // UIKit also moves its content before the panel has reached the top.
+  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                         shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+    guard let list = other.view as? UIScrollView, list.isDescendant(of: self) else { return false }
+    return panelScrollEnabled && other === list.panGestureRecognizer
   }
 
   @objc private func scrollGrip(_ scroll: UIPanGestureRecognizer) {

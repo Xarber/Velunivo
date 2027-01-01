@@ -11,8 +11,10 @@ export const dragSurface=Platform.OS==='web'?{touchAction:'none',userSelect:'non
 
 const nativeName='VelunivoAppearance';
 type GripScrollEvent={nativeEvent:{deltaY:number}};
-const NativeGripScroll=Platform.OS!=='web'&&requireOptionalNativeModule<{supportsGripScroll?:boolean}>(nativeName)?.supportsGripScroll
-  ?requireNativeView<ViewProps&{onGripScroll:(event:GripScrollEvent)=>void}>(nativeName):null;
+const support=Platform.OS==='web'?null:requireOptionalNativeModule<{supportsGripScroll?:boolean;supportsPanelScroll?:boolean}>(nativeName);
+const NativeGripScroll=support?.supportsGripScroll
+  ?requireNativeView<ViewProps&{panelScrollEnabled?:boolean;onGripScroll:(event:GripScrollEvent)=>void}>(nativeName):null;
+export const NativePanelScroll=support?.supportsPanelScroll?NativeGripScroll:null;
 
 export function SheetGrip({stop,onChange,rideControl=false}:{stop:SheetStop;onChange(stop:SheetStop):void;rideControl?:boolean}){
   const p=usePalette();
@@ -38,7 +40,7 @@ export function SheetGrip({stop,onChange,rideControl=false}:{stop:SheetStop;onCh
     onPress={()=>onChange(next)} hitSlop={{top:12,bottom:11}}
     style={({pressed})=>[s.grip,dragSurface,pressed&&{opacity:.7}]}>
     <View pointerEvents="none" style={[s.bar,{backgroundColor:p.muted}]}/>
-    {NativeGripScroll&&<NativeGripScroll style={StyleSheet.absoluteFill} accessible={false} onGripScroll={scrollGrip}/>}
+    {NativeGripScroll&&!NativePanelScroll&&<NativeGripScroll style={StyleSheet.absoluteFill} accessible={false} onGripScroll={scrollGrip}/>}
   </Pressable>;
 }
 const s=StyleSheet.create({

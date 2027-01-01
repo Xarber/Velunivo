@@ -11,12 +11,14 @@ export function wheelDistance(x:number,y:number,mode:number,page:number){
 }
 
 export function wheelStep(from:SheetStop,distance:number):SheetStop{
+  'worklet';
   if(!Number.isFinite(distance)||Math.abs(distance)<8)return from;
   if(distance<0)return from===0?1:2;
   return from===2?1:0;
 }
 
 export function wheelStop(from:SheetStop,start:number,height:number,bounds:SheetBounds):SheetStop{
+  'worklet';
   const step=wheelStep(from,start-height);
   if(step===from)return from;
   if(bounds.middle===bounds.full)return step>from?2:0;

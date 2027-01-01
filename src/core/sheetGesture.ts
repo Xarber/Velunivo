@@ -63,6 +63,16 @@ export function dragSheet(height:number,deltaY:number,{compact,full}:SheetBounds
   // Integrate pointer deltas, so reversing at an edge moves the panel immediately.
   return Math.max(compact,Math.min(full,height-deltaY));
 }
+
+// deltaY is visible movement (up is negative). Spend each point once, even
+// when a single sample crosses the boundary or reverses on the way back.
+// The caller clamps the offset against the list's *new* viewport after layout.
+export function scrollSheetBy(height:number,offset:number,deltaY:number,bounds:SheetBounds) {
+  'worklet';
+  const y=Math.max(0,offset);
+  const toList=deltaY>0 ? Math.min(y,deltaY) : Math.min(0,deltaY+Math.max(0,bounds.full-height));
+  return {height:dragSheet(height,deltaY-toList,bounds),offset:y-toList};
+}
 export function sheetSnap(height:number,velocityY:number,from:SheetStop,bounds:SheetBounds):SheetStop {
   'worklet';
   const {compact,middle,full}=bounds;
@@ -100,8 +110,8 @@ export function sheetReleaseSpeed(speed:number,lastMovementMs:number) {
   return !Number.isFinite(speed)||lastMovementMs>90?0:Math.min(2200,Math.max(-2200,speed));
 }
 
-export function sheetCanStart(dx:number,dy:number,fromList:boolean) {
+export function sheetCanStart(dx:number,dy:number) {
   'worklet';
-  if((Math.abs(dx)>8 && Math.abs(dx)>=Math.abs(dy)) || (fromList && dy < -4))return 'scroll';
+  if(Math.abs(dx)>7 && Math.abs(dx)>=Math.abs(dy))return 'scroll';
   return Math.abs(dy)>7?'drag':'wait';
 }

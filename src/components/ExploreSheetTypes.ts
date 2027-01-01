@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type {ReactNode,Ref} from 'react';
+import type {ReactNode,Ref,RefObject} from 'react';
+import type {ScrollView,ScrollViewProps} from 'react-native';
 import type {SheetStop} from '../core/sheetGesture';
 
 export type SheetHandle={snap(stop:SheetStop):void};
+export type SheetScrollProps=Omit<ScrollViewProps,'onScroll'> & {
+  ref?:Ref<ScrollView>;
+  // The planner uses the last visible offset to restore keyboard position.
+  offsetRef?:RefObject<number>;
+};
 export interface SheetBodyProps {
   children:ReactNode;
   pinned?:ReactNode;
