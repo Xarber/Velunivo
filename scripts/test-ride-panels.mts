@@ -92,11 +92,15 @@ try{
       assert(Math.abs(compact.y+compact.height-full.y-full.height)<2,'bottom edge moved');
       assert.equal(middle.x,full.x);
       for(const [delta,expected] of [[-60,full.height],[60,middle.height]]){
-        await grip.hover();
+        // The entire header accepts the same gestures as the center grip.
+        const handle=await grip.boundingBox();
+        const frame=await box.boundingBox();
+        assert(handle && frame && frame.x+36<handle.x);
+        await page.mouse.move(frame.x+36,handle.y+handle.height/2);
         await page.mouse.wheel(0,delta);
         await settle();
         const after=await box.boundingBox();
-        assert(after && Math.abs(after.height-expected)<2,name+' wheel gesture missed its stop');
+        assert(after && Math.abs(after.height-expected)<2,name+' wheel outside the grip missed its stop');
       }
     }
     async function checkMapCredit(name:string){

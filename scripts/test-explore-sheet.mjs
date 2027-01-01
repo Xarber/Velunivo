@@ -151,6 +151,27 @@ try {
     await page.mouse.wheel(0,120);
     await page.waitForTimeout(510);
     assert(Math.abs((await frame()).height-side.height)<1,'The footer captured a handle gesture');
+    // Test the title, the non-overflowing body and the compact summary.
+    // The title and summary are nowhere near the small grip.
+    const title=panel.getByText('Your ride',{exact:true});
+    const body=panel.getByTestId('explore-sheet-scroll');
+    await title.hover({position:{x:12,y:10}});
+    await page.mouse.wheel(0,75);
+    await page.waitForTimeout(540);
+    assert(Math.abs((await frame()).height-wheeled.height)<1,'Title should lower the sheet');
+    assert(await body.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Expected body with room to spare');
+    await body.hover();
+    await page.mouse.wheel(0,75);
+    await page.waitForTimeout(540);
+    assert((await frame()).height<wheeled.height-40,'Body should lower the sheet when content fits');
+    await record.hover();
+    await page.mouse.wheel(0,-75);
+    await page.waitForTimeout(540);
+    assert(Math.abs((await frame()).height-wheeled.height)<1,'Compact summary should raise the sheet');
+    await body.hover();
+    for(let i=0;i<6;i++)await page.mouse.wheel(0,-3);
+    await page.waitForTimeout(555);
+    assert(Math.abs((await frame()).height-side.height)<1,'Two-finger scroll from body should raise the sheet');
     const lower=await gesture();
     const midway=await lower.move(92);
     assert(Math.abs(midway.width-side.width)<1 && Math.abs(midway.x-side.x)<1,'Desktop panel changed width while dragging');
