@@ -307,6 +307,69 @@ final class ExploreSheetUITests: XCTestCase {
     // Reach the built-in sample through the real controls, leaving the
     // app's storage format and the signed-in user's data out of the test.
     #if targetEnvironment(simulator)
+    // Recorded rides add a native map accessory above the iPhone tab bar.
+    // A calculation of the sheet height alone cannot catch an incorrect
+    // anchor. Compare the rendered player and the system buttons instead.
+    private func checkPortraitPlayer(_ screenshot: String, hasMapAccessory: Bool) {
+        let play = app.buttons["Replay"].firstMatch
+        let folded = app.buttons["Expand replay"].firstMatch
+        ready(folded, "Collapsed replay")
+        capture(screenshot)
+        ready(play, "All playback buttons must stay above the bars")
+        XCTAssertTrue(app.frame.contains(play.frame))
+        if app.frame.width < 700 {
+            let library = app.tabBars.buttons["Library"].firstMatch
+            ready(library, "Library tab")
+            XCTAssertLessThan(play.frame.maxY, library.frame.minY)
+            if hasMapAccessory {
+                let map = app.buttons.matching(NSPredicate(format: "label IN %@",
+                    ["Use 3D tilted map", "Use flat map", "Show full route"])).firstMatch
+                ready(map, "Map toolbar")
+                XCTAssertLessThan(play.frame.maxY, map.frame.minY, "The toolbar must clear the timeline and play row")
+            }
+        }
+    }
+
+    func testRecordedReplayOffset() {
+        app.buttons["Record trip"].firstMatch.tap()
+        let start = app.buttons["Start recording"].firstMatch
+        ready(start, "Recording setup")
+        // Use the ordinary recorder and Library on the disposable device.
+        // Travel far enough to pass the short-ride filter and exercise seek.
+        func fix(_ step: Int) {
+            let point = CLLocationCoordinate2D(latitude: 45.4642 + Double(step) * 0.000048, longitude: 9.1900)
+            let location = CLLocation(coordinate: point, altitude: 125, horizontalAccuracy: 4,
+                                      verticalAccuracy: 5, course: 0, speed: 5, timestamp: Date())
+            XCUIDevice.shared.location = XCUILocation(location: location)
+        }
+        fix(0)
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in start.isEnabled }, object: start)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 15), .completed)
+        start.tap()
+        keepWhileUsing()
+        let finish = app.buttons["Finish recording"].firstMatch
+        ready(finish, "Recorder started")
+        for step in 1...35 {
+            Thread.sleep(forTimeInterval: 1.05)
+            fix(step)
+        }
+        finish.tap()
+        let open = app.buttons["Replay recorded ride"].firstMatch
+        ready(open, "The simulated trip is saved")
+        open.tap()
+        let fold = app.buttons["Collapse replay"].firstMatch
+        ready(fold, "Open recorded ride")
+        let seek = app.buttons["Forward 30 seconds"].firstMatch
+        ready(seek, "Skip while open")
+        capture("recorded-replay-open")
+        fold.tap()
+        checkPortraitPlayer("recorded-replay-folded", hasMapAccessory: true)
+        seek.tap()
+        XCTAssertTrue(app.buttons["Back 30 seconds"].firstMatch.isEnabled)
+        app.buttons["Replay"].firstMatch.tap()
+        ready(app.buttons["Pause"].firstMatch, "Tap Play above the map toolbar")
+    }
+
     func testTimelineWithSampleMemory() throws {
         landscape(.landscapeRight)
         tab("Settings")
@@ -383,6 +446,10 @@ final class ExploreSheetUITests: XCTestCase {
         ready(rider, "First rider")
         ready(play, "Playback is pinned above rider details")
         capture("landscape-memory-riders")
+        XCUIDevice.shared.orientation = .portrait
+        ready(collapse, "Reopen the portrait layout")
+        collapse.tap()
+        checkPortraitPlayer("portrait-memory-folded", hasMapAccessory: false)
         app.buttons["Back to Memories"].firstMatch.tap()
         XCTAssertTrue(play.waitForNonExistence(timeout: 5))
     }

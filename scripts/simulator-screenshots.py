@@ -367,7 +367,7 @@ SHEET_CHECKS = {
     'library': ('testLandscapeLibrary',),
     'editing': ('testLandscapePlaceEditor', 'testLandscapeSearch'),
     'rides': ('testPinnedActions', 'testSharedDirections'),
-    'replay': ('testTimelineWithSampleMemory',),
+    'replay': ('testRecordedReplayOffset', 'testTimelineWithSampleMemory'),
 }
 ALL_SHEET_TESTS = ('testLandscapeVehicles',) + tuple(
     method for group in SHEET_CHECKS.values() for method in group
