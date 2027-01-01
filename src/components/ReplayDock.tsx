@@ -2,7 +2,7 @@
 import React,{useCallback,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,Platform,StyleSheet,View,useWindowDimensions,type LayoutChangeEvent} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {replayPanel,replayMapPadding} from '../core/replayLayout';
+import {replayPanel,replayMapPadding,replayStop} from '../core/replayLayout';
 import {exploreBottomInset} from '../core/adaptiveChrome';
 import {sheetCommand,type SheetStop} from '../core/sheetGesture';
 import type {ReplayClock} from '../services/useReplayClock';
@@ -33,12 +33,11 @@ export function useReplayLayout(screen:'ride-replay'|'memory-replay',focused:boo
   const {onSettle}=controller;
   const settle=useCallback((stop:SheetStop)=>{
     requested.current=null;
-    // The short landscape sheet only has one open position. Return to the
-    // middle stop when rotating back so the route remains visible.
-    onSettle(twoStops&&stop===2?1:stop);
+    onSettle(replayStop(stop,twoStops));
   },[onSettle,twoStops]);
   function snapSheet(next:SheetStop){
-    requested.current=sheetCommand(next,visibleStop,twoStops);
+    // Interpret the command using the positions available at tap time.
+    requested.current=replayStop(sheetCommand(next,visibleStop,twoStops),twoStops);
     move(next);
   }
   useLayoutEffect(()=>{

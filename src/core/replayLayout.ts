@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type {SheetStop} from './sheetGesture';
+
 type Insets={top:number;bottom:number;left:number;right:number};
+
+// A short landscape viewport merges the two open heights. Remember that
+// position as the middle stop so rotation back to portrait reveals the map.
+export function replayStop(stop:SheetStop,twoStops:boolean):SheetStop{
+  return twoStops&&stop===2?1:stop;
+}
 
 // Some recordings begin before the first timestamped fix. Fit the saved
 // geometry in the free viewport until there is a position to follow. A

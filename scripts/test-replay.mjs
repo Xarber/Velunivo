@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Disposable guest profile with a single bookmark and an isolated memory.
+// Disposable guest profile with a scrollable bookmark list and an isolated memory.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir} from 'node:fs/promises';
@@ -212,6 +212,22 @@ try {
   }else await button('Pause').click();
   await button('Forward 30 seconds').click();
   await capture('forward');
+  if(!baseline){
+    await page.setViewportSize({width:1366,height:900});
+    await capture('desktop');
+    const middle=await replaySheet.boundingBox();
+    const handle=replaySheet.getByTestId('explore-sheet-grip');
+    await handle.click();
+    await capture('desktop-expanded');
+    const tall=await replaySheet.boundingBox();
+    assert.ok(tall.height>middle.height+60&&tall.width<=390&&tall.x+tall.width<500,
+      'Expanding on desktop keeps the map beside the controls');
+    await assertReachable(button('Back to recorded rides'));
+    await assertReachable(button('Replay'));
+    await handle.click();
+    await page.waitForTimeout(380);
+    assert.ok(Math.abs((await replaySheet.boundingBox()).height-middle.height)<2,'Restore the floating panel');
+  }
   await page.setViewportSize({width:812,height:375});
   await capture('wide');
   if(!baseline)await assertReachable(button('Back to recorded rides'));

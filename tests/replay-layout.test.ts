@@ -1,7 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {replayCamera,replayMapPadding,replayMediaPlacement,replayPanel} from '../src/core/replayLayout';
-import {scrollSheetBy,sheetBounds} from '../src/core/sheetGesture';
+import {replayCamera,replayMapPadding,replayMediaPlacement,replayPanel,replayStop} from '../src/core/replayLayout';
+import {scrollSheetBy,sheetBounds,sheetCommand,stopHeight} from '../src/core/sheetGesture';
+
+test('a pending landscape expansion survives rotation without filling the phone',()=>{
+  const portrait=sheetBounds(199,301,435);
+  const pending=replayStop(sheetCommand(1,0,true),true);
+  assert.equal(stopHeight(replayStop(pending,false),portrait),301);
+  assert.equal(replayStop(sheetCommand(1,2,true),true),0);
+  assert.equal(replayStop(2,false),2);
+  assert.equal(replayStop(1,false),1);
+});
 
 test('replays keep a visible map at the middle stop and hand off only excess travel to the list',()=>{
   const phone={top:59,left:0,right:0,bottom:96};
