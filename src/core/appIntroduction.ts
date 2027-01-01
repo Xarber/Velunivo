@@ -15,6 +15,9 @@ export const releaseDetails=[
   {icon:'play-circle-outline',title:'Replay',text:'Replays follow matching streets and keep gaps when GPS was interrupted.'},
   {icon:'recording-outline',title:'Record a trip',text:'Drag recording controls just like Explore. Trip time and distance stay in view.'},
   {icon:'download-outline',title:'Downloaded Maps',text:'In landscape, adjust the download options beside the area you select.'},
+  {icon:'phone-landscape-outline',title:'Landscape',text:'Read the tour on smaller screens and scroll forms above the keyboard.'},
+  {icon:'map-outline',title:'Scratch map',text:'Map controls stay clear of system buttons, including in memory replays.'},
+  {icon:'people-outline',title:'Live trip · full route',text:'See the route beside the trip details, in light or dark mode.'},
  ]},
  {version:'2.12.0',items:[
   {icon:'resize-outline',title:'More room to explore',text:'Drag the panel up for a full view or down to see more of the map.'},
