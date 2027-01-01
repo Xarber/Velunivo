@@ -22,7 +22,7 @@ tests.build_configurations.each do |config|
   config.build_settings.merge!(
     'SWIFT_VERSION' => '5.0', 'GENERATE_INFOPLIST_FILE' => 'YES',
     'PRODUCT_BUNDLE_IDENTIFIER' => 'app.velunivo.sheetcheck',
-    'TARGETED_DEVICE_FAMILY' => '1'
+    'TARGETED_DEVICE_FAMILY' => '1,2'
   )
 end
 project.save

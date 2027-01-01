@@ -478,9 +478,9 @@ def main(argv=None):
     devices = json.loads(run('xcrun', 'simctl', 'list', 'devices', 'available', '--json'))['devices']
     if args.family!='ipad': devices=ensure_requested_device(devices)
     if args.explore_sheet:
-        if args.family != 'iphone':
-            parser.error('--explore-sheet requires --family iphone')
-        return capture_once(devices, 'iphone', explore_sheet=True)
+        if not args.family:
+            parser.error('--explore-sheet requires a single --family')
+        return capture_once(devices, args.family, explore_sheet=True)
     for family in ([args.family] if args.family else ['iphone', 'ipad']):
         if args.gallery: capture(devices,family,gallery=True)
         else: capture(devices,family)

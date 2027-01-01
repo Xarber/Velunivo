@@ -15,9 +15,14 @@ on:
         description: 'Existing Build and release run with an ios artifact (overrides tag)'
         required: false
       verify_sheet:
-        description: Test Explore gestures on a fresh iPhone instead of capturing the gallery
+        description: Test landscape tabs, Explore gestures, recording and navigation
         type: boolean
         default: false
+      test_device:
+        description: Devices for interactive checks (gallery captures still use both)
+        type: choice
+        options: [iphone, ipad, both]
+        default: iphone
 permissions:
   contents: read
   actions: read
@@ -28,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        family: ${{ fromJSON(inputs.verify_sheet && '["iphone"]' || '["iphone","ipad"]') }}
+        family: ${{ fromJSON((!inputs.verify_sheet || inputs.test_device == 'both') && '["iphone","ipad"]' || inputs.test_device == 'ipad' && '["ipad"]' || '["iphone"]') }}
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.tag }}

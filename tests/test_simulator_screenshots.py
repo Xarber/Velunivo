@@ -136,6 +136,17 @@ class SimulatorVerificationTests(unittest.TestCase):
             sim.main(['--family', 'ipad'])
             capture.assert_called_once_with(self.devices(), 'ipad')
 
+    def test_interactive_check_uses_only_the_requested_form_factor(self):
+        import json
+        for family in ['iphone', 'ipad']:
+            with self.subTest(family=family), tempfile.TemporaryDirectory() as folder, \
+                    patch.object(sim, 'ARTIFACTS', Path(folder)), \
+                    patch.object(sim, 'run', return_value=json.dumps({'devices': self.devices()})), \
+                    patch.object(sim, 'capture_once') as capture:
+                (Path(folder)/'Velunivo-simulator.app').mkdir()
+                sim.main(['--family', family, '--explore-sheet'])
+                capture.assert_called_once_with(self.devices(), family, explore_sheet=True)
+
     def test_newest_installed_family_and_missing_runtime(self):
         self.assertTrue(sim.select_device(self.devices(), 'ipad')[0].endswith('iOS-27-2'))
         with self.assertRaisesRegex(RuntimeError, 'does not download'):

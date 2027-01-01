@@ -135,10 +135,13 @@ final class ExploreSheetUITests: XCTestCase {
         let clear = app.buttons["Clear search"].firstMatch
         ready(clear, "Clear search with the keyboard open")
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        capture("landscape-settings-results")
+        // The clear button alone cannot tell us whether the input lost
+        // letters during the transition from account details to results.
+        XCTAssertEqual(search.value as? String, "battery")
         if app.keyboards.firstMatch.exists {
             XCTAssertLessThanOrEqual(search.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
         }
-        capture("landscape-settings-results")
         clear.tap()
         XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
     }
