@@ -8,7 +8,7 @@ import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import InfoButton from '../../components/InfoButton';
 import {retainedMapFix, maneuverDistance, arrivalTime , forwardHeading, freshFix, distanceLeft, displaySpeed , displayableFix} from '../../core/rideView';
 import {setRideScreen,getRideScreen} from '../../services/rideLock';
-import {browserSidePanel,browserToolbar,exploreBottomInset,rideSheetLayout} from '../../core/adaptiveChrome';
+import {browserSidePanel,browserToolbar,exploreBottomInset,ridePanelLayout,rideSheetLayout,rideSummaryLimit} from '../../core/adaptiveChrome';
 import {useMapHeaderTop} from '../../services/useMapHeaderTop';
 import VehicleBatteryBadge from '../../components/VehicleBatteryBadge';
 import JoinRequestBanner from '../../components/JoinRequestBanner';
@@ -47,7 +47,7 @@ import {receiveMapLink} from '../../sharing/mapInbox';
 import { router, useLocalSearchParams, useIsFocused } from 'expo-router';
 import screenshotRoute from '../../../scripts/screenshot-route.json';
 import { useNavigationActivity } from '../../services/useNavigationActivity';
-import React, { useCallback, useLayoutEffect, useState, useEffect, useEffectEvent, useMemo, useRef, useSyncExternalStore } from 'react';
+import React, { useLayoutEffect, useState, useEffect, useEffectEvent, useMemo, useRef, useSyncExternalStore } from 'react';
 import {View, ScrollView, Pressable, Modal, Platform, StyleSheet, useWindowDimensions} from 'react-native';
 import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -66,8 +66,8 @@ import MotionView from '../../components/MotionView';
 import SwipeArea from '../../components/SwipeArea';
 import ExploreSheet, {SheetBody,SheetScroll} from '../../components/ExploreSheet';
 import {SheetGrip,dragSurface} from '../../components/SheetGrip';
-import {sheetBounds,sheetCommand,stopHeight,type SheetStop} from '../../core/sheetGesture';
-import type {SheetHandle} from '../../components/ExploreSheetTypes';
+import {useRideSheet,useRideSheetStops} from '../../components/useRideSheet';
+import {RideSheetTitle,SummaryArea} from '../../components/RideSheetParts';
 import NativeTabSafeOverlay, { BottomInsetApplied, usesLiquidGlassTabs } from '../../components/NativeTabSafeOverlay';
 import RouteWarning from '../../components/RouteWarning';
 import ExternalMapsWarning from '../../components/ExternalMapsWarning';
@@ -102,12 +102,6 @@ import { useMotion } from '../../services/useSensors';
 import { estimate, minutes } from '../../core/eta';
 import {remainingStops,RouteStop,reorderPoints} from '../../core/itinerary';
 import { Coord, Fix, Route } from '../../core/types';
-function SummaryArea({limit,children}:{limit?:number;children:React.ReactNode}){
-  // At large text sizes the whole summary may need to scroll. The header
-  // still owns the expand gesture and tap action.
-  return limit===undefined ? <View style={dragSurface}>{children}</View>
-    : <ScrollView style={{maxHeight:limit,flexShrink:1}} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
-}
 function Awake() { useScreenWake(); return null; }
 export default function Explore() {
   const weatherBackdrop=useRef<View>(null);
@@ -115,16 +109,8 @@ export default function Explore() {
   const p = usePalette(), { height, width, fontScale } = useWindowDimensions();
 
   const landscape=width>height;const wide = width >= 700||landscape, insets = useSafeAreaInsets();
-  const [sheetStop,setSheetStop]=useState<SheetStop>(()=>Platform.OS==='web' && wide ? 1:0);
-  const [sheetTracking,setSheetTracking]=useState(false);
-  const sheetRef=useRef<SheetHandle>(null);
-  const beginSheetDrag=useCallback(()=>setSheetTracking(true),[]);
-  const settleSheet=useCallback((stop:SheetStop)=>{
-    setSheetStop(stop);
-    setSheetTracking(false);
-  },[]);
-  const setPanelOpen=useCallback((open:boolean)=>settleSheet(open?1:0),[settleSheet]);
-  const panelOpen=sheetStop!==0;
+  const controller=useRideSheet(Platform.OS==='web' && wide ? 1:0);
+  const {panelOpen,expandedPanel,setPanelOpen,tracking:sheetTracking}=controller;
   const [plannerDragging,setPlannerDragging]=useState(false);
   const labelRequests=useRef(new Map<string,number>());
   function cancelLabel(key:string){labelRequests.current.set(key,(labelRequests.current.get(key)||0)+1);}
@@ -191,7 +177,6 @@ export default function Explore() {
   },[capture,selected,ride]);
 
   useRoutePace(!!selected||!!pendingJourney||planner||busy);
-  const expandedPanel=panelOpen || sheetTracking;
   const previewing=!!selected&&!active&&!busy&&!pendingJourney&&!planner;
   const panelP = p;
   const deferMap = useDeferredHomeMap() && !active && !planner && !pendingJourney && !selected && !picking;
@@ -207,38 +192,39 @@ export default function Explore() {
   const expandedMax=active?(landscape?Math.max(100,controlsHeight-insets.top-100):Math.min(controlsHeight*.6,480)):Math.max(180,controlsHeight-insets.top-112);
   const narrowBrowser=Platform.OS==='web'&&!wide&&!active&&!picking;
   const sheet=rideSheetLayout(width-webLeft-webRight,Math.min(mapHeight,overlayHeight),headerTop,fontScale,landscape,wide,width<380?14:20);
-  const sheetLimit=active?expandedMax:narrowBrowser?Math.min(expandedMax,Math.max(128,controlsHeight-headerTop-134)):Math.min(expandedMax,sheet.limit);
-  const stackActions=!active&&sheet.stack;
+  const overlay=Math.min(mapHeight,overlayHeight);
+  const ridePanel=ridePanelLayout(width,height,overlay,insets,active?'navigation':'home',turnCardHeight);
+  const floating=active?ridePanel.floating:landscape||Platform.OS==='web' && browserSidePanel(width,height);
+  const shortRide=ridePanel.short;
+  const adaptiveColumn=shortRide||active&&floating;
+  const panelBottom=adaptiveColumn?ridePanel.bottom:sheet.bottom;
+  const sheetLeft=adaptiveColumn?ridePanel.left:(width<380?14:20)+webLeft;
+  const sheetWidth=adaptiveColumn?ridePanel.column:sheet.column;
+  const stackActions=!active&&(shortRide?sheetWidth<266||fontScale>1.3:sheet.stack);
   const homePair=!active&&!selected&&!endPoint&&!end.trim();
   const inlinePair=homePair&&!stackActions;
   const bottomInset=exploreBottomInset(insets.bottom,glassTabs,active||vehicleLocked);
-  const overlay=Math.min(mapHeight,overlayHeight);
-  const floating=Platform.OS==='web' && browserSidePanel(width,height);
-  const desktopTop=active?insets.top+32+turnCardHeight:headerTop+64;
   const sheetTop=keyboardPanel ? overlay-keyboardPanel.height-keyboardPanel.bottom :
-    floating && desktopTop+sheet.bottom+260<=overlay ? desktopTop : Math.max(insets.top+6,headerTop);
-  const fullHeight=keyboardPanel?.height??Math.max(100,overlay-sheetTop-sheet.bottom);
+    adaptiveColumn?ridePanel.panelTop:
+    floating && headerTop+64+panelBottom+260<=overlay ? headerTop+64 : Math.max(insets.top+6,headerTop);
+  const fullHeight=keyboardPanel?.height??Math.max(100,overlay-sheetTop-panelBottom);
   const screen=planner?'planner':previewing?'preview':active?'navigation':'home';
   const unavailable=!!keyboardPanel||plannerDragging||busy||!!pendingJourney||!focused||!!picking;
   // Both resting and moving geometry use the actual pinned rows. The
   // compact stop is independent of the scroll view's content and offset.
   const minimum=Math.min(fullHeight,panelHeaderHeight+(planner?0:panelFooterHeight));
-  const summaryLimit=Math.max(54,fullHeight-panelHeaderHeight-60);
-  const preferred=previewing?Math.min(sheetLimit,Math.max(220,controlsHeight*(wide ? .78 : .55)))
+  const summaryLimit=rideSummaryLimit(fullHeight,panelHeaderHeight,panelOpen);
+  const sheetLimit=shortRide?fullHeight:active?expandedMax:narrowBrowser
+    ?Math.min(expandedMax,Math.max(128,controlsHeight-headerTop-134)):Math.min(expandedMax,sheet.limit);
+  const preferred=shortRide?fullHeight:previewing?Math.min(sheetLimit,Math.max(220,controlsHeight*(wide ? .78 : .55)))
     :planner?Math.min(sheetLimit,panelHeaderHeight+(plannerContentHeight||sheetLimit))
     :Math.min(sheetLimit,Math.max(minimum+136,fullHeight*.54));
-  const bounds=sheetBounds(minimum,preferred,fullHeight);
-  const twoStops=bounds.middle===bounds.full;
-  const visibleStop=twoStops&&sheetStop===1?2:sheetStop;
-  const snapSheet=useCallback((next:SheetStop)=>{
-    sheetRef.current?.snap(sheetCommand(next,visibleStop,twoStops));
-  },[visibleStop,twoStops]);
-  const target=keyboardPanel?.height??(!planner&&!active&&(busy||pendingJourney)?minimum:stopHeight(sheetStop,bounds));
+  const {visibleStop,snapSheet,target,props:sheetProps}=useRideSheetStops(controller,{
+    screen,minimum,preferred,full:fullHeight,disabled:unavailable,floating,
+    override:keyboardPanel?.height??(!planner&&!active&&(busy||pendingJourney)?minimum:undefined),
+  });
   const visiblePanelHeight=panelOpen||keyboardPanel?target:undefined;
-  const sheetWidth=wide&&active?(landscape?Math.min(340,width*.42):390):sheet.column;
   const covered=!floating && panelOpen && target===fullHeight && !sheetTracking && !picking && !keyboardPanel;
-  // A new task, keyboard or rotation takes ownership of its own available frame.
-  useLayoutEffect(()=>()=>setSheetTracking(false),[screen,fullHeight,unavailable,floating]);
   const toolbar=narrowBrowser?browserToolbar(headerTop,controlsHeight,visiblePanelHeight??176):undefined;
   const following = follow && !overview && !previewPin && (active || (!selected && !startPoint && !picking));
   const freeLook = !active && focused && following && !covered && navigationOptions.compass;
@@ -260,10 +246,13 @@ export default function Explore() {
   useEffect(() => { if(!active)return;setRideScreen('/');lockVehicle(true);return()=>{if(getRideScreen()==='/')lockVehicle(false);}; }, [active, lockVehicle]);
   const fitPadding = useMemo(() => {
     if (picking) return { top: 100, bottom: 55 + bottomObstruction, left: 24, right: 24 };
-    if(wide&&active)return {top:insets.top+12,bottom:insets.bottom+12,left:Math.min(width*.42,364)+insets.left,right:72+insets.right};
+    if(adaptiveColumn)return {
+      top:insets.top+(active?12:64),bottom:bottomObstruction+(ridePanel.toolsOnMap?58:12),
+      left:ridePanel.mapLeft,right:active?ridePanel.mapRight:insets.right+24,
+    };
     if (wide && !active) return { top: 90, bottom: 45 + bottomObstruction, left: insets.left + sheet.mapLeft, right: insets.right + 60 };
     return { top: active ? 145 : 115, bottom: bottomObstruction + (active ? 205 : Math.min((visiblePanelHeight ?? 176) + 25, controlsHeight * .5)), left: 24, right: 70 };
-  }, [insets.top,insets.bottom,insets.left,insets.right,width,wide,sheet.mapLeft, active, picking, visiblePanelHeight, controlsHeight, bottomObstruction]);
+  }, [insets.top,adaptiveColumn,insets.left,insets.right,ridePanel.mapLeft,ridePanel.mapRight,ridePanel.toolsOnMap,wide,sheet.mapLeft, active, picking, visiblePanelHeight, controlsHeight, bottomObstruction]);
   const followPadding = useMemo(() => ({ ...fitPadding, top: fitPadding.top + (landscape?0:Math.max(0, (mapHeight - fitPadding.top - fitPadding.bottom) * .42)) }), [fitPadding, mapHeight,landscape]);
   const along = active && g && !g.offRoute ? g.along : 0;
   const eta = useMemo(() => selected ? estimate(selected, profile, along) : null, [selected, profile, along]);
@@ -446,11 +435,11 @@ export default function Explore() {
       accessibilityElementsHidden={covered} importantForAccessibility={covered?'no-hide-descendants':'auto'} aria-hidden={covered}>
       <BottomInsetApplied value={bottomInset===0}>
       {deferMap ? <View style={{flex:1,backgroundColor:panelP.bg}}/> : <RideMap tools="toolbar" positionAt={mapFix?.timestamp} positionLabel={mapPosition&&!displayableFix(mapFix,now)?'Last known location · waiting for GPS':undefined} showGhosts bookmarks={active?recorder.record?.bookmarks:undefined} scratchContext={active?'ride':'home'} groupRiders={groupPins} completedMeters={active ? ride.completedMeters : undefined} mapBounds={pickerBounds} routes={picking||previewPin ? [] : visibleRoutes} selected={picking||previewPin ? null : selected} position={mapPosition} follow={following} recordingFollow={freeLook} onPan={() => {pickerTouched.current=true;setFollow(false);mapBrowsing.touch();}} heading={heading} tilted={navigationOptions.tilted} overviewRequest={overviewRequest} overview={overview} onPick={picked} transit={navigationOptions.transit} traffic={navigationOptions.traffic} startPoint={picking?undefined:previewPin || startPoint} endPoint={picking||previewPin ? undefined : endPoint} offlineMap={offlineMap} planningStops={planningStops} fitPadding={fitPadding} followPadding={followPadding} navigating={active} />}
-      {!active && !keyboardPanel && toolbar?.showStatus!==false && (!planner || wide || picking || (visiblePanelHeight??0)<controlsHeight-headerTop-140) && <View pointerEvents="none" style={[s.mapBadge, { backgroundColor: p.card,right:16+webRight,maxWidth:Math.max(120,width-webLeft-webRight-32-(landscape&&!picking?sheet.column+24:0)), top: Math.max(insets.top+12,headerTop+76) }]}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: p.accent }} /><Text style={{ color: p.text, fontSize: 12, fontWeight: '700' }}>{picking ? `Tap your ${picking === 'start' ? 'start location' : 'destination'}` : selected?.source === 'gpx' ? 'GPX · TRACK PREVIEW' : !selected ? live.fix && !displayableFix(live.fix,now) ? 'Last known location · waiting for GPS' : live.status : 'ROUTE COMPARISON'}</Text></View>}
-      {active && <><GlassSurface onLayout={e=>setTurnCardHeight(e.nativeEvent.layout.height)} style={{ position:'absolute',top:insets.top+20,left:24+webLeft,right:wide ? undefined : 24+webRight,width:wide ? landscape?Math.min(340,width*.42):420 : undefined,borderRadius:24 }}><SwipeArea onSwipe={open=>setTurnList(!open)}><Pressable accessibilityRole="button" accessibilityLabel={t("Show upcoming directions")} onPress={()=>setTurnList(true)}><TurnDirection unit={navigationOptions.unit} sign={g?.next?.sign} meters={g?.maneuverMeters} arrived={g?.arrived} text={g?.offRoute ? 'Off route · stop safely to replan' : g?.next?.text || (selected?.source === 'gpx' ? 'GPX track · turns unavailable' : 'Turn instructions unavailable · follow the mapped route')} status={ride.mode === 'simulation' ? 'Simulation · no live GPS' : ride.status} /></Pressable></SwipeArea><RegroupWarning/><JoinRequestBanner/></GlassSurface><View style={{ position: 'absolute', left:landscape?undefined:12+webLeft,right:landscape?12+webRight:undefined,top:landscape?insets.top+12:insets.top+Math.max(156,turnCardHeight+24) }}><SpeedBadges meters={recorder.record?.meters??ride.completedMeters} route={selected} profile={profile} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} now={now} unit={navigationOptions.unit} simulation={ride.mode === 'simulation'} /></View></>}
+      {!active && !keyboardPanel && toolbar?.showStatus!==false && (!planner || wide || picking || (visiblePanelHeight??0)<controlsHeight-headerTop-140) && <View pointerEvents="none" style={[s.mapBadge, { backgroundColor: p.card,right:16+webRight,maxWidth:Math.max(120,width-webLeft-webRight-32-(landscape&&!picking?sheetWidth+24:0)), top:shortRide?insets.top+12:Math.max(insets.top+12,headerTop+76) }]}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: p.accent }} /><Text style={{ color: p.text, fontSize: 12, fontWeight: '700' }}>{picking ? `Tap your ${picking === 'start' ? 'start location' : 'destination'}` : selected?.source === 'gpx' ? 'GPX · TRACK PREVIEW' : !selected ? live.fix && !displayableFix(live.fix,now) ? 'Last known location · waiting for GPS' : live.status : 'ROUTE COMPARISON'}</Text></View>}
+      {active && <><GlassSurface onLayout={e=>setTurnCardHeight(e.nativeEvent.layout.height)} style={{ position:'absolute',top:wide?ridePanel.top:insets.top+20,left:wide?sheetLeft:24+webLeft,right:wide?undefined:24+webRight,width:wide?sheetWidth:undefined,borderRadius:shortRide?20:24 }}><SwipeArea onSwipe={open=>setTurnList(!open)}><Pressable accessibilityRole="button" accessibilityLabel={t("Show upcoming directions")} onPress={()=>setTurnList(true)}><TurnDirection compact={shortRide} unit={navigationOptions.unit} sign={g?.next?.sign} meters={g?.maneuverMeters} arrived={g?.arrived} text={g?.offRoute ? 'Off route · stop safely to replan' : g?.next?.text || (selected?.source === 'gpx' ? 'GPX track · turns unavailable' : 'Turn instructions unavailable · follow the mapped route')} status={ride.mode === 'simulation' ? 'Simulation · no live GPS' : ride.status} /></Pressable></SwipeArea><RegroupWarning/><JoinRequestBanner/></GlassSurface><View style={{ position: 'absolute', left:wide?undefined:12+webLeft,right:wide?12+webRight:undefined,top:wide?ridePanel.top:insets.top+Math.max(156,turnCardHeight+24) }}><SpeedBadges short={shortRide} meters={recorder.record?.meters??ride.completedMeters} route={selected} profile={profile} fix={ride.fix} index={g?.index} offRoute={g?.offRoute} now={now} unit={navigationOptions.unit} simulation={ride.mode === 'simulation'} /></View></>}
 
-      {!active&&!picking&&toolbar?.showStatus!==false&&<View pointerEvents="none" style={{position:'absolute',left:12+webLeft,top:insets.top+(wide?70:126)}}><VehicleBatteryBadge vehicleId={profile.id} now={now}/></View>}
-      <MapControls rowTop={toolbar?.rowTop} onSearch={!active&&!(narrowBrowser&&planner)?openPlanner:undefined} onSettings={active?()=>router.push('/settings'):undefined} top={active?insets.top+(landscape?230:162):Math.max(insets.top+110,headerTop+154)} right={16+webRight} follow={follow} compass={navigationOptions.compass} tilted={navigationOptions.tilted} overview={overview} resume={resumeFollowing} webCompass={!active} toggleCompass={()=>{if(!navigationOptions.compass&&!active)requestWebCompass();updateNavigationOptions({compass:!navigationOptions.compass});}} toggleTilt={()=>updateNavigationOptions({tilted:!navigationOptions.tilted})} onOverview={selected && active?showOverview:undefined} />
+      {!active&&!picking&&toolbar?.showStatus!==false&&<View pointerEvents="none" style={{position:'absolute',left:shortRide?undefined:12+webLeft,right:shortRide?12+webRight:undefined,top:insets.top+(wide?70:126)}}><VehicleBatteryBadge vehicleId={profile.id} now={now}/></View>}
+      <MapControls dockRight={ridePanel.toolsOnMap} rowTop={toolbar?.rowTop} onSearch={!active&&!(narrowBrowser&&planner)?openPlanner:undefined} onSettings={active?()=>router.push('/settings'):undefined} top={active?insets.top+(landscape?230:162):Math.max(insets.top+110,headerTop+154)} right={(shortRide?12:16)+webRight} follow={follow} compass={navigationOptions.compass} tilted={navigationOptions.tilted} overview={overview} resume={resumeFollowing} webCompass={!active} toggleCompass={()=>{if(!navigationOptions.compass&&!active)requestWebCompass();updateNavigationOptions({compass:!navigationOptions.compass});}} toggleTilt={()=>updateNavigationOptions({tilted:!navigationOptions.tilted})} onOverview={selected && active?showOverview:undefined} />
 
       </BottomInsetApplied>
     </BlurTargetView>
@@ -459,16 +448,14 @@ export default function Explore() {
     </View>:<RideWeather fix={live.fix} kind={profile.kind} blurTarget={weatherBackdrop}
       compact={width-webLeft-webRight<148+124*fontScale} miles={navigationOptions.unit==='mi'} now={now}
       covered={covered} focused={focused && ready} top={headerTop} capture={process.env.EXPO_PUBLIC_CAPTURE_FIXTURES==='1' && !!capture}/>)}
-    <NativeTabSafeOverlay bottomInset={bottomInset} onHeight={setOverlayHeight}><GroupCameraPreview active={active} right={12+webRight} bottom={wide?16:(visiblePanelHeight??176)+24}/>
+    <NativeTabSafeOverlay bottomInset={bottomInset} onHeight={setOverlayHeight}><GroupCameraPreview active={active} right={12+webRight} bottom={wide?(ridePanel.toolsOnMap?68:16):(visiblePanelHeight??176)+24}/>
       {previewPin && <View style={{position:'absolute',bottom:195,left:12}}><Button title={t("Back to Where to")} icon="search" onPress={openPlanner} /></View>}
       {picking && <View style={{ position: 'absolute', bottom: 12, left: 12 }}><Button title={t("Cancel map selection")} secondary onPress={() => { setPicking(null); setPlanner(true); }} /></View>}
-    {!picking && <ExploreSheet ref={sheetRef} screen={screen} stop={visibleStop} tracking={sheetTracking}
-      target={target} preferred={preferred} minimum={minimum} full={fullHeight}
-      frame={{floating,left:(width<380?14:20)+webLeft,width:sheetWidth,screenWidth:width,top:sheetTop,
-        bottom:keyboardPanel?.bottom??sheet.bottom,insetBottom:bottomInset}}
+    {!picking && <ExploreSheet {...sheetProps}
+      frame={{floating,left:sheetLeft,width:sheetWidth,screenWidth:width,top:sheetTop,
+        bottom:keyboardPanel?.bottom??panelBottom,insetBottom:bottomInset}}
       grabHeight={!expandedPanel&&!planner&&!previewing&&panelFooterHeight<summaryLimit?fullHeight:panelHeaderHeight}
-      allowPull={expandedPanel&&!planner} disabled={unavailable}
-      onBegin={beginSheetDrag} onSettle={settleSheet}>
+      allowPull={expandedPanel&&!planner}>
       {planner?<PaletteProvider value={panelP}>
         <PlannerPanel stop={visibleStop} compact={!expandedPanel} onStop={snapSheet} pointCount={plannerPoints.length} busy={busy} actions={plannerActions} available={keyboardPanel?.height??(visibleStop===2?fullHeight:sheetLimit)} editing={!!keyboardPanel} focusedPoint={focusedPoint} close={()=>setPlanner(false)} measure={setPanelHeaderHeight} measureContent={setPlannerContentHeight} dragging={plannerDragging}>
           {plannerContent}
@@ -476,16 +463,16 @@ export default function Explore() {
       </PaletteProvider>:<PaletteProvider value={panelP}>
       <SheetBody>
       <View style={dragSurface} onLayout={e=>setPanelHeaderHeight(e.nativeEvent.layout.height)}>
-      <SheetGrip stop={visibleStop} onChange={snapSheet}/>
-      {previewing && selected ? <RouteTabs routes={routes} selected={selected} baseId={normalCandidate()?.id??selected.id}
+      {previewing && selected ? <><SheetGrip stop={visibleStop} onChange={snapSheet}/><RouteTabs short={shortRide} routes={routes} selected={selected} baseId={normalCandidate()?.id??selected.id}
         profile={profile} unit={navigationOptions.unit} disabled={exploring} expanded={panelOpen}
         onSelect={route=>{select(route);void Haptics.selectionAsync();}}
         onBack={()=>{clearRide();setPlanner(true);setPanelOpen(true);}}
-        onToggle={()=>snapSheet(panelOpen?0:1)}/> : <>
-      <View style={{ paddingStart: 16, paddingEnd: 8, paddingBottom: 7, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text accessibilityRole="header" maxFontSizeMultiplier={landscape&&!active?1.6:undefined} style={{ flexShrink:1,color: panelP.text, fontWeight: '700', fontSize: 21,letterSpacing:-.35 }}>{active ? 'Trip' : 'Your ride'}</Text><Pressable accessibilityRole="button" accessibilityLabel={t(panelOpen ? 'Collapse ride controls' : 'Expand ride controls')} onPress={() => snapSheet(panelOpen?0:1)} aria-expanded={panelOpen} accessibilityState={{expanded:panelOpen}} style={{width:44,minHeight:44,alignItems:'center',justifyContent:'center'}}><Ionicons name={panelOpen ? 'chevron-down' : 'chevron-up'} color={panelP.accent} size={22} /></Pressable></View>
-      </>}
+        onToggle={()=>snapSheet(panelOpen?0:1)}/></>
+        : <RideSheetTitle title={active?'Trip':'Your ride'} stop={visibleStop} onChange={snapSheet}
+            short={shortRide} home={landscape&&!active}/>}
       </View>
       {expandedPanel && (active||(!busy&&!pendingJourney)) && <SheetScroll key={previewing ? selected?.id : "ride"} {...phoneForm} keyboardShouldPersistTaps="handled" style={{ flex: 1,minHeight:0 }} contentContainerStyle={previewing ? {paddingHorizontal:20,paddingTop:12,paddingBottom:20,gap:16} : {padding:16,paddingTop:0,gap:14}}>
+      {shortRide&&!previewing&&<VehicleLockControls vehicleId={profile.id}/>}
       {active ? <View style={{gap:14}}>
         <RideControlSummary profile={profile} unit={navigationOptions.unit} energy={energyLabel} heading={headingSource}
           compassStatus={navigationOptions.compass && !compassFresh ? compass.status : undefined} precise={precise}/>
@@ -536,12 +523,12 @@ export default function Explore() {
       {!active && (busy||pendingJourney) ? <View accessibilityLiveRegion="polite" style={{paddingHorizontal:16,paddingTop:12,paddingBottom:16,gap:8}}>
         <Text numberOfLines={2} style={{color:panelP.muted}}>{pendingJourney?.endLabel||end}</Text>
         <Button loading title={t('Finding routes…')} icon="search" onPress={openPlanner}/>
-      </View> : previewing && selected ? <RouteActions ready={ready} exploring={exploring} retrying={retryingExploration}
+      </View> : previewing && selected ? <RouteActions short={shortRide} ready={ready} exploring={exploring} retrying={retryingExploration}
         allowExploration={selected.kind!=='track'} exploration={!!selected.exploration} start={()=>beginRide()} share={shareRoute} explore={retry=>void chooseExploration(retry)}/>
       : <SummaryArea limit={fontScale>1.3||summaryLimit<210||landscape?summaryLimit:undefined}>
-        <View style={{paddingHorizontal:16,paddingTop:12,paddingBottom:16,gap:10}}>
-          <VehicleLockControls vehicleId={profile.id}/>
-          {active && <RideDashboard etaOnly compact simulation={ride.mode === 'simulation'} profile={profile} route={selected}
+        <View style={{paddingHorizontal:16,paddingTop:shortRide?8:12,paddingBottom:shortRide?10:16,gap:shortRide?8:10}}>
+          {!shortRide&&<VehicleLockControls vehicleId={profile.id}/>}
+          {active && <RideDashboard etaOnly compact narrow={shortRide||sheetWidth<320} simulation={ride.mode === 'simulation'} profile={profile} route={selected}
             fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit}/>}
           <View style={{flexDirection:stackActions?'column':'row',alignItems:'stretch',gap:10}}>
             <View style={stackActions?undefined:{flex:inlinePair?1.26:1}}>
@@ -560,7 +547,7 @@ export default function Explore() {
     </PaletteProvider>}</ExploreSheet>}
     </NativeTabSafeOverlay>
     <ActionMenu title={t("Share route")} actions={actions} onClose={()=>setActions(null)} />
-    <Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={turnList && active} presentationStyle="fullScreen" animationType="slide" onRequestClose={()=>setTurnList(false)}><GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><SafeAreaView style={{flex:1,padding:16,backgroundColor:p.bg}}><View style={{flex:1,width:'100%',alignSelf:'center',backgroundColor:p.bg,borderRadius:24,overflow:'hidden'}}><SwipeArea onSwipe={open=>{if(open)setTurnList(false);}}><View style={{padding:16,flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,color:p.text,fontSize:22,fontWeight:'800'}}>Upcoming directions</Text><IconButton label={t("Close directions")} icon="close" onPress={()=>setTurnList(false)} /></View></SwipeArea><ScrollView contentContainerStyle={{padding:10,gap:8}}>{selected?.steps.filter(step=>!g?.next || step.index >= g.next.index).map((step,i)=><View key={`${i}-${step.index}`} style={{backgroundColor:p.card,borderRadius:20}}><TurnDirection unit={navigationOptions.unit} sign={step.sign} text={step.text} meters={Math.max(0,(cumulative(selected.coordinates)[step.index] || 0)-(g?.along || 0))} /></View>)}</ScrollView></View></SafeAreaView></SafeAreaProvider></GestureHandlerRootView></Modal>
+    <Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={turnList && active} presentationStyle="fullScreen" animationType="slide" onRequestClose={()=>setTurnList(false)}><GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><SafeAreaView style={{flex:1,padding:16,backgroundColor:p.bg}}><View style={{flex:1,width:'100%',alignSelf:'center',backgroundColor:p.bg,borderRadius:24,overflow:'hidden'}}><SwipeArea onSwipe={open=>{if(open)setTurnList(false);}}><View style={{padding:16,flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,color:p.text,fontSize:22,fontWeight:'800'}}>Upcoming directions</Text><IconButton label={t("Close directions")} icon="close" onPress={()=>setTurnList(false)} /></View></SwipeArea><ScrollView contentContainerStyle={{padding:10,gap:8}}>{selected?.steps.filter(step=>!g?.next || step.index >= g.next.index).map((step,i)=><View key={`${i}-${step.index}`} style={{backgroundColor:p.card,borderRadius:20}}><TurnDirection compact={shortRide} unit={navigationOptions.unit} sign={step.sign} text={step.text} meters={Math.max(0,(cumulative(selected.coordinates)[step.index] || 0)-(g?.along || 0))} /></View>)}</ScrollView></View></SafeAreaView></SafeAreaProvider></GestureHandlerRootView></Modal>
     {externalJourney && <ExternalMapsWarning journey={externalJourney} beforeRedirect={beforeExternalRedirect} onCancel={() => { setExternalJourney(null); setPlanner(true); }} />}
     <RouteWarning key={warningRoute?.id ?? 'closed'} route={warningRoute} onCancel={() => {reroutePending.current=null;setWarningRoute(null);}} onConfirm={route => {if(reroutePending.current===route){if(!activeRef.current){reroutePending.current=null;setWarningRoute(null);return;}setRoutes([route]);select(route);reroutePending.current=null;setWarningRoute(null);return;} if (route.id === selected?.id) { setWarningRoute(null); beginRide(warningSimulation.current, true); } }} />
 

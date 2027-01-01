@@ -16,7 +16,7 @@ import {cumulative} from '../../core/geo';
 export default function SharedRoute(){
   const {v,start,end,from,to,stops,receipt,'#':hash}=useLocalSearchParams();
   const p=usePalette(),{requestJourney,vehicleLocked,navigationOptions}=useStore();
-  const {height,width}=useWindowDimensions(),wide=width>height && width>=620;
+  const {height,width}=useWindowDimensions(),wide=width>height && width>=510;
   const [unavailable,setUnavailable]=useState(false);
   const fragment=useMemo(()=>Platform.OS==='web'?(hash || (typeof window==='undefined'?'':window.location.hash.slice(1))):
     lookupTrack(receipt),[receipt,hash]);
@@ -34,7 +34,7 @@ export default function SharedRoute(){
         startPoint={journey.start} endPoint={journey.end} planningStops={journey.stops}
         fitPadding={{top:54,left:40,right:48,bottom:40}}/>
     </View>}
-    <ScrollView style={{flexGrow:journey?0:1,maxHeight:wide||!journey?'100%':'62%',width:wide&&journey?'45%':'100%'}}
+    <ScrollView style={{flexGrow:journey?0:1,maxHeight:wide||!journey?'100%':'62%',width:wide&&journey?(width<660?'51%':'45%'):'100%'}}
       contentContainerStyle={[styles.card,{backgroundColor:p.card}]}>
       <Text accessibilityRole="header" style={{color:p.text,fontSize:24,fontWeight:'800'}}>Shared route</Text>
       {journey ? <>

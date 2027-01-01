@@ -90,7 +90,7 @@ export default function ExploreSheet({children,frame,screen,stop,target,full,pre
     cancelAnimation(live);
     live.set(-1);
     return ()=>{nextEpoch();cancelAnimation(live);};
-  },[screen,full,disabled,epoch,moving,scroll,live,nextEpoch]);
+  },[screen,full,disabled,frame.floating,epoch,moving,scroll,live,nextEpoch]);
   useLayoutEffect(()=>{
     if(!tracking){cancelAnimation(live);live.set(-1);}
   },[tracking,live,stop,target]);
@@ -163,10 +163,10 @@ export default function ExploreSheet({children,frame,screen,stop,target,full,pre
       settle(next,velocity);
     }),[disabled,moving,body,scroll,gap,startX,startY,lastY,lastMove,options,live,begin,epoch,settle]);
 
-  const {width,left,screenWidth,top,bottom,insetBottom}=frame;
+  const {width,left,screenWidth,top,bottom,insetBottom,floating}=frame;
   const edge=useDerivedValue(()=>{
     const cfg=options.get();
-    return disabled?0:sheetEdgeProgress(cfg.bounds.full-gap.get(),cfg.bounds);
+    return disabled||floating?0:sheetEdgeProgress(cfg.bounds.full-gap.get(),cfg.bounds);
   });
   const center=(screenWidth-width)/2-left;
   const position=useAnimatedStyle(()=>{
@@ -193,8 +193,8 @@ export default function ExploreSheet({children,frame,screen,stop,target,full,pre
   const travel=full-minimum;
   const link=useMemo(()=>({pan,scroll,gap,viewportInset,travel}),[pan,scroll,gap,viewportInset,travel]);
   return <Pane.Provider value={link}>
-    <Animated.View testID="explore-sheet-edges" pointerEvents={stop===2&&!tracking&&!disabled?'auto':'none'}
-      style={[StyleSheet.absoluteFill,{bottom:-insetBottom,backgroundColor:p.bg},bleed]}/>
+    {!floating && <Animated.View testID="explore-sheet-edges" pointerEvents={stop===2&&!tracking&&!disabled?'auto':'none'}
+      style={[StyleSheet.absoluteFill,{bottom:-insetBottom,backgroundColor:p.bg},bleed]}/>}
     <GestureDetector gesture={pan}>
       <Animated.View testID="explore-sheet" collapsable={false} pointerEvents="box-none"
         style={[s.stage,{left,width,bottom,height:full},position]}>

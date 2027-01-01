@@ -7,10 +7,50 @@ export function exploreBottomInset(safeBottom:number,overlayTabs:boolean,rideAct
   return overlayTabs || rideActive ? safeBottom : 0;
 }
 
-// Keep a usable map alongside a tall floating web panel. Short landscape
-// phones still need the whole window for the expanded list.
+// In portrait a small browser can use the whole window. Always leave the
+// map interactive alongside a landscape sheet, even on a short phone.
 export function browserSidePanel(width:number,height:number) {
-  return width >= 1024 || (width >= 700 && height >= 520);
+  return width>height || width>=700;
+}
+
+// Use the measured area above the tab bar and below any camera cutout.
+// A short phone benefits more from an extra row of scrollable controls
+// than from keeping the map toolbar under the sheet.
+export function ridePanelLayout(width:number,height:number,overlay:number,
+  safe:{left:number;right:number;top:number},kind:'navigation'|'recording'|'home',turnHeight=0){
+  const landscape=width>height;
+  const usable=Math.max(0,width-safe.left-safe.right);
+  const floating=landscape || width>=700;
+  const short=landscape && overlay-safe.top<520;
+  const margin=short?12:width<380?14:20;
+  const room=Math.max(0,usable-2*margin);
+  const barWidth=kind==='navigation'?240:192;
+  const toolsOnMap=short && usable>=barWidth+270;
+  // Leave room for the five native buttons (48 pt each) and a gap to
+  // either side of the toolbar, even in a short split-screen window.
+  const mapMin=toolsOnMap ? barWidth+margin*2 : Math.max(192,usable*.4);
+  const column=floating ? Math.max(0,Math.min(
+    landscape?Math.max(298,Math.min(340,usable*.42)):390,
+    usable-margin-mapMin,room)) : room;
+  const bottom=landscape&&!toolsOnMap ? 62 : 12;
+  const top=safe.top+(short?8:12);
+  const headerBottom=kind==='navigation'?top+turnHeight+12:top+56;
+  // On taller devices both the next turn and the open controls fit.
+  // On short ones the panel can slide over the turn, never over the map.
+  const panelTop=floating && overlay-headerBottom-bottom>=340 ? headerBottom : top;
+  const full=Math.max(0,overlay-panelTop-bottom);
+  const left=safe.left+margin;
+  const mapLeft=left+column+8;
+  const mapRight=safe.right+Math.min(90,Math.max(12,(width-mapLeft-safe.right)*.23));
+  return {floating,short,toolsOnMap,column,left,top,panelTop,bottom,full,mapLeft,mapRight};
+}
+
+// Keep the tap target intact on a short screen. Compact mode has no
+// scrolling details to reserve space for. Longer summaries can scroll.
+export function rideSummaryLimit(full:number,header:number,expanded:boolean){
+  const available=Math.max(0,full-header);
+  const reserve=expanded?Math.min(60,Math.max(0,available-110)):0;
+  return Math.max(0,available-reserve);
 }
 
 // The browser's portrait map uses four 44pt controls with dividers and a

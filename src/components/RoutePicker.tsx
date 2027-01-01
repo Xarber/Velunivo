@@ -14,15 +14,15 @@ import {useReducedMotion} from './WebMotion';
 
 type Unit = 'km' | 'mi';
 
-export function RouteTabs({routes, selected, baseId, profile, unit, disabled, onSelect, onBack, onToggle, expanded}: {
+export function RouteTabs({routes, selected, baseId, profile, unit, disabled, onSelect, onBack, onToggle, expanded, short}: {
   routes: Route[]; selected: Route; baseId: string; profile: Profile; unit: Unit; disabled: boolean;
-  onSelect(route: Route): void; onBack(): void; onToggle?: () => void; expanded: boolean;
+  onSelect(route: Route): void; onBack(): void; onToggle?: () => void; expanded: boolean; short?:boolean;
 }) {
   const p = usePalette();
   const reduced = useReducedMotion();
   const choices = routes.some(route => route.id === baseId) ? routes : [selected];
   const index = Math.max(0, choices.findIndex(route => route.id === baseId));
-  return <View style={s.header}>
+  return <View style={[s.header,short&&{paddingHorizontal:6,paddingTop:0,paddingBottom:5}]}>
     <Pressable accessibilityRole="button" accessibilityLabel={t('Clear ride & start new')} onPress={onBack}
       style={({pressed})=>[s.control, {opacity: pressed ? .55 : 1}]}>
       <Ionicons name="arrow-back" size={23} color={p.accent}/>
@@ -41,7 +41,7 @@ export function RouteTabs({routes, selected, baseId, profile, unit, disabled, on
           return <Pressable key={route.id} accessibilityRole="tab" aria-selected={chosen} accessibilityState={{selected:chosen,disabled}}
             accessibilityLabel={`${t(route.name)}, ${time}, ${distance}`} disabled={disabled}
             onPress={()=>{if(!chosen)onSelect(route);}}
-            style={({pressed})=>[s.tab,{opacity:pressed || (disabled && !chosen) ? .55 : 1}]}>
+            style={({pressed})=>[s.tab,short&&{minHeight:44,paddingVertical:2,gap:4},{opacity:pressed || (disabled && !chosen) ? .55 : 1}]}>
             <Ionicons name={route.kind==='bike'?'bicycle':route.kind==='car'?'car-outline':'trail-sign-outline'} size={21} color={color} accessible={false}/>
             <View style={{flexShrink:1}}>
               <Text numberOfLines={1} adjustsFontSizeToFit style={[s.time,{color}]}>{time}</Text>
@@ -77,12 +77,13 @@ export function RouteDirections({steps, unit}: {steps:Route['steps']; unit:Unit}
   </View>;
 }
 
-export function RouteActions({ready,exploring,retrying,exploration,start,share,explore,allowExploration=true}: {
+export function RouteActions({ready,exploring,retrying,exploration,start,share,explore,allowExploration=true,short}: {
+  short?:boolean;
   ready:boolean; exploring:boolean; retrying:boolean; exploration:boolean; allowExploration?:boolean;
   start():void; share():void; explore(retry?:boolean):void;
 }) {
   const p=usePalette();
-  return <View style={[s.actions,{borderTopColor:p.line}]}>
+  return <View style={[s.actions,{borderTopColor:p.line},short&&{paddingHorizontal:10,paddingTop:9,paddingBottom:10,gap:6}]}>
     <View style={{flex:1}}><Button title={t('Start ride')} icon="navigate" disabled={!ready||exploring} onPress={start}/></View>
     <IconButton label={t('Share route')} icon="share-outline" disabled={exploring} onPress={share}/>
     {allowExploration && <Pressable accessibilityRole="button" accessibilityLabel={t('Exploration route')}

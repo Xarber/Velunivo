@@ -1,15 +1,64 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserSidePanel,browserToolbar,exploreBottomInset,mapHeaderTop,rideSheetLayout} from '../src/core/adaptiveChrome';
+import {browserSidePanel,browserToolbar,exploreBottomInset,mapHeaderTop,rideSheetLayout,ridePanelLayout,rideSummaryLimit} from '../src/core/adaptiveChrome';
 
-test('only roomy browser layouts keep the map alongside a fully expanded floating sheet',()=>{
+test('landscape and roomier portrait browsers keep an interactive map alongside the sheet',()=>{
   assert.equal(browserSidePanel(402,874),false);
-  assert.equal(browserSidePanel(874,402),false);
+  assert.equal(browserSidePanel(874,402),true);
   assert.equal(browserSidePanel(699,920),false);
   assert.equal(browserSidePanel(700,520),true);
   assert.equal(browserSidePanel(1024,480),true);
   assert.equal(browserSidePanel(1440,900),true);
+});
+
+test('a short landscape phone leaves the right side for riding, with room for the map toolbar',()=>{
+  for(const [width,height,overlay,left,right,top] of [
+    [480,320,260,0,0,20], [568,320,263,0,48,24], [667,375,341,0,0,0],
+    [812,375,354,44,44,0], [874,402,381,59,59,0], [891,411,355,0,48,24],
+    [1024,480,451,16,16,12],
+  ]){
+    for(const kind of ['home','recording','navigation'] as const){
+      const layout=ridePanelLayout(width,height,overlay,{left,right,top},kind,114);
+      assert(layout.floating && layout.short);
+      assert(layout.left>left && layout.panelTop>top);
+      assert(layout.column>=235);
+      assert(layout.mapLeft>layout.left+layout.column);
+      assert(width-layout.mapLeft-layout.mapRight>=135);
+      assert(layout.full>145);
+      assert.equal(layout.full+layout.bottom+layout.panelTop,overlay);
+      if(layout.toolsOnMap){
+        const toolbarWidth=kind==='navigation'?240:192;
+        assert(layout.left+layout.column+12+toolbarWidth+12<=width-right);
+        assert.equal(layout.bottom,12);
+      }else assert(layout.bottom>=60);
+    }
+  }
+});
+
+test('larger screens can keep the next turn above the sheet, while portrait phones expand to both edges',()=>{
+  const insets={top:24,left:0,right:0};
+  for(const kind of ['recording','navigation'] as const){
+    for(const [w,h] of [[1024,768],[820,1180],[1366,840]]){
+      const layout=ridePanelLayout(w,h,h-34,insets,kind,120);
+      assert(layout.floating&&!layout.short);
+      assert(layout.column<=390);
+      assert(layout.panelTop>=(kind==='navigation'?layout.top+120:layout.top));
+      assert(layout.full>=400);
+    }
+    const phone=ridePanelLayout(390,844,810,{...insets,top:58},kind);
+    assert(!phone.floating&&!phone.short);
+    assert.equal(phone.left*2+phone.column,390);
+    assert.equal(phone.bottom,12);
+  }
+});
+
+test('short summaries keep an expansion target, then reserve space for scrolling',()=>{
+  assert.equal(rideSummaryLimit(320,60,false),260);
+  assert.equal(rideSummaryLimit(320,60,true),200);
+  assert.equal(rideSummaryLimit(193,60,true),110);
+  assert.equal(rideSummaryLimit(136,60,true),76);
+  assert.equal(rideSummaryLimit(15,27,true),0);
 });
 
 test('Explore counts the system navigation inset once with buttons, gestures or floating tabs',()=>{
