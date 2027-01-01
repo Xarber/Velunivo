@@ -1,7 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserSidePanel,browserToolbar,exploreBottomInset,mapHeaderTop,rideSheetLayout,ridePanelLayout,rideSummaryLimit} from '../src/core/adaptiveChrome';
+import {browserSidePanel,browserToolbar,exploreBottomInset,mapHeaderTop,rideSheetLayout,ridePanelLayout,rideSummaryLimit,welcomeLayout} from '../src/core/adaptiveChrome';
+
+test('landscape tour makes room for text and scrolling actions on the smallest screens',()=>{
+  const phone={left:0,right:48,top:24,bottom:0};
+  assert.deepEqual(welcomeLayout(568,320,1,phone),
+    {wide:true,compact:true,stackActions:false,scrollActions:false,textFirst:false});
+  assert(welcomeLayout(844,390,1.9,{...phone,left:59}).wide);
+  const zoom=welcomeLayout(568,320,2,phone);
+  assert(!zoom.wide && zoom.stackActions && zoom.textFirst && zoom.scrollActions);
+  assert(welcomeLayout(455,285,1,{...phone,bottom:12}).scrollActions);
+  const portrait=welcomeLayout(390,844,1,{...phone,right:0});
+  assert(!portrait.wide&&!portrait.compact&&!portrait.textFirst&&!portrait.scrollActions);
+  const desktop=welcomeLayout(1440,900,1,phone);
+  assert(desktop.wide&&!desktop.compact);
+});
 
 test('landscape and roomier portrait browsers keep an interactive map alongside the sheet',()=>{
   assert.equal(browserSidePanel(402,874),false);

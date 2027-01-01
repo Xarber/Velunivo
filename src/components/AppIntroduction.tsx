@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {router, useGlobalSearchParams, usePathname} from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {APP_VERSION} from '../core/appVersion';
+import {welcomeLayout} from '../core/adaptiveChrome';
 import {welcomePages, releaseHighlights, initialIntroduction} from '../core/appIntroduction';
 import {acknowledgeIntroduction, announcementItems, type IntroductionKind} from '../core/firstRun';
 import {deferHomeMap} from '../core/firstRun';
@@ -46,8 +47,8 @@ function Welcome({dismiss}: {dismiss: () => void}) {
   const p = usePalette();
   const [page, setPage] = useState(0);
   const {width, height, fontScale, scale} = useWindowDimensions();
-  const wide = width >= 640 && width > height && fontScale < 1.6;
-  const compact = height < 510;
+  const insets = useSafeAreaInsets();
+  const {wide, compact, textFirst, stackActions, scrollActions} = welcomeLayout(width, height, fontScale, insets);
   const step = welcomePages[page];
   const final = page === welcomePages.length - 1;
   const progress = t('Step {step} of {total}')
@@ -78,13 +79,13 @@ function Welcome({dismiss}: {dismiss: () => void}) {
           />
         ))}
       </View>
-      <View style={{flexDirection: width / fontScale < 285 ? 'column' : 'row', gap: 10}}>
+      <View style={{flexDirection: stackActions ? 'column' : 'row', gap: 10}}>
         {page > 0 && (
-          <View style={width / fontScale < 285 ? undefined : {flexShrink: 1, maxWidth: '45%'}}>
+          <View style={stackActions ? undefined : {flexShrink: 1, maxWidth: '45%'}}>
             <Button secondary title="Back" icon="chevron-back" onPress={() => setPage(page - 1)} />
           </View>
         )}
-        <View style={width / fontScale < 285 ? undefined : {flex: 1}}>
+        <View style={stackActions ? undefined : {flex: 1}}>
           <Button
             title={final ? 'Let’s ride' : 'Continue'}
             icon="arrow-forward-outline"
@@ -94,7 +95,7 @@ function Welcome({dismiss}: {dismiss: () => void}) {
       </View>
     </View>
   );
-  const inline = height < 310 || fontScale > 1.7 || (width / fontScale < 285 && compact);
+  const preview = <TourDevice page={page} sideBySide={wide} />;
   return (
     <View
       style={{
@@ -153,7 +154,7 @@ function Welcome({dismiss}: {dismiss: () => void}) {
             gap: compact ? 16 : 22,
           }}
         >
-          <TourDevice page={page} sideBySide={wide} />
+          {!textFirst && preview}
           <View
             style={{
               alignItems: wide ? 'flex-start' : 'center',
@@ -161,18 +162,20 @@ function Welcome({dismiss}: {dismiss: () => void}) {
               ...(wide ? {flex: 1} : {width: '100%'}),
             }}
           >
-            <Ionicons name={step.icon} color={p.accent} size={compact ? 22 : 28} />
-            <Text
-              key={Platform.OS === 'android' ? `heading-${scale}-${fontScale}` : 'heading'}
-              accessibilityRole="header"
-              style={[
-                styles.title,
-                {alignSelf: 'stretch'},
-                {textAlign: wide ? 'left' : 'center', fontSize: compact ? 23 : 27, color: p.text},
-              ]}
-            >
-              {step.title}
-            </Text>
+            <View style={{flexDirection:compact && wide ? 'row' : 'column',gap:compact ? 8 : 12,
+              alignItems:wide && !compact ? 'flex-start' : 'center',alignSelf:'stretch'}}>
+              <Ionicons name={step.icon} color={p.accent} size={compact ? 22 : 28} />
+              <Text
+                key={Platform.OS === 'android' ? `heading-${scale}-${fontScale}` : 'heading'}
+                accessibilityRole="header"
+                style={[
+                  styles.title,
+                  {flexShrink:1, textAlign: wide ? 'left' : 'center', fontSize: compact ? 23 : 27, color: p.text},
+                ]}
+              >
+                {step.title}
+              </Text>
+            </View>
             <Text
               style={{
                 color: p.muted,
@@ -185,10 +188,11 @@ function Welcome({dismiss}: {dismiss: () => void}) {
               {step.text}
             </Text>
           </View>
+          {textFirst && preview}
         </MotionView>
-        {inline && actions}
+        {scrollActions && actions}
       </ScrollView>
-      {!inline && actions}
+      {!scrollActions && actions}
     </View>
   );
 }

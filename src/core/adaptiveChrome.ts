@@ -13,6 +13,23 @@ export function browserSidePanel(width:number,height:number) {
   return width>height || width>=700;
 }
 
+// Keep the first sentence visible before a user advances the tour. A narrow
+// split window or larger text can leave too little room for a second column.
+export function welcomeLayout(width:number,height:number,fontScale:number,insets:{
+  top:number;bottom:number;left:number;right:number;
+}){
+  const usableWidth=width-insets.left-insets.right;
+  const usableHeight=height-insets.top-insets.bottom;
+  const compact=height<510;
+  const wide=width>height && usableWidth>=420 && usableWidth/fontScale>=310;
+  const stackActions=usableWidth/fontScale<285;
+  return {
+    compact,wide,stackActions,
+    textFirst:!wide && (compact||fontScale>=1.6),
+    scrollActions:usableHeight<260||fontScale>1.7||(stackActions&&compact),
+  };
+}
+
 // Use the measured area above the tab bar and below any camera cutout.
 // A short phone benefits more from an extra row of scrollable controls
 // than from keeping the map toolbar under the sheet.

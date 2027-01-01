@@ -1,5 +1,7 @@
 # Launch and first use
 
+The welcome tour uses the modal's safe dimensions. On a landscape phone the preview sits beside the explanation, including on 568 × 320 displays. If enlarged text or a narrow window prevents that arrangement, the short view puts the explanation first. Shorter windows can scroll the buttons into view. The shared geometry is in `welcomeLayout` in `src/core/adaptiveChrome.ts`. Check all four pages with `scripts/test-first-run.mjs`.
+
 Velunivo starts the headless background handlers from `index.js`. Interface code must not delay background ride recovery, change Bluetooth reconnect policy or request permissions when the user has only opened the public website.
 
 ## Local state

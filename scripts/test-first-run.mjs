@@ -183,8 +183,23 @@ async function visit(theme, mode) {
       frame && back && top && frame.y >= top.y + top.height && frame.y + frame.height <= back.y - 8,
       'The short tour must show the entire preview above the fixed actions'
     );
-    await button('Continue').click();
-    await button('Continue').click();
+    await page.setViewportSize({width:568,height:320});
+    await button('Back').click();
+    for (const [step, text] of [
+      'Compare bicycle and road routes', 'Choose your vehicle and riding limit',
+      'Follow directions, or record a trip', 'Check road signs and local rules',
+    ].entries()) {
+      const description = page.getByText(text, {exact:false}).last();
+      await capture('short-' + step, description);
+      const preview = await page.getByTestId('tour-preview').last().boundingBox();
+      const copy = await description.boundingBox();
+      const primary = button(step === 3 ? 'Let’s ride' : 'Continue');
+      const controls = await primary.boundingBox();
+      assert.ok(preview && copy && controls && preview.x + preview.width <= copy.x &&
+        copy.y + copy.height <= controls.y && preview.y + preview.height <= controls.y,
+        'The preview and explanation should both fit before the main action');
+      if (step < 3) await primary.click();
+    }
     await capture('finish', button('Let’s ride'));
     assert.equal(await requests(), 0);
     assert.equal(await mainMap.count(), 0, 'no rendered map while browsing the tour');
