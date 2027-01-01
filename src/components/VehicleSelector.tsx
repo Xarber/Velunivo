@@ -45,13 +45,25 @@ export const VehicleIcon=memo(function VehicleIcon({vehicle,size=38}:{vehicle:Ve
   </View>;
 });
 
+function VehicleLimit({label,speed,unit}:{label:'Top speed'|'Ride limit';speed:number;unit:'km'|'mi'}){
+  const p=usePalette();
+  const value=`${displaySpeed(speed,unit).toFixed(0)}\u00a0${unit==='mi'?'mph':'km/h'}`;
+  const style=[s.limit,{color:p.muted}];
+  // Android permits a line break after the slash in km/h even with a
+  // nonbreaking space before the unit. Wrap the entire reading instead.
+  if(Platform.OS==='android')return <View style={s.limitPair}>
+    <Text translate={false} style={style}>{t(label)}</Text>
+    <Text translate={false} style={style} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.85}>{value}</Text>
+  </View>;
+  return <Text translate={false} style={style}>{t(label)} {value}</Text>;
+}
+
 export const VehicleSummary=memo(function VehicleSummary({vehicle,unit,garage=false,selected=false}:{
   vehicle:Vehicle;unit:'km'|'mi';garage?:boolean;selected?:boolean;
 }){
   const p=usePalette();
   const type=vehicle.kind==='ebike'?'E-bike':'E-scooter';
   const name=vehicle.name||'Unnamed vehicle';
-  const suffix=unit==='mi'?'mph':'km/h';
   return <>
     <VehicleIcon vehicle={vehicle} size={garage?54:42}/>
     <View style={s.details}>
@@ -61,8 +73,8 @@ export const VehicleSummary=memo(function VehicleSummary({vehicle,unit,garage=fa
       </View>
       {garage && name!==type && vehicle.id!=='sharing-scooter' && <Text style={{color:p.muted,fontSize:13}}>{type}</Text>}
       <View style={s.limits}>
-        <Text translate={false} style={[s.limit,{color:p.muted}]}>{t('Top speed')} {displaySpeed(vehicle.maxSpeed,unit).toFixed(0)} {suffix}</Text>
-        <Text translate={false} style={[s.limit,{color:p.muted}]}>{t('Ride limit')} {displaySpeed(vehicle.ridingLimit,unit).toFixed(0)} {suffix}</Text>
+        <VehicleLimit label="Top speed" speed={vehicle.maxSpeed} unit={unit}/>
+        <VehicleLimit label="Ride limit" speed={vehicle.ridingLimit} unit={unit}/>
       </View>
       <VehicleBatterySummary vehicleId={vehicle.id}/>
     </View>
@@ -106,6 +118,7 @@ const s=StyleSheet.create({
   details:{flex:1,minWidth:0,gap:4},
   name:{flexDirection:'row',gap:6,alignItems:'center'},
   limits:{flexDirection:'row',flexWrap:'wrap',columnGap:12,rowGap:1},
+  limitPair:{flexDirection:'row',flexWrap:'wrap',columnGap:4,maxWidth:'100%'},
   limit:{fontSize:13,lineHeight:18,fontVariant:['tabular-nums']},
   options:{borderRadius:18,overflow:'hidden'},
   rule:{position:'absolute',top:0,start:65,end:0,height:StyleSheet.hairlineWidth},
