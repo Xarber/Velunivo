@@ -91,7 +91,7 @@ try{
       assert.equal(compact.width,full.width);
       assert(Math.abs(compact.y+compact.height-full.y-full.height)<2,'bottom edge moved');
       assert.equal(middle.x,full.x);
-      for(const [delta,expected] of [[-60,full.height],[60,middle.height]]){
+      for(const [delta,expected] of [[60,full.height],[-60,middle.height]]){
         // The entire header accepts the same gestures as the center grip.
         const handle=await grip.boundingBox();
         const frame=await box.boundingBox();

@@ -131,7 +131,7 @@ try {
     // Test a wheel and a fine-grained stroke without holding a mouse button.
     // A pointer stays at its original position as the grip moves away.
     await grip.hover();
-    await page.mouse.wheel(0,80);
+    await page.mouse.wheel(0,-80);
     await page.waitForTimeout(540);
     const wheeled=await frame();
     assert(wheeled.height<side.height-40,'A notch should lower the handle to the middle stop');
@@ -144,11 +144,11 @@ try {
     })));
     assert(held,'Browser pinch and zoom must not be captured');
     await grip.hover();
-    for(let i=0;i<7;i++)await page.mouse.wheel(0,-3);
+    for(let i=0;i<7;i++)await page.mouse.wheel(0,3);
     await page.waitForTimeout(555);
     assert(Math.abs((await frame()).height-side.height)<1,'A two-finger scroll should raise the handle');
     await record.hover();
-    await page.mouse.wheel(0,120);
+    await page.mouse.wheel(0,-120);
     await page.waitForTimeout(510);
     assert(Math.abs((await frame()).height-side.height)<1,'The footer captured a handle gesture');
     // Test the title, the non-overflowing body and the compact summary.
@@ -156,31 +156,50 @@ try {
     const title=panel.getByText('Your ride',{exact:true});
     const body=panel.getByTestId('explore-sheet-scroll');
     await title.hover({position:{x:12,y:10}});
-    await page.mouse.wheel(0,75);
+    await page.mouse.wheel(0,-75);
     await page.waitForTimeout(540);
     assert(Math.abs((await frame()).height-wheeled.height)<1,'Title should lower the sheet');
     await body.hover();
-    const remaining=await body.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop);
-    if(remaining>1){
-      await page.mouse.wheel(0,remaining+50);
+    const overflow=await body.evaluate(el=>el.scrollHeight-el.clientHeight);
+    if(overflow>1){
+      // Compare visible movement with actual browser scrolled content.
+      // The offset of a scrollbar goes the other way.
+      const contentY=()=>body.evaluate(el=>el.firstElementChild.getBoundingClientRect().top);
+      const before=await contentY();
+      await page.mouse.wheel(0,overflow+50);
       await page.waitForTimeout(540);
       assert(await body.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop<=1),'Body should scroll to its end');
-      assert(Math.abs((await frame()).height-wheeled.height)<1,'A list scroll also lowered the panel');
+      const movement=await contentY()-before;
+      assert(movement<0 && Math.abs((await frame()).height-wheeled.height)<1,'Only the list should move');
+      await page.mouse.wheel(0,75);
+      await page.waitForTimeout(540);
+      const raised=await frame();
+      assert.equal(Math.sign(raised.y-wheeled.y),Math.sign(movement),'List and panel should move the same way');
+      assert(Math.abs(raised.height-side.height)<1,'Fresh scroll at list end should raise the sheet');
+      await title.hover({position:{x:12,y:10}});
+      await page.mouse.wheel(0,-75);
+      await page.waitForTimeout(540);
+      await body.hover();
     }
-    await page.mouse.wheel(0,75);
-    await page.waitForTimeout(540);
-    assert((await frame()).height<wheeled.height-40,'Fresh scroll at the end should lower the sheet');
-    await record.hover();
+    assert(await body.evaluate(el=>el.scrollTop<=1),'List must be at the top after fitting in full view');
     await page.mouse.wheel(0,-75);
+    await page.waitForTimeout(540);
+    assert((await frame()).height<wheeled.height-40,'Fresh scroll at the top should lower the sheet');
+    await record.hover();
+    await page.mouse.wheel(0,75);
     await page.waitForTimeout(540);
     assert(Math.abs((await frame()).height-wheeled.height)<1,'Compact summary should raise the sheet');
     await body.hover();
-    for(let i=0;i<6;i++)await page.mouse.wheel(0,-3);
+    if(overflow>1){
+      await page.mouse.wheel(0,overflow+50);
+      await page.waitForTimeout(540);
+    }
+    for(let i=0;i<6;i++)await page.mouse.wheel(0,3);
     await page.waitForTimeout(555);
     assert(Math.abs((await frame()).height-side.height)<1,'Two-finger scroll from body should raise the sheet');
     assert(await body.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Expected expanded body with room to spare');
     await body.hover();
-    await page.mouse.wheel(0,75);
+    await page.mouse.wheel(0,-75);
     await page.waitForTimeout(540);
     assert(Math.abs((await frame()).height-wheeled.height)<1,'Body should lower the sheet when content fits');
     await grip.click();

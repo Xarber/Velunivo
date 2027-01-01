@@ -137,15 +137,15 @@ export default function ExploreSheet(props:ExploreSheetProps) {
     function scrollSheet(e:WheelEvent){
       if(disabled||drag||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
       const mode=e.deltaMode;
-      const dy=wheelDistance(e.deltaX,e.deltaY,mode,full);
-      if(!dy)return;
+      const scrollY=wheelDistance(e.deltaX,e.deltaY,mode,full);
+      if(!scrollY)return;
       // The moving sheet can leave the pointer behind. Keep ownership of
       // that stroke, then hit-test again if the pointer moves elsewhere.
       if(!wheel||Math.hypot(e.clientX-wheel.x,e.clientY-wheel.y)>12){
         const area=dragArea(e);
         if(!area){finishWheel();return;}
         if(area!=='header'){
-          const remaining=dy<0?area.scrollTop:area.scrollHeight-area.clientHeight-area.scrollTop;
+          const remaining=scrollY<0?area.scrollTop:area.scrollHeight-area.clientHeight-area.scrollTop;
           // A list owns its entire stroke, including momentum at either
           // edge. The next stroke out of the list can move the sheet.
           if(remaining>1 || e.timeStamp<listWheelUntil){
@@ -164,7 +164,9 @@ export default function ExploreSheet(props:ExploreSheetProps) {
         current.current.onBegin();
         window.addEventListener('wheel',scrollSheet,{capture:true,passive:false});
       }
-      wheel.height=dragSheet(wheel.height,dy,bounds());
+      // The browser reports a change in scroll offset. Visible content moves
+      // the opposite way, and dragSheet expects that on-screen displacement.
+      wheel.height=dragSheet(wheel.height,-scrollY,bounds());
       resize(wheel.height);
       window.clearTimeout(wheelTimer);
       wheelTimer=window.setTimeout(finishWheel,wheelIdleMs);
