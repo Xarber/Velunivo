@@ -153,7 +153,7 @@ class SimulatorVerificationTests(unittest.TestCase):
         for focus, methods in [('library', ('testLandscapeLibrary',)),
                                ('editing', ('testLandscapePlaceEditor', 'testLandscapeSearch')),
                                ('rides', ('testPinnedActions', 'testSharedDirections')),
-                               ('replay', ('testTimelineWithSampleMemory',))]:
+                               ('replay', ('testRecordedReplayOffset', 'testTimelineWithSampleMemory'))]:
             with self.subTest(focus=focus), patch.dict(os.environ, {'VELUNIVO_SHEET_FOCUS': focus}), \
                     patch.object(sim, 'append_log'), patch.object(sim, 'run') as command:
                 for method in methods:
