@@ -124,6 +124,9 @@ export default function ExploreSheet(props:ExploreSheetProps) {
       suppress=false;
       const area=dragArea(e);
       if(!area)return;
+      // The replay scrubber sits in the draggable header. Keep the entire
+      // pointer sequence on its range input, even on a diagonal seek.
+      if(e.target instanceof Element && e.target.closest('input[type="range"]'))return;
       if(area!=='header'){
         if(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable=true],[aria-orientation=vertical]'))return;
         if(e.pointerType==='mouse'&&e.clientX>=area.getBoundingClientRect().left+area.clientWidth)return;

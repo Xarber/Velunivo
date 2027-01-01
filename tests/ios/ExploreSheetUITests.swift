@@ -348,6 +348,8 @@ final class ExploreSheetUITests: XCTestCase {
         let seek = app.buttons["Forward 30 seconds"].firstMatch
         let collapse = app.buttons["Collapse replay"].firstMatch
         checkColumn(play, "landscape-memory")
+        let grip = app.descendants(matching: .any)["explore-sheet-grip"].firstMatch
+        ready(grip, "Memory uses the shared draggable panel")
         ready(seek, "Skip forward")
         seek.tap()
         let rewind = app.buttons["Back 30 seconds"].firstMatch
@@ -363,15 +365,23 @@ final class ExploreSheetUITests: XCTestCase {
         checkColumn(pause, "landscape-memory-playing")
         pause.tap()
         ready(play, "Paused after rotation")
-        app.buttons["Expand replay"].firstMatch.tap()
+        let low = grip.frame.midY
+        let handle = grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        handle.press(forDuration: 0.15, thenDragTo: handle.withOffset(CGVector(dx: 0, dy: -min(180, low - 14))),
+                     withVelocity: .fast, thenHoldForDuration: 0)
         ready(collapse, "Replay controls expanded")
+        XCTAssertLessThan(grip.frame.midY, low - 12, "Dragging the handle exposes the list")
+        ready(play, "Play remains reachable after a drag")
+        let list = app.descendants(matching: .any)["explore-sheet-scroll"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
         let rider = app.staticTexts["Sample · Alex"].firstMatch
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.65))
-        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.24))
+        let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))
+        let to = from.withOffset(CGVector(dx: 0, dy: -152))
         if !rider.exists || !rider.isHittable {
             from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.25)
         }
         ready(rider, "First rider")
+        ready(play, "Playback is pinned above rider details")
         capture("landscape-memory-riders")
         app.buttons["Back to Memories"].firstMatch.tap()
         XCTAssertTrue(play.waitForNonExistence(timeout: 5))

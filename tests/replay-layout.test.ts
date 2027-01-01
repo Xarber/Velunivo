@@ -1,6 +1,43 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {replayCamera,replayMapPadding,replayPanel} from '../src/core/replayLayout';
+import {replayCamera,replayMapPadding,replayMediaPlacement,replayPanel} from '../src/core/replayLayout';
+import {scrollSheetBy,sheetBounds} from '../src/core/sheetGesture';
+
+test('replays keep a visible map at the middle stop and hand off only excess travel to the list',()=>{
+  const phone={top:59,left:0,right:0,bottom:96};
+  const panel=replayPanel(393,852,phone);
+  const bounds=sheetBounds(199,panel.expandedHeight,panel.maxHeight);
+  assert.equal(panel.side,false);
+  assert.ok(bounds.compact<bounds.middle&&bounds.middle<bounds.full);
+  assert.equal(panel.top+panel.maxHeight+panel.bottom+phone.bottom,852);
+  const up=scrollSheetBy(bounds.middle,0,-18,bounds);
+  assert.equal(up.offset,0);
+  assert.equal(up.height,bounds.middle+18);
+  const crossed=scrollSheetBy(up.height,0,up.height-bounds.full-57,bounds);
+  assert.deepEqual(crossed,{height:bounds.full,offset:57});
+  assert.deepEqual(scrollSheetBy(crossed.height,crossed.offset,75,bounds),{height:bounds.full-18,offset:0});
+});
+
+test('wide portrait, landscape and desktop replays stay on one side at full height',()=>{
+  const safe={left:32,right:16,top:24,bottom:40};
+  for(const [w,h] of [[700,970],[744,1133],[852,393],[1366,800]]){
+    const p=replayPanel(w,h,safe);
+    assert.ok(p.side&&p.panelWidth<=390);
+    assert.ok(p.panelWidth+p.margin*2<=(w-safe.left-safe.right)*.7);
+    assert.equal(h-safe.bottom-p.bottom-p.maxHeight,p.top);
+    assert.ok(p.top>=safe.top+60);
+  }
+});
+
+test('a short screen scrolls clips that would hide the rider list',()=>{
+  const frame=(w:number,h:number)=>replayPanel(w,h,{left:0,right:0,top:0,bottom:0});
+  assert.ok(replayMediaPlacement(frame(844,341),1,1).width>=78);
+  assert.ok(replayMediaPlacement(frame(844,341),1,1.4).scroll);
+  assert.ok(replayMediaPlacement(frame(568,247),1,1).scroll);
+  assert.ok(replayMediaPlacement(frame(390,795),2,1).scroll);
+  assert.equal(replayMediaPlacement(frame(390,795),1,1).scroll,false);
+  assert.equal(replayMediaPlacement(frame(568,247),0,1).scroll,false);
+});
 test('short landscape players free the timestamps row without shrinking the scrubber or the buttons',()=>{
   const phone={left:0,right:48,top:24,bottom:0};
   for(const height of [271,282,308]){

@@ -1,84 +1,118 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{useCallback,useMemo,useRef,useState} from 'react';
-import {ActivityIndicator,ScrollView,StyleSheet,View,useWindowDimensions,type LayoutChangeEvent} from 'react-native';
+import React,{useCallback,useMemo,useState} from 'react';
+import {ActivityIndicator,Platform,StyleSheet,View,useWindowDimensions,type LayoutChangeEvent} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {replayPanel,replayMapPadding} from '../core/replayLayout';
+import {exploreBottomInset} from '../core/adaptiveChrome';
 import type {ReplayClock} from '../services/useReplayClock';
 import {t} from '../i18n/core';
-import GlassSurface from './GlassSurface';
+import ExploreSheet,{SheetBody,SheetScroll} from './ExploreSheet';
+import {usesLiquidGlassTabs} from './NativeTabSafeOverlay';
+import {dragSurface,SheetGrip} from './SheetGrip';
+import {useRideSheet,useRideSheetStops} from './useRideSheet';
 import ReplayTimeline from './ReplayTimeline';
 import Text from './LocalizedText';
 import {Button,IconButton,usePalette} from './ui';
 
-export function useReplayLayout() {
-  const insets=useSafeAreaInsets(),window=useWindowDimensions();
+export function useReplayLayout(screen:'ride-replay'|'memory-replay',focused:boolean) {
+  const safe=useSafeAreaInsets(),window=useWindowDimensions();
+  const bottom=exploreBottomInset(safe.bottom,usesLiquidGlassTabs(),false);
+  const insets=useMemo(()=>({...safe,bottom}),[safe,bottom]);
   const [size,measure]=useState<{width:number;height:number}>();
   const {width,height}=size??window;
-  const [expanded,setExpanded]=useState(true);
-  const [panelHeight,setPanel]=useState<number>();
+  const controller=useRideSheet(1);
   const panel=replayPanel(width,height,insets);
+  const {visibleStop,snapSheet,target,props}=useRideSheetStops(controller,{
+    screen,minimum:Math.min(controller.headerHeight,panel.maxHeight),preferred:panel.expandedHeight,
+    full:panel.maxHeight,floating:panel.side,disabled:!focused,
+  });
   const onLayout=useCallback(({nativeEvent:{layout:{width,height}}}:LayoutChangeEvent)=>{
     if(width>0&&height>0)measure(old=>old?.width===width&&old.height===height?old:{width,height});
   },[]);
-  const onPanelLayout=useCallback(({nativeEvent:{layout:{height}}}:LayoutChangeEvent)=>{
-    if(height>0)setPanel(old=>old&&Math.abs(old-height)<1?old:height);
-  },[]);
-  const covered=expanded?panel.expandedHeight:panelHeight??panel.expandedHeight;
-  // Stable by geometry, not by player tick. Both map engines refit on padding changes.
-  const padding=useMemo(()=>replayMapPadding(width,height,insets,covered),[width,height,insets,covered]);
-  return {insets,expanded,setExpanded,panel,onLayout,onPanelLayout,padding};
+  // Refit once at a stop, never on a playback tick or a finger sample.
+  const covered=!panel.side&&visibleStop===2&&!controller.tracking;
+  const reserved=visibleStop===2?Math.min(target,panel.expandedHeight):target;
+  const padding=useMemo(()=>replayMapPadding(width,height,insets,reserved),[width,height,insets,reserved]);
+  return {insets,panel,width,onLayout,padding,covered,expanded:controller.expandedPanel,
+    visibleStop,snapSheet,props,setHeaderHeight:controller.setHeaderHeight};
+}
+
+// Keep the map and its camera alive under the phone's full sheet, but
+// remove the covered controls from keyboard and screen-reader navigation.
+export function ReplayMapLayer({covered,children}:{covered:boolean;children:React.ReactNode}){
+  return <View style={s.map} {...(Platform.OS==='web'?{inert:covered}:{})} aria-hidden={covered}
+    accessibilityElementsHidden={covered} importantForAccessibility={covered?'no-hide-descendants':'auto'}>
+    {children}
+  </View>;
 }
 
 type DockProps={
   title:string;clock:ReplayClock;layout:ReturnType<typeof useReplayLayout>;distance?:string;
   onBack():void;backLabel:string;controls?:React.ReactNode;children:React.ReactNode;
-  loading?:boolean;error?:string;retry?():void;playbackMedia?:React.ReactNode;clipWidth?:number;
+  loading?:boolean;error?:string;retry?():void;playbackMedia?:React.ReactNode;clipWidth?:number;scrollMedia?:boolean;
 };
-export default function ReplayDock({title,distance,clock,layout,onBack,backLabel,children,controls,playbackMedia,clipWidth=0,loading,error,retry}:DockProps) {
-  const p=usePalette(),ref=useRef<ScrollView>(null);
-  const {insets,panel,onPanelLayout,expanded,setExpanded}=layout;
+export default function ReplayDock({title,distance,clock,layout,onBack,backLabel,children,controls,playbackMedia,clipWidth=0,scrollMedia=false,loading,error,retry}:DockProps) {
+  const p=usePalette();
+  const {insets,panel,width,visibleStop,snapSheet,props,expanded,setHeaderHeight}=layout;
+  const {compactTimeline:compact,inlineTime}=panel;
+  const open=visibleStop!==0;
+  const gutter=compact?8:14;
+  const sideClip=expanded?clipWidth:0;
+  const [mediaHeight,setMediaHeight]=useState(0);
+  const stacked=!!playbackMedia&&expanded&&!sideClip&&!scrollMedia;
+  const transportWidth=panel.panelWidth-2*gutter-(sideClip?sideClip+10:0);
   return <>
+    <ExploreSheet {...props} frame={{floating:panel.side,left:insets.left+panel.margin,width:panel.panelWidth,
+      screenWidth:width,top:panel.top,bottom:panel.bottom,insetBottom:insets.bottom}}
+      grabHeight={props.minimum+(stacked?mediaHeight:0)} allowPull={expanded}>
+      <SheetBody>
+        <View style={[s.head,dragSurface]} testID="replay-transport" onLayout={e=>setHeaderHeight(e.nativeEvent.layout.height)}>
+          <SheetGrip stop={visibleStop} onChange={snapSheet}/>
+          <View style={{paddingHorizontal:gutter,paddingBottom:compact?6:12,paddingRight:gutter+(sideClip?sideClip+10:0)}}>
+            <ReplayTimeline clock={clock} title={title} compact={compact} inlineTime={inlineTime}
+              width={transportWidth} expanded={open} loading={loading} distance={distance}
+              toggle={()=>snapSheet(open?0:1)}/>
+          </View>
+        </View>
+        {playbackMedia&&!scrollMedia&&<View aria-hidden={!expanded} pointerEvents="none"
+          onLayout={stacked?e=>setMediaHeight(e.nativeEvent.layout.height):undefined}
+          style={!expanded?s.hidden:sideClip?[s.inlineClip,{right:gutter,width:sideClip}]:s.clip}>
+          {playbackMedia}
+        </View>}
+        {(expanded||scrollMedia)&&<SheetScroll style={s.scroll} contentContainerStyle={[s.contents,compact&&s.tight]}
+          aria-hidden={!expanded} pointerEvents={expanded?'auto':'none'}
+          keyboardShouldPersistTaps="handled">
+          {scrollMedia&&playbackMedia}
+          {expanded&&<>
+            {!panel.headerTools&&controls}
+            {loading&&<ActivityIndicator accessibilityLabel={t('Loading replay')} color={p.accent}/>}
+            {!!error&&<View style={{gap:8}}>
+              <Text style={{color:p.dark?'#FFABA6':'#AC2822'}} accessibilityRole="alert">{error}</Text>
+              {retry&&<Button title={t('Retry')} icon="refresh-outline" secondary onPress={retry}/>}
+            </View>}
+            {!loading&&!error&&!clock.duration&&<Text style={{color:p.muted}}>No playback data for this ride.</Text>}
+            {children}
+          </>}
+        </SheetScroll>}
+      </SheetBody>
+    </ExploreSheet>
     <View pointerEvents="box-none" style={[s.back,{top:insets.top+12,left:insets.left+12,maxWidth:controls&&panel.headerTools?panel.headerWidth:panel.panelWidth}]}>
       <IconButton label={t(backLabel)} icon="chevron-back" onPress={onBack}/>
-      <View style={[s.source,panel.compactTimeline&&s.shortSource,{backgroundColor:p.card}]}>
-        {panel.compactTimeline&&<Text translate={false} numberOfLines={1} accessibilityRole="header" style={[s.shortTitle,{color:p.text}]}>{title}</Text>}
-        <Text numberOfLines={1} style={[s.caption,panel.compactTimeline&&s.shortCaption,{color:panel.compactTimeline?p.muted:p.text}]}>Replay · recorded data</Text>
+      <View style={[s.source,compact&&s.shortSource,{backgroundColor:p.card}]}>
+        {compact&&<Text translate={false} numberOfLines={1} accessibilityRole="header" style={[s.shortTitle,{color:p.text}]}>{title}</Text>}
+        <Text numberOfLines={1} style={[s.caption,compact&&s.shortCaption,{color:compact?p.muted:p.text}]}
+          translate={compact&&distance?false:undefined}>{compact&&distance?`${t('Replay')} · ${distance}`:'Replay · recorded data'}</Text>
       </View>
       {panel.headerTools&&controls}
     </View>
-    <GlassSurface expanded={expanded} onLayout={onPanelLayout} style={[s.panel,{
-      left:insets.left+panel.margin,bottom:insets.bottom+12,width:panel.panelWidth,
-      height:expanded?panel.expandedHeight:undefined,maxHeight:panel.maxHeight,
-    }]}>
-      <ScrollView ref={ref} style={s.scroll} contentContainerStyle={[s.contents,panel.compactTimeline&&s.tight]} keyboardShouldPersistTaps="handled">
-        <View style={clipWidth&&expanded?s.transport:s.full}>
-          <View style={clipWidth&&expanded?s.flex:s.full}>
-            <ReplayTimeline clock={clock} title={title} compact={panel.compactTimeline}
-              width={panel.panelWidth-28-(clipWidth&&expanded?clipWidth+10:0)} expanded={expanded} loading={loading}
-              distance={distance} toggle={()=>{ref.current?.scrollTo({y:0,animated:false});setExpanded(v=>!v);}}/>
-          </View>
-          {playbackMedia&&<View aria-hidden={!expanded} pointerEvents={expanded?'auto':'none'}
-            style={!expanded?s.hidden:clipWidth?{width:clipWidth}:s.full}>
-            {playbackMedia}
-          </View>}
-        </View>
-        {!panel.headerTools&&controls}
-        {loading&&<ActivityIndicator accessibilityLabel={t('Loading replay')} color={p.accent}/>}
-        {!!error&&<View style={{gap:8}}>
-          <Text style={{color:p.dark?'#FFABA6':'#AC2822'}} accessibilityRole="alert">{error}</Text>
-          {retry&&<Button title={t('Retry')} icon="refresh-outline" secondary onPress={retry}/>}
-        </View>}
-        {!loading&&!error&&!clock.duration&&<Text style={{color:p.muted}}>No playback data for this ride.</Text>}
-        {children}
-      </ScrollView>
-    </GlassSurface>
   </>;
 }
 
 const s=StyleSheet.create({
-  full:{gap:12},
-  transport:{flexDirection:'row',alignItems:'center',gap:10},
-  flex:{flex:1,minWidth:0},
+  map:{flex:1},
+  head:{flexShrink:0},
+  inlineClip:{position:'absolute',top:20,height:140,justifyContent:'center'},
+  clip:{paddingHorizontal:14,paddingBottom:8},
   hidden:{position:'absolute',width:1,height:1,opacity:0,overflow:'hidden'},
   back:{position:'absolute',flexDirection:'row',alignItems:'center',gap:10},
   source:{flexShrink:1,minWidth:0,borderRadius:14,paddingHorizontal:12,paddingVertical:10,overflow:'hidden'},
@@ -86,8 +120,7 @@ const s=StyleSheet.create({
   shortSource:{paddingVertical:4,justifyContent:'center',minHeight:44},
   shortTitle:{fontWeight:'700',fontSize:15},
   shortCaption:{fontSize:12,fontWeight:'500'},
-  panel:{position:'absolute',borderRadius:26},
-  scroll:{minHeight:0,flexShrink:1},
-  contents:{padding:14,gap:12,paddingBottom:16},
-  tight:{paddingTop:8,paddingBottom:8},
+  scroll:{flex:1,minHeight:0},
+  contents:{paddingHorizontal:14,gap:12,paddingBottom:16,paddingTop:2},
+  tight:{paddingHorizontal:10,gap:8,paddingBottom:8},
 });

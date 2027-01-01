@@ -20,7 +20,7 @@ import RideMap from './RideMap';
 import MapControls from './MapControls';
 import SpeedBadges from './SpeedBadges';
 import VehicleTelemetryPanel from './VehicleTelemetryPanel';
-import ReplayDock,{useReplayLayout} from './ReplayDock';
+import ReplayDock,{ReplayMapLayer,useReplayLayout} from './ReplayDock';
 import {ReplayBookmarks,ReplayValue} from './ReplayDetails';
 import {Button,usePalette} from './ui';
 
@@ -28,8 +28,7 @@ const ReplayMap=memo(RideMap);
 type Recording={ride:RecordedRide;samples:RideSample[];frames:ReplayFrame[]};
 
 export default function RecordedRideReplay({id}:{id:string}){
-  const p=usePalette(),layout=useReplayLayout(),{navigationOptions:n,updateNavigationOptions}=useStore();
-  const {panel,insets,padding,expanded}=layout;
+  const p=usePalette(),{navigationOptions:n,updateNavigationOptions}=useStore();
   const [recording,setRecording]=useState<Recording>();
   const [error,setError]=useState(''),[attempt,retry]=useState(0);
   const [showScratch,setShowScratch]=useState(n.scratchEnabled);
@@ -41,6 +40,8 @@ export default function RecordedRideReplay({id}:{id:string}){
   const duration=frames?.at(-1)?.at??0;
   const clock=useReplayClock(duration);
   const {elapsed,focused}=clock;
+  const layout=useReplayLayout('ride-replay',focused);
+  const {panel,insets,padding,expanded}=layout;
 
   useEffect(()=>{
     if(!focused||recording)return;
@@ -86,16 +87,18 @@ export default function RecordedRideReplay({id}:{id:string}){
     toggleTilt={()=>updateNavigationOptions({tilted:!n.tilted})} onOverview={()=>{setOverview(true);setOverviewRequest(v=>v+1);}}/>;
 
   return <View style={{flex:1,backgroundColor:p.bg}} onLayout={layout.onLayout}>
-    {focused&&ride&&<ReplayMap tools="toolbar" bookmarks={ride.bookmarks} scratchContext={scratched?'ride':undefined}
-      scratchIndexOverride={scratched?.index} scratchHighlight={scratched?.highlight} routes={routes} selected={route}
-      position={position} trace={trace} follow={camera.follow} onPan={onPan}
-      heading={(n.compass?frame?.compassHeading:frame?.travelHeading)??0} navigating tilted={n.tilted}
-      overview={camera.overview} overviewRequest={overviewRequest} fitPadding={padding} followPadding={padding}/>}
-    {frame&&vehicle&&<View style={{position:'absolute',top:insets.top+(panel.side?12:72),
-      left:panel.side?undefined:12+insets.left,right:panel.side?insets.right+16:undefined}}>
-      <SpeedBadges route={null} profile={vehicle} fix={frame.fix} now={historicalNow} unit={n.unit} simulation recorded={frame.telemetry}/>
-    </View>}
-    {!panel.inlineTools&&tools}
+    <ReplayMapLayer covered={layout.covered}>
+      {focused&&ride&&<ReplayMap tools="toolbar" bookmarks={ride.bookmarks} scratchContext={scratched?'ride':undefined}
+        scratchIndexOverride={scratched?.index} scratchHighlight={scratched?.highlight} routes={routes} selected={route}
+        position={position} trace={trace} follow={camera.follow} onPan={onPan}
+        heading={(n.compass?frame?.compassHeading:frame?.travelHeading)??0} navigating tilted={n.tilted}
+        overview={camera.overview} overviewRequest={overviewRequest} fitPadding={padding} followPadding={padding}/>}
+      {frame&&vehicle&&<View style={{position:'absolute',top:insets.top+(panel.side?12:72),
+        left:panel.side?undefined:12+insets.left,right:panel.side?insets.right+16:undefined}}>
+        <SpeedBadges route={null} profile={vehicle} fix={frame.fix} now={historicalNow} unit={n.unit} simulation recorded={frame.telemetry}/>
+      </View>}
+      {!panel.inlineTools&&tools}
+    </ReplayMapLayer>
     <ReplayDock title={ride?.name||t('Ride replay')} layout={layout} clock={clock}
       backLabel="Back to recorded rides" onBack={()=>goBack('/offline/rides')}
       controls={panel.inlineTools&&tools} distance={frame?distanceLeft(frame.meters,n.unit):undefined}

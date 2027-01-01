@@ -4,7 +4,7 @@ import {View,Image,StyleSheet,useWindowDimensions} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type {RideMemory,MemoryLocation} from '../core/memories';
 import {memoryTimeline,memoryLocationAt,memoryMediaAt} from '../core/memoryReplay';
-import {replayClipWidth} from '../core/replayLayout';
+import {replayMediaPlacement} from '../core/replayLayout';
 import {replayLocations} from '../services/memories';
 import {sampleMemoryLocations} from '../core/sampleData';
 import {riderInitials} from '../groups/model';
@@ -12,7 +12,7 @@ import {useGroupClock} from '../groups/useGroupClock';
 import {useReplayClock} from '../services/useReplayClock';
 import {useReplayPath} from '../services/useReplayPath';
 import RideMap from './RideMap';
-import ReplayDock,{useReplayLayout} from './ReplayDock';
+import ReplayDock,{ReplayMapLayer,useReplayLayout} from './ReplayDock';
 import MemoryTrackPlayback from './MemoryTrackPlayback';
 import Text from './LocalizedText';
 import {usePalette} from './ui';
@@ -21,11 +21,12 @@ import {t} from '../i18n/core';
 type Locations={points:MemoryLocation[];incomplete:boolean};
 const empty:MemoryLocation[]=[];
 export default function MemoryReplay({memory,onBack}:{memory:RideMemory;onBack():void}){
-  const layout=useReplayLayout(),p=usePalette();
+  const p=usePalette();
   const [locations,setLocations]=useState<Locations>(),[attempt,retry]=useState(0),[error,setError]=useState('');
   const sample=memory.id.startsWith('sample-memory-');
   const timeline=useMemo(()=>memoryTimeline(memory,locations?.points??empty),[memory,locations]);
   const clock=useReplayClock(timeline.duration),{active,focused,playing,rate,elapsed}=clock;
+  const layout=useReplayLayout('memory-replay',focused);
   const now=useGroupClock(active),at=timeline.start+elapsed;
   useEffect(()=>{
     if(!focused||locations)return;
@@ -49,14 +50,16 @@ export default function MemoryReplay({memory,onBack}:{memory:RideMemory;onBack()
   }),[timeline,at,now,path,memory.ownerId]);
   const media=useMemo(()=>timeline.tracks.flatMap(track=>memoryMediaAt(track.media,at)),[timeline,at]);
   const {fontScale}=useWindowDimensions();
-  const clipWidth=replayClipWidth(layout.panel,media.filter(clip=>clip.mime.startsWith('video/')).length,fontScale);
+  const placement=replayMediaPlacement(layout.panel,media.filter(clip=>clip.mime.startsWith('video/')).length,fontScale);
   const playback=useMemo(()=>({at,playing,rate}),[at,playing,rate]);
   return <View style={{flex:1,backgroundColor:p.bg}} onLayout={layout.onLayout}>
-    {focused&&<RideMap toolsTop={layout.insets.top+16} toolsRight={layout.insets.right+12} routes={routes} selected={route} trace={trace}
-      groupRiders={riders} follow={false} fitPadding={layout.padding}/>}
+    <ReplayMapLayer covered={layout.covered}>
+      {focused&&<RideMap toolsTop={layout.insets.top+16} toolsRight={layout.insets.right+12} routes={routes} selected={route} trace={trace}
+        groupRiders={riders} follow={false} fitPadding={layout.padding}/>}
+    </ReplayMapLayer>
     <ReplayDock title={memory.name} clock={clock} layout={layout} backLabel="Back to Memories" onBack={onBack}
-      clipWidth={clipWidth}
-      playbackMedia={active&&media.length>0?<MemoryTrackPlayback media={media} playback={playback} compact={!!clipWidth}/>:null}
+      clipWidth={placement.width} scrollMedia={placement.scroll}
+      playbackMedia={active&&media.length>0?<MemoryTrackPlayback media={media} playback={playback} compact={!!placement.width}/>:null}
       loading={!locations&&!error} error={error} retry={()=>{setError('');retry(v=>v+1);}}>
       {sample&&<Text style={{color:p.muted,fontSize:12}}>Sample data · stored only on this device</Text>}
       {layout.expanded&&path.local>0&&<Text style={{color:p.muted,fontSize:13}}>Street alignment is estimated. Your recorded distance is unchanged.</Text>}

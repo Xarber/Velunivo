@@ -11,31 +11,41 @@ export function replayCamera(follow:boolean,overview:boolean,hasFix:boolean){
 /** Use the map's measured viewport. Tab navigators can consume part of the window. */
 export function replayPanel(width:number,height:number,insets:Insets) {
   const space=width-insets.left-insets.right;
-  const landscape=width>height,side=landscape||width>=800;
-  const margin=space<380?12:20;
+  const landscape=width>height,side=landscape||width>=700;
   const available=height-insets.top-insets.bottom;
-  const column=landscape?Math.min(340,Math.round(space*.44)):390;
-  const panelWidth=side?Math.min(column,space-margin*2):space-margin*2;
+  const margin=space<380||landscape&&available<520?12:20;
+  const column=landscape?Math.min(340,Math.max(256,Math.round(space*.44)),space*.58):390;
+  const panelWidth=Math.max(0,side?Math.min(column,space-margin*2):space-margin*2);
   // Back takes 44 pt. On a short wide phone, share its row with the
   // 4 map actions and reserve room on the right for the speed readout.
   const headerTools=landscape&&space>=556&&available<430;
   const headerWidth=headerTools?Math.max(0,space-158):panelWidth;
-  const mapRoom=available<580?Math.min(228,Math.max(172,available*.44)):Math.min(284,available*.46);
-  const maxHeight=Math.max(0,available-(side?84:mapRoom));
-  // The regular transport has three touch rows, separate timestamps and
-  // outer padding. When it cannot fit, share the clock row with the rate
-  // and disclosure controls. The slider keeps the entire panel width.
-  const compactTimeline=landscape&&maxHeight<206;
-  return {side,landscape,margin,panelWidth,maxHeight,expandedHeight:Math.min(maxHeight,540),
-    compactTimeline,headerTools,headerWidth,inlineTools:landscape||(!side&&available<580)};
+  // The middle stop leaves the map tools clear. At full height Back stays
+  // in the top row even when the phone sheet fills its surrounding edges.
+  const top=insets.top+72,bottom=12;
+  const maxHeight=Math.max(0,height-insets.bottom-top-bottom);
+  const mapRoom=available<580?Math.max(172,available*.42):Math.max(280,available*.43);
+  const expandedHeight=Math.max(0,Math.min(maxHeight,side?540:Math.min(480,available-mapRoom)));
+  // Keep the timeline pinned, with room for at least one row underneath.
+  const compactTimeline=maxHeight<206;
+  const inlineTime=maxHeight<300;
+  return {side,landscape,margin,panelWidth,top,bottom,maxHeight,expandedHeight,
+    compactTimeline,inlineTime,headerTools,headerWidth,inlineTools:landscape||(!side&&available<580)};
 }
 
 /** On short displays give one playing clip the space beside the transport.
  * Keep enough room for both seek buttons and fall back to the full-width
  * scroll layout for larger text or a group of simultaneous clips. */
 export function replayClipWidth(panel:ReturnType<typeof replayPanel>,videos:number,fontScale:number) {
-  if(videos!==1||!panel.landscape||panel.maxHeight>360||panel.panelWidth<306||fontScale>1.3)return 0;
+  if(videos!==1||!panel.landscape||panel.compactTimeline||panel.maxHeight>360||panel.panelWidth<306||fontScale>1.3)return 0;
   return Math.min(98,panel.panelWidth-228);
+}
+
+// A single clip can stay with the controls between portrait and landscape.
+// Larger groups or a short viewport must be able to scroll past the videos.
+export function replayMediaPlacement(panel:ReturnType<typeof replayPanel>,videos:number,fontScale:number) {
+  const width=replayClipWidth(panel,videos,fontScale);
+  return {width,scroll:videos>1||videos===1&&!width&&panel.maxHeight<440};
 }
 
 /** Keep the camera target in the area left uncovered by the measured controls. */

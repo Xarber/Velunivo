@@ -84,7 +84,7 @@ Use the 16 Pro simulator with accessibility-large text and restart the app so th
 
 ### Replay checks
 
-Run `node scripts/test-replay.mjs <web-origin>` with Playwright available on the module path. Set `CHROME_CHANNEL=chrome` for installed Chrome, `VELUNIVO_CHECK_DIR` for local screenshots and `DARK=1 REDUCE=1` for the dark, reduced-motion run. The independent browser profile seeds local test data including a synthetic silent WebM. It checks Back, horizontal controls, keyboard and pointer seek, simulated visibility change, timed bookmarks, video playback, end and tab departure. `BASELINE=1` is only for observations of earlier versions. For native validation also check actual app suspension and resume, contrast, the platform slider, rotation and the tab or sidebar insets. A browser event does not establish native lifecycle behavior.
+Run `node scripts/test-replay.mjs <web-origin>` with Playwright available on the module path. Set `CHROME_CHANNEL=chrome` for installed Chrome, `VELUNIVO_CHECK_DIR` for local screenshots and `DARK=1 REDUCE=1` for the dark, reduced-motion run. The independent browser profile seeds local test data including a synthetic silent WebM or MP4. Use `BROWSER=webkit` to exercise WebKit. It checks Back, partial and full height, list handoff in both directions, a continuously dragged grip, pinned playback, diagonal scrubbing, keyboard and pointer seek, simulated visibility change, timed bookmarks, video playback, end and tab departure. `BASELINE=1` is only for observations of earlier versions. For native validation also check actual app suspension and resume, contrast, the platform slider, rotation and the tab or sidebar insets. A browser event does not establish native lifecycle behavior.
 
 ### Web language delivery
 

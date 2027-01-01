@@ -5,15 +5,17 @@ import {createRequire} from 'node:module';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {seedGuestHistory} from './qa/guest-history.mjs';
+import {checkPositionFixture} from './testing/position-fixture.mjs';
 
-const {chromium} = createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE || import.meta.url)('playwright');
+const {chromium,webkit} = createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE || import.meta.url)('playwright');
+const useWebKit=process.env.BROWSER==='webkit';
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:8082').origin;
 const output = process.env.VELUNIVO_CHECK_DIR;
 const baseline=process.env.BASELINE==='1';
-const browser=await chromium.launch({
+const browser=await (useWebKit?webkit.launch():chromium.launch({
   channel:process.env.CHROME_CHANNEL||undefined,
   args:['--disable-background-networking','--disk-cache-size=8192000'],
-});
+}));
 if(output)await mkdir(output,{recursive:true});
 const context=await browser.newContext({
   locale:'en-US',viewport:{width:390,height:844},serviceWorkers:'block',
@@ -45,7 +47,9 @@ async function seed(){
     canvas.width=96;canvas.height=64;
     const brush=canvas.getContext('2d');
     const stream=canvas.captureStream(10);
-    const recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+    const mimeType=['video/webm','video/mp4'].find(type=>MediaRecorder.isTypeSupported(type));
+    if(!mimeType)throw new Error('No supported silent clip format');
+    const recorder=new MediaRecorder(stream,{mimeType});
     const recorded=new Promise(resolve=>{recorder.ondataavailable=event=>resolve(event.data);});
     recorder.start();
     for(let i=0;i<15;i++){
@@ -81,7 +85,8 @@ async function seed(){
       const put=(key,value)=>data.put(JSON.stringify(value),key);
       const startedAt=ride.startedAt;
       const preview=ride.preview;
-      ride.bookmarks=[{id:'one',name:'Water stop',timestamp:startedAt+120000,coordinate:preview[10]}];
+      ride.bookmarks=[{id:'one',name:'Water stop',timestamp:startedAt+120000,coordinate:preview[10]},
+        ...Array.from({length:10},(_,i)=>({id:'extra-'+i,name:'Stop '+(i+1),timestamp:startedAt+150000+i*30000,coordinate:preview[11+i]}))];
       put('ride-summary-v1:guest-0',ride);
       const riders=[{id:'guest-A',name:'Guest A'},{id:'guest-B',name:'Guest B'}];
       const id='test-visit';
@@ -91,14 +96,74 @@ async function seed(){
       put('memory-ids-v1',[id]);
       put('memory-summary-v1:'+id,{schema:1,id,startedAt,endedAt:startedAt+5500,
         name:'City park',includeVideo:true,ownerId:riders[0].id,preview,locationChunks:1,locations:points.length,riders,
-        media:[{id:'local-clip',mime:'video/webm',riderId:riders[0].id,startedAt,endedAt:startedAt+1500,bytes:bytes.byteLength}]});
+        media:[{id:'local-clip',mime:mimeType,riderId:riders[0].id,startedAt,endedAt:startedAt+1500,bytes:bytes.byteLength}]});
       put('memory-locations-v1:'+id+':0',points);
     };
     await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
     db.close();
   });
 }
+async function checkReplaySheet(range){
+  const sheet=page.getByTestId('explore-sheet');
+  const grip=page.getByTestId('explore-sheet-grip');
+  const body=page.getByTestId('explore-sheet-scroll');
+  const position=()=>sheet.evaluate(el=>({
+    height:el.getBoundingClientRect().height,
+    offset:el.querySelector('[data-testid="explore-sheet-scroll"]').scrollTop,
+    timeline:el.querySelector('input[type="range"]').getBoundingClientRect().top,
+  }));
+  const before=await position();
+  await body.hover();
+  await page.mouse.wheel(0,30);
+  await page.waitForFunction(h=>document.querySelector('[data-testid="explore-sheet"]').getBoundingClientRect().height>h+3,before.height);
+  assert.equal((await position()).offset,0,'The list must stay at the top until the panel fills the available space');
+  await page.waitForTimeout(500);
+  const full=await position();
+  assert.ok(full.height>before.height+80,'Full phone panel');
+  await assertReachable(button('Back to recorded rides'));
+  await body.hover();
+  await page.mouse.wheel(0,90);
+  await page.waitForFunction(()=>document.querySelector('[data-testid="explore-sheet-scroll"]').scrollTop>10);
+  const scrolled=await position();
+  assert.ok(Math.abs(full.timeline-scrolled.timeline)<1,'Timeline stays pinned when reading details');
+  await assertReachable(button('Replay'));
+  await capture('full-details');
+  await page.mouse.wheel(0,-35);
+  await page.waitForFunction(y=>document.querySelector('[data-testid="explore-sheet-scroll"]').scrollTop<y,scrolled.offset);
+  const reversed=await position();
+  assert.ok(reversed.offset>0&&Math.abs(full.height-reversed.height)<1,'Scroll back through the list before reducing height');
+  await page.mouse.wheel(0,-165);
+  await page.waitForFunction(h=>document.querySelector('[data-testid="explore-sheet"]').getBoundingClientRect().height<h-4,full.height);
+  await page.waitForTimeout(450);
+  assert.equal((await position()).offset,0);
+  await button('Collapse replay').click();
+  await button('Expand replay').waitFor();
+  await assertReachable(button('Replay'));
+  const low=(await sheet.boundingBox()).height;
+  assert.ok(low<before.height-50,'Collapse to just the playback controls');
+  const handle=await grip.boundingBox();
+  await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x+handle.width/2,handle.y-145,{steps:10});
+  const dragged=(await sheet.boundingBox()).height;
+  assert.ok(dragged>low+100&&dragged<before.height,'Handle follows the pointer before release');
+  await page.waitForTimeout(140);
+  await page.mouse.up();
+  await page.waitForTimeout(420);
+  const track=await range.boundingBox();
+  const height=(await sheet.boundingBox()).height;
+  await page.mouse.move(track.x+4,track.y+track.height/2);
+  await page.mouse.down();
+  await page.mouse.move(track.x+track.width*.69,track.y-15,{steps:12});
+  await page.mouse.up();
+  await page.waitForTimeout(350);
+  assert.ok(Number(await range.inputValue())>400000,'Diagonal timeline seek');
+  assert.ok(Math.abs((await sheet.boundingBox()).height-height)<1,'Seeking must not resize the sheet');
+  await range.press('Home');
+  console.log('Replay drag, expansion, scroll handoff, pinned timeline and diagonal seek passed');
+}
 try {
+  if(useWebKit)await checkPositionFixture(page,origin,{latitude:45.4642,longitude:9.19,accuracy:7});
   await seed();
   await page.goto(origin+'/?openApp=1',{waitUntil:'domcontentloaded',timeout:45000});
   await button('Skip tour').click();
@@ -111,6 +176,7 @@ try {
   const range=page.getByRole('slider',{name:'Replay timeline',exact:true});
   if(!baseline){
     await assertReachable(button('Back to recorded rides'));
+    await checkReplaySheet(range);
     await button('Jump to bookmark · Water stop · 2:00').click();
     assert.equal(await range.inputValue(),'120000');
     await range.press('ArrowRight');
@@ -182,6 +248,7 @@ try {
   await page.getByText('Library',{exact:true}).last().click();
   await page.goto(origin+'/offline/memories?id=test-visit',{waitUntil:'domcontentloaded',timeout:30000});
   await button('Back to Memories').waitFor();
+  if(!baseline)await page.getByTestId('explore-sheet-grip').waitFor();
   await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
   await capture('memory');
   if(!baseline)await assertReachable(button('Back to Memories'));
