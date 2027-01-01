@@ -30,7 +30,18 @@ final class ExploreSheetUITests: XCTestCase {
             skip.exists || record.exists
         }, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [home], timeout: 45), .completed)
-        if skip.exists { skip.tap() }
+        if skip.exists {
+            landscape(.landscapeLeft)
+            let first = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Compare bicycle and road routes")).firstMatch
+            let advance = app.buttons["Continue"].firstMatch
+            ready(first, "First-run explanation")
+            ready(advance, "First-run action")
+            XCTAssertLessThanOrEqual(first.frame.maxY, advance.frame.minY)
+            capture("landscape-tour")
+            XCUIDevice.shared.orientation = .portrait
+            ready(skip, "Close welcome")
+            skip.tap()
+        }
         ready(record, "Explore is ready")
     }
 
