@@ -45,7 +45,7 @@ export function WeatherPreference(){
 
 type Props={
   compact:boolean;fix:Fix|null;kind:Vehicle['kind'];miles:boolean;now:number;top:number;
-  focused:boolean;capture:boolean;covered?:boolean;blurTarget:React.RefObject<View|null>;
+  focused:boolean;capture:boolean;covered?:boolean;overlayHeight:number;blurTarget:React.RefObject<View|null>;
 };
 const emptySize={width:0,height:0};
 type PanelState='closed'|'open'|'closing';
@@ -65,7 +65,7 @@ export default function RideWeather(props:Props){
   const visible=useAppVisible() && props.focused;
   return visible?<WeatherControl {...props}/>:null;
 }
-function WeatherControl({compact,fix,kind,miles,now,top,capture,covered=false,blurTarget}:Props){
+function WeatherControl({compact,fix,kind,miles,now,top,capture,covered=false,overlayHeight,blurTarget}:Props){
   const p=usePalette();
   const {height}=useWindowDimensions();
   const insets=useSafeAreaInsets();
@@ -162,7 +162,7 @@ function WeatherControl({compact,fix,kind,miles,now,top,capture,covered=false,bl
         </PressMotion>}
       </Animated.View>
       {mounted && <Animated.View ref={dialog} onLayout={measurement(setPanel)}
-        style={[s.panel,Platform.OS!=='web' && {maxHeight:Math.max(80,height-top-insets.bottom-12)},detail]}
+        style={[s.panel,Platform.OS!=='web' && {maxHeight:Math.max(80,Math.min(height-insets.bottom,overlayHeight)-top-12)},detail]}
         role="dialog" aria-modal aria-label={t('Ride weather')} pointerEvents={open?'auto':'none'}>
         <ScrollView style={{flexShrink:1,minHeight:0}} contentContainerStyle={s.body}
           contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled">

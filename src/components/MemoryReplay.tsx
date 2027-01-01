@@ -52,7 +52,7 @@ export default function MemoryReplay({memory,onBack}:{memory:RideMemory;onBack()
   const clipWidth=replayClipWidth(layout.panel,media.filter(clip=>clip.mime.startsWith('video/')).length,fontScale);
   const playback=useMemo(()=>({at,playing,rate}),[at,playing,rate]);
   return <View style={{flex:1,backgroundColor:p.bg}} onLayout={layout.onLayout}>
-    {focused&&<RideMap toolsTop={layout.insets.top+16} routes={routes} selected={route} trace={trace}
+    {focused&&<RideMap toolsTop={layout.insets.top+16} toolsRight={layout.insets.right+12} routes={routes} selected={route} trace={trace}
       groupRiders={riders} follow={false} fitPadding={layout.padding}/>}
     <ReplayDock title={memory.name} clock={clock} layout={layout} backLabel="Back to Memories" onBack={onBack}
       clipWidth={clipWidth}

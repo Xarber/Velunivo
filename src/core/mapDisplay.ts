@@ -16,6 +16,8 @@ export function appleMapType(satellite:boolean, tilted:boolean, transit?:boolean
 export type MapToolsProps={
   tools?:'toolbar'|'compact'|'preview';
   toolsTop?:number;
+  /** Override when using a custom top position on a full-bleed map. */
+  toolsRight?:number;
   tilted?:boolean;
   areaSelection?:unknown;
 };

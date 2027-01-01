@@ -25,10 +25,10 @@ export function SatelliteButton(){
 }
 
 // Small maps and pickers have no navigation toolbar of their own.
-export default function MapDisplayTools({top,tilted,allowTilt}:{top?:number;tilted:boolean;allowTilt:boolean}){
+export default function MapDisplayTools({top,right,tilted,allowTilt}:{top?:number;right?:number;tilted:boolean;allowTilt:boolean}){
   const {updateNavigationOptions}=useStore(),p=usePalette(),insets=useSafeAreaInsets();
   return <GlassSurface interactive style={{position:'absolute',top:top??insets.top+76,
-    right:top===undefined?insets.right+14:12,alignItems:'center',flexDirection:'row',
+    right:right??(top===undefined?insets.right+14:12),alignItems:'center',flexDirection:'row',
     borderRadius:23,padding:2,boxShadow:'0 2px 12px #00000022'}}>
     {allowTilt&&<>
       <PressMotion accessibilityRole="button" accessibilityLabel={t(tilted?'Use flat map':'Use 3D tilted map')}

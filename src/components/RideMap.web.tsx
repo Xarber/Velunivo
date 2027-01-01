@@ -53,7 +53,7 @@ export default function RideMap(props: MapProps) {
   return (
     <View style={{flex: 1}}>
       {surface}
-      <MapDisplayTools {...mode} top={props.toolsTop} />
+      <MapDisplayTools {...mode} top={props.toolsTop} right={props.toolsRight} />
     </View>
   );
 }

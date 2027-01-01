@@ -36,7 +36,7 @@ export default function RideMap(props: MapProps & { offlineMap?: string }) {
     ? <OfflineRideMap {...props} tilted={mode.tilted} offlineStyle={props.offlineMap}/>
     : <DeviceMap {...props} tilted={mode.tilted}/>;
   if(!mode.compact)return surface;
-  return <View style={{flex:1}}>{surface}<MapDisplayTools {...mode} top={props.toolsTop}/></View>;
+  return <View style={{flex:1}}>{surface}<MapDisplayTools {...mode} top={props.toolsTop} right={props.toolsRight}/></View>;
 }
 function DeviceMap({ routes, selected, position, follow, onPick, traffic, startPoint, endPoint, fitPadding, heading = 0, navigating = false, recordingFollow=false, followPadding, tilted = false, overviewRequest = 0, overview = false, onPan, trace, completedMeters, transit,positionLabel,positionAt,planningStops,areaSelection,groupRiders=[],showGhosts=false,bookmarks=[],scratchContext,scratchHighlight,onScratchTile,mapBounds,scratchIndexOverride }: MapProps) {
  const initial=useInitialMapLocation();

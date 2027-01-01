@@ -445,12 +445,12 @@ export default function Explore() {
     </BlurTargetView>
     {!active && !keyboardPanel && (picking?<View pointerEvents="box-none" style={[s.header,{top:headerTop,left:16+webLeft,right:16+webRight}]}>
       <GlassSurface style={s.brandCard}><Brand/></GlassSurface>
-    </View>:<RideWeather fix={live.fix} kind={profile.kind} blurTarget={weatherBackdrop}
+    </View>:<RideWeather fix={live.fix} kind={profile.kind} blurTarget={weatherBackdrop} overlayHeight={overlay}
       compact={width-webLeft-webRight<148+124*fontScale} miles={navigationOptions.unit==='mi'} now={now}
       covered={covered} focused={focused && ready} top={headerTop} capture={process.env.EXPO_PUBLIC_CAPTURE_FIXTURES==='1' && !!capture}/>)}
     <NativeTabSafeOverlay bottomInset={bottomInset} onHeight={setOverlayHeight}><GroupCameraPreview active={active} right={12+webRight} bottom={wide?(ridePanel.toolsOnMap?68:16):(visiblePanelHeight??176)+24}/>
-      {previewPin && <View style={{position:'absolute',bottom:195,left:12}}><Button title={t("Back to Where to")} icon="search" onPress={openPlanner} /></View>}
-      {picking && <View style={{ position: 'absolute', bottom: 12, left: 12 }}><Button title={t("Cancel map selection")} secondary onPress={() => { setPicking(null); setPlanner(true); }} /></View>}
+      {previewPin && <View style={{position:'absolute',bottom:195,left:12+webLeft}}><Button title={t("Back to Where to")} icon="search" onPress={openPlanner} /></View>}
+      {picking && <View style={{ position: 'absolute', bottom: 12, left: 12+webLeft }}><Button title={t("Cancel map selection")} secondary onPress={() => { setPicking(null); setPlanner(true); }} /></View>}
     {!picking && <ExploreSheet {...sheetProps}
       frame={{floating,left:sheetLeft,width:sheetWidth,screenWidth:width,top:sheetTop,
         bottom:keyboardPanel?.bottom??panelBottom,insetBottom:bottomInset}}
