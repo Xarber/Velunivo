@@ -76,7 +76,9 @@ test('the iPhone navigation stack stays fixed and only form content gets keyboar
   });
   const mapName=screen.MapNameForm({children:'name'});
   assert.equal(mapName.type,'scroll');
-  assert.equal(mapName.props.automaticallyAdjustKeyboardInsets,true);
+  assert.equal(mapName.props.automaticallyAdjustKeyboardInsets,false,'download panel already fits the keyboard frame');
+  assert.equal(mapName.props.keyboardDismissMode,'interactive');
+  assert.equal(mapName.props.keyboardShouldPersistTaps,'handled');
   assert.equal(screen.events.size,0);
 });
 

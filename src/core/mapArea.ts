@@ -5,6 +5,14 @@ export interface SelectionRect {x:number;y:number;width:number;height:number;}
 export interface MapAreaSelection {rect:SelectionRect;onChange(bounds:AreaBounds):void;}
 type MapPadding={top:number;left:number;right:number;bottom:number};
 
+// Keep the Back target outside the name scroll view. A keyboard can leave
+// space for only one field. Use the leading edge for Back in that case.
+export function mapEditorHeader(height:number,width:number,fontScale:number){
+  const scale=Math.max(1,fontScale);
+  // Two insets, button row, gap, then the field and its label.
+  return height>=32+44+10+78*scale && width>=54+174*scale ? 'above' : 'beside';
+}
+
 // Saved Places has its own header outside the map. Reserving route panels
 // here could leave no height at all for the coordinates on short phones.
 const placeMargin:MapPadding={top:24,bottom:24,left:24,right:24};

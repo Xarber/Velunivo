@@ -134,10 +134,11 @@ export function pointScrollTarget(offset:number,top:number,height:number,y:numbe
   return offset;
 }
 
-// The square stays fixed when a long name, a warning or the keyboard
-// changes how much of the download form fits in the available space.
+// The selector already fits the native keyboard frame. A second automatic
+// inset would scroll its heading offscreen as the keyboard slides in.
 export function MapNameForm({children}:Children){
-  return <ScrollView {...phoneForm} keyboardShouldPersistTaps="handled" style={{flex:1,minHeight:0}}
+  return <ScrollView automaticallyAdjustKeyboardInsets={false} keyboardDismissMode={phoneForm.keyboardDismissMode}
+    keyboardShouldPersistTaps="handled" style={{flex:1,minHeight:0,minWidth:0}}
     contentContainerStyle={{gap:12,paddingBottom:4}}>
     {children}
   </ScrollView>;

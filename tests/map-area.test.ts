@@ -1,5 +1,13 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {areaBounds,validateArea,areaDimensions,createAreaAnchor,downloadAreaLayout,cropMatchesMap,pickerPadding} from '../src/core/mapArea';
+import {areaBounds,validateArea,areaDimensions,createAreaAnchor,downloadAreaLayout,cropMatchesMap,pickerPadding,mapEditorHeader} from '../src/core/mapArea';
+
+test('download editor keeps a separate Back target when the keyboard leaves only one line',()=>{
+  assert.equal(mapEditorHeader(178,332,1),'above');
+  assert.equal(mapEditorHeader(138,332,1),'beside');
+  assert.equal(mapEditorHeader(178,332,1.3),'beside');
+  assert.equal(mapEditorHeader(310,244,1.5),'beside');
+  assert.equal(mapEditorHeader(360,390,1.5),'above');
+});
 
 test('MapLibre keeps room for a street when the saved-place header leaves a short map',()=>{
   assert.equal(pickerPadding({width:568,height:0}),undefined);

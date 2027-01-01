@@ -198,6 +198,11 @@ final class ExploreSheetUITests: XCTestCase {
         }
         let back = app.buttons["Back to Downloaded Maps"].firstMatch
         ready(back, "Leave without downloading")
+        XCTAssertTrue(app.frame.contains(back.frame))
+        XCTAssertGreaterThanOrEqual(back.frame.height, 44)
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(back.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        }
         back.tap()
         ready(download, "Returned to maps")
     }

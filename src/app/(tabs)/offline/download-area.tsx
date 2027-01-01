@@ -10,7 +10,7 @@ import {exploreBottomInset} from '../../../core/adaptiveChrome';
 import {usesLiquidGlassTabs} from '../../../components/NativeTabSafeOverlay';
 import Text from '../../../components/LocalizedText';
 import {Button,Field,IconButton,usePalette} from '../../../components/ui';
-import {AreaBounds,areaDimensions,downloadAreaLayout,validateArea} from '../../../core/mapArea';
+import {AreaBounds,areaDimensions,downloadAreaLayout,mapEditorHeader,validateArea} from '../../../core/mapArea';
 import {mapAreaFallback} from '../../../core/mapAreaName';
 import {reverseAreaName} from '../../../services/api';
 import {downloadArea} from '../../../services/offline';
@@ -21,7 +21,7 @@ import {goBack} from '../../../services/navigation';
 import {distanceLeft} from '../../../core/rideView';
 import {t} from '../../../i18n/core';
 export default function DownloadArea(){
- const p=usePalette(),insets=useSafeAreaInsets(),{width,height}=useWindowDimensions();
+ const p=usePalette(),insets=useSafeAreaInsets(),{width,height,fontScale}=useWindowDimensions();
  const {navigationOptions,vehicleLocked}=useStore();
  const [bounds,setBounds]=useState<AreaBounds|null>(null);
  const {text:name,input:nameInput,key:nameKey,replace:setName,suggest:suggestName}=useLibraryName();
@@ -40,6 +40,7 @@ export default function DownloadArea(){
    [mapWidth,mapHeight,insets.top,bottom,insets.left,insets.right]);
  const side=rect.width;
  const formHeight=keyboardPanel?.height??form.height;
+ const inlineBack=!!keyboardPanel&&mapEditorHeader(formHeight,form.width,fontScale)==='beside';
  const pinActions=formHeight>=(busy?295:212)&&!keyboardPanel;
  const selection=useMemo(()=>({rect,onChange:(b:AreaBounds)=>setBounds(previous=>previous&&b.every((value,i)=>Math.abs(value-previous[i])<.000001)?previous:b)}),[rect]);
  useEffect(()=>{
@@ -79,6 +80,7 @@ export default function DownloadArea(){
  </>;
  const back=<IconButton label={t('Back to Downloaded Maps')} icon="chevron-back" disabled={busy} onPress={()=>goBack('/offline/maps')}/>;
  const title=<Text accessibilityRole="header" style={{color:p.text,fontSize:horizontal?18:20,fontWeight:'700',flexShrink:1}}>Select map area</Text>;
+ const heading=<View style={{flexDirection:'row',alignItems:'center',gap:10}}>{back}{title}</View>;
  return <View style={{flex:1,backgroundColor:p.bg}} onLayout={e=>{
     const {width:w,height:h}=e.nativeEvent.layout;
     if(w>0&&h>0)setSize(prev=>prev.width===w&&prev.height===h?prev:{width:w,height:h});
@@ -98,9 +100,11 @@ export default function DownloadArea(){
      {back}<GlassSurface expanded style={{padding:10,borderRadius:18,flexShrink:1}}>{title}</GlassSurface>
    </View>}
    <GlassSurface expanded testID="download-options"
-     style={{position:'absolute',...form,top:keyboardPanel?insets.top+8:form.top,height:formHeight,padding:horizontal?12:16,gap:10,borderRadius:24}}>
+     style={{position:'absolute',...form,top:keyboardPanel?insets.top+8:form.top,height:formHeight,
+       flexDirection:inlineBack?'row':'column',padding:inlineBack?8:horizontal?12:16,gap:10,borderRadius:24}}>
+     {keyboardPanel&&(inlineBack?<View style={{alignSelf:'flex-start'}}>{back}</View>:heading)}
      <MapNameForm>
-       {(horizontal||!!keyboardPanel)&&<View style={{flexDirection:'row',alignItems:'center',gap:10}}>{back}{title}</View>}
+       {horizontal&&!keyboardPanel&&heading}
        <Field label={t('Map name')} key={nameKey} {...nameInput} placeholder={t('Map region')} editable={!busy}
          onChangeText={value=>{nameEdited.current=true;nameInput.onChangeText(value);}}/>
        {dimensions&&<Text style={{color:tooLarge?(p.dark?'#F5BB69':'#8A4F07'):p.muted,fontSize:12}}>
