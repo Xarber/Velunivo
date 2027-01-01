@@ -163,11 +163,11 @@ export default function Explore() {
   const [now, setNow] = useState(Date.now());
   const headerTop=useMapHeaderTop();const webLeft=insets.left,webRight=insets.right;
   const cancelRecording=useRef<()=>void>(()=>{});
-  const recordingAccept = useRef<(fix: Fix, arrived?: boolean) => void | Promise<void>>(() => {});
+  const recordingAccept = useRef<(fix: Fix, arrived?: boolean, guide?:Coord[]) => void | Promise<void>>(() => {});
   const pickerTouched=useRef(false),[pickerFocus,setPickerFocus]=useState<Coord>();
   const [picking, setPicking] = useState<'start' | 'end' | null>(null), [follow, setFollow] = useState(true);
   const groupCode = useGroupRide().code;
-  const ride = useRide(selected, profile, navigationOptions, (fix,arrived) => recordingAccept.current(fix,arrived),()=>cancelRecording.current(),groupCode || selected?.kind==='track' ? undefined : reroute), motion = useMotion((navigationOptions.motion && (ride.mode === 'gps'||ride.mode==='simulation')) || (navigationOptions.recordRides && ride.mode === 'gps'));
+  const ride = useRide(selected, profile, navigationOptions, (fix,arrived,guide) => recordingAccept.current(fix,arrived,guide),()=>cancelRecording.current(),groupCode || selected?.kind==='track' ? undefined : reroute), motion = useMotion((navigationOptions.motion && (ride.mode === 'gps'||ride.mode==='simulation')) || (navigationOptions.recordRides && ride.mode === 'gps'));
   const active = ride.mode === 'gps'||ride.mode==='simulation', g = ride.progress;
   const mapBrowsing=useMapBrowsing(active,resumeFollowing);
   const { capture,plan:plannerIntent } = useLocalSearchParams<{capture?:string;plan?:string}>();

@@ -8,6 +8,7 @@ import {distance} from './geo';
 import type {Fix} from './types';
 
 export interface ReplayFrame {
+  pathStep:'move'|'break'|'hold';
   compassHeading:number; travelHeading:number; at:number; fix:Fix|null;
   sample:RideSample; meters:number; telemetry:BridgeSnapshot;
 }
@@ -42,6 +43,7 @@ function frameBuilder(ride:RecordedRide) {
     const at=sample.fix.timestamp,fallback={heading:fallbackHeading,source:'GPS direction'};
     const compass=sample.compass||{heading:null,timestamp:0};
     frames.push({
+      pathStep:!point?'hold':(sample.breakBefore??tracked?.breakBefore)?'break':'move',
       compassHeading:compassTracker.next(fix,compass,true,fallback,at).heading,
       travelHeading:travelTracker.next(fix,compass,false,fallback,at).heading,
       at:Math.max(0,at-ride.startedAt),fix,sample,meters,

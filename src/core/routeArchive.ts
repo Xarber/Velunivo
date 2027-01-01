@@ -120,5 +120,6 @@ export function createRouteArchive(storage: Storage, note: NoteEdit, now = Date.
         notify();
       }
     });
-  return {load, previews, save, remove, subscribe};
+  const recentForReplay = () => queue(async () => (await list(24)).routes);
+  return {load, previews, save, remove, subscribe, recentForReplay};
 }

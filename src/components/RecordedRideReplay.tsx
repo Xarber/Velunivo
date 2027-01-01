@@ -6,7 +6,8 @@ import {prepareReplay,replayFrameAt,type ReplayFrame} from '../core/rideReplay';
 import {ScratchReplay} from '../core/scratchReplay';
 import {createVehicle} from '../core/vehicles';
 import {distanceLeft,displaySpeed} from '../core/rideView';
-import type {Route} from '../core/types';
+import {replayObservations} from '../core/replayPath';
+import {useReplayPath} from '../services/useReplayPath';
 import {t} from '../i18n/core';
 import {goBack} from '../services/navigation';
 import {scratchMap} from '../services/scratchMap';
@@ -72,11 +73,10 @@ export default function RecordedRideReplay({id}:{id:string}){
   const scratched=useMemo(()=>showScratch?scratchReplay?.seek(elapsed):undefined,[scratchReplay,elapsed,showScratch]);
   const frame=frames&&replayFrameAt(frames,elapsed);
   const vehicle=useMemo(()=>ride&&{...createVehicle(ride.vehicle.kind,ride.vehicle.id),...ride.vehicle},[ride]);
-  const route=useMemo<Route|null>(()=>ride&&ride.preview.length>1?{
-    id:'replay-'+id,name:ride.name,kind:'track',source:'gpx',
-    coordinates:ride.trace?.length?ride.trace.flat():ride.preview,steps:[],details:{},warnings:[],
-  }:null,[ride,id]);
-  const routes=useMemo(()=>route?[route]:[],[route]);
+  const points=useMemo(()=>replayObservations(frames??[]),[frames]);
+  const fallback=useMemo(()=>ride?.trace?.length?ride.trace:ride?.preview.length?[ride.preview]:undefined,[ride]);
+  const {route,routes,trace,path}=useReplayPath(points,fallback,id,ride?.name??'',focused&&!id.startsWith('sample-'));
+  const position=useMemo(()=>path.positionAt(elapsed)??frame?.fix?.coordinate,[path,elapsed,frame]);
   const historicalNow=(ride?.startedAt??0)+elapsed;
   const tools=focused&&<MapControls inline={panel.inlineTools} right={12+insets.right} top={insets.top+68}
     follow={follow} compass={n.compass} tilted={n.tilted} overview={overview}
@@ -86,7 +86,7 @@ export default function RecordedRideReplay({id}:{id:string}){
   return <View style={{flex:1,backgroundColor:p.bg}} onLayout={layout.onLayout}>
     {focused&&ride&&<ReplayMap tools="toolbar" bookmarks={ride.bookmarks} scratchContext={scratched?'ride':undefined}
       scratchIndexOverride={scratched?.index} scratchHighlight={scratched?.highlight} routes={routes} selected={route}
-      position={frame?.fix?.coordinate} trace={ride.trace} follow={follow&&!overview} onPan={onPan}
+      position={position} trace={trace} follow={follow&&!overview} onPan={onPan}
       heading={(n.compass?frame?.compassHeading:frame?.travelHeading)??0} navigating tilted={n.tilted}
       overview={overview} overviewRequest={overviewRequest} fitPadding={padding} followPadding={padding}/>}
     {frame&&vehicle&&<View style={{position:'absolute',top:insets.top+(panel.side?12:72),
@@ -99,6 +99,7 @@ export default function RecordedRideReplay({id}:{id:string}){
       controls={panel.inlineTools&&tools} distance={frame?distanceLeft(frame.meters,n.unit):undefined}
       loading={!ride&&!error} error={error} retry={()=>{setError('');retry(v=>v+1);}}>
       {expanded&&ride&&vehicle&&<>
+        {(path.local>0||path.guided>0)&&<Text style={{color:p.muted,fontSize:13}}>Street alignment is estimated. Your recorded distance is unchanged.</Text>}
         {ride.estimatedSpeed&&<Text style={{color:p.dark?'#FFBF71':'#924D0B',fontSize:13}}>GPS speed estimates may be inaccurate.</Text>}
         {!!ride.groupRiders?.length&&<View>
           <ReplayValue icon="people-outline" label="Group riders" value={String(ride.groupRiders.length)}/>

@@ -5,6 +5,7 @@ import {createRouteArchive} from '../core/routeArchive';
 
 const routes=createRouteArchive(AsyncStorage,noteEntityEdit);
 export const loadSavedRoutes=routes.load;
+export const recentReplayRoutes=routes.recentForReplay;
 export const loadRoutePreviews=routes.previews;
 export const subscribeRoutes=routes.subscribe;
 export const saveRoute=routes.save;

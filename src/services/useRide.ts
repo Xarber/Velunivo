@@ -10,14 +10,15 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { speakDirection, stopDirections } from './directionsVoice';
-import { Fix, Profile, Route, NavigationOptions } from '../core/types';
+import {NavigationGuide} from '../core/replayStreets';
+import { Coord, Fix, Profile, Route, NavigationOptions } from '../core/types';
 import {useScratchSession} from './scratchMap';
 import { beginBackgroundLocation } from './backgroundLocation';
 import { updateRideActivity, markActivityPaused } from './useNavigationActivity';
 import { maneuverDistance, bearing, displayableFix } from '../core/rideView';
 import { guidance } from '../core/navigation';
 import { cumulative, pointAt } from '../core/geo';
-export function useRide(route: Route | null, profile: Profile, preferences: NavigationOptions, onFix?: (fix: Fix, arrived?: boolean) => void | Promise<void>, onPermissionDenied?:()=>void,onReroute?:(fix:Fix,index:number)=>Promise<void>) {
+export function useRide(route: Route | null, profile: Profile, preferences: NavigationOptions, onFix?: (fix: Fix, arrived?: boolean, guide?:Coord[]) => void | Promise<void>, onPermissionDenied?:()=>void,onReroute?:(fix:Fix,index:number)=>Promise<void>) {
   const routeRef=useRef(route),rerouteRef=useRef(onReroute);useEffect(()=>{rerouteRef.current=onReroute;},[onReroute]);
   const [gpsAttempt,retryGPS]=useState(0);
   const [completedMeters, setCompletedMeters] = useState(0);
@@ -41,6 +42,7 @@ export function useRide(route: Route | null, profile: Profile, preferences: Navi
     setProgress(null); setFix(null); setCompletedMeters(0);
     const sessionRoute=routeRef.current;if (mode === 'idle' || !sessionRoute) return;
     let cancelled = false, paused = mode === 'gps' && AppState.currentState === 'background', background = false, halted = false, lastAccepted = 0, stopBackground: (()=>Promise<void>) | undefined, subscription: Location.LocationSubscription | undefined, timer: ReturnType<typeof setInterval> | undefined;
+    const guide=new NavigationGuide();
     const hapticGate=new NavigationHapticGate();const speedTracker=new GPSSpeedTracker();const movement = new MovementTracker(),rerouting=new RerouteGate();
     async function accept(incoming: Fix) {
       const raw=mode==='gps'?speedTracker.next(incoming,Platform.OS==='web'):incoming;
@@ -56,10 +58,14 @@ export function useRide(route: Route | null, profile: Profile, preferences: Navi
       if(g.arrived){halted=true;if(timer)clearInterval(timer);subscription?.remove();}
       const pulse=hapticGate.next(g,next.timestamp,currentRoute.id);if(preferencesRef.current.navigationHaptics&&pulse)void (pulse==='turn'?Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium):Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)).catch(()=>{});
       setProgress(g); if (!g.offRoute) setCompletedMeters(v => Math.max(v, g.along));
-      if(mode==='gps'&&rerouting.ready(next,g.offRoute,preferencesRef.current.automaticRerouting)&&rerouteRef.current){setStatus('Finding a new route…');void rerouteRef.current(next,g.index).catch(()=>setStatus('Rerouting failed. Guidance continues on the previous route.')).finally(()=>rerouting.finish());}
+      if(mode==='gps'&&rerouting.ready(next,g.offRoute,preferencesRef.current.automaticRerouting && !!rerouteRef.current)&&rerouteRef.current){setStatus('Finding a new route…');void rerouteRef.current(next,g.index).catch(()=>setStatus('Rerouting failed. Guidance continues on the previous route.')).finally(()=>rerouting.finish());}
       if (g.offRoute) {if(!rerouting.busy)setStatus('Off route · stop safely to replan');}
       else { along.current = g.along; setStatus(g.arrived ? 'You have arrived' : mode === 'simulation' ? 'Simulation · no live GPS' : background ? 'GPS guidance · background enabled' : Platform.OS === 'web' ? 'GPS guidance · keep this page open' : 'GPS guidance · foreground only'); }
-      if(mode==='gps')await onFixRef.current?.(raw,g.arrived);
+      if(mode==='gps'){
+        const leg=tracked?.point && !g.offRoute && preferencesRef.current.recordRides
+          ? guide.accept(tracked.point,currentRoute.coordinates,g,tracked.breakBefore) : undefined;
+        await onFixRef.current?.(raw,g.arrived,leg);
+      }
       if(cancelled || lastAccepted!==next.timestamp)return;
       if(g.arrived){try{await stopBackground?.();}finally{void stopDirections().catch(console.warn);if(!cancelled)setMode('arrived');}return;}
       const cue = g.next ? `${g.next.index}-${(g.maneuverMeters ?? 0) < 40 ? 'near' : 'ahead'}` : '';

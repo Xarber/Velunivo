@@ -13,7 +13,7 @@ import {sampleBluetooth,automaticBatteryUsage,updateTripBluetooth} from '../blue
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MovementTracker } from '../core/movement';
 import { AppState } from 'react-native';
-import { Fix, Route, Vehicle } from '../core/types';
+import { Coord, Fix, Route, Vehicle } from '../core/types';
 import { qualifiesRecordedRide, appendSample, freshVector, RecordedRide, RideSample, VectorReading } from '../core/recordings';
 import { liveRecording, persistRide } from './rideHistory';
 export function useRideRecorder(active: boolean, enabled: boolean, arrived: boolean, route: Pick<Route, 'id' | 'name' | 'startLabel' | 'endLabel'> | null, vehicle: Vehicle, motion: { accelerometer: VectorReading | null; gyroscope: VectorReading | null }, compass: { heading: number | null; timestamp: number }, askBatteryUsage = false, minimumMeters = 100) {
@@ -33,13 +33,14 @@ export function useRideRecorder(active: boolean, enabled: boolean, arrived: bool
     const completed=s.ride;const write = persistRide(s.ride, chunks).then(() => {if(status)void nameRecordedTrip(completed).catch(()=>{}); setError(''); for (const c of chunks) if (c.samples.length >= 100) s.pending.delete(c.index); return true; }).catch(e => { s.dirty = true; setError(`Ride could not be saved: ${e.message}. Check device storage.`); return false; });
     return write;
   }, []);
-  const accept = useCallback((fix: Fix, arrived = false) => {noteLiveElectricalGps(fix);
+  const accept = useCallback((fix: Fix, arrived = false, guide?:Coord[]) => {noteLiveElectricalGps(fix);
     const s = session.current; if (!s || s.ride.status !== 'recording' || fix.timestamp <= s.lastTimestamp) return;
     s.lastTimestamp=fix.timestamp;
     const tracked=s.movement.next(fix);
     const now = Date.now(), sensor = sensors.current,snapshot=bluetoothBridge.getSnapshot();
     if(snapshot.state==='connected'&&snapshot.vehicleId===s.ride.vehicle.id&&!snapshot.simulated)s.ride={...s.ride,bluetoothConnected:true};
     const sample: RideSample = { bluetooth:collect.current?sampleBluetooth(bluetoothBridge.getSnapshot(),s.ride.vehicle.id,now):undefined, fix, pathFix: tracked?.point ?? null, breakBefore: tracked?.breakBefore, compass: sensor.compass.heading !== null && now - sensor.compass.timestamp < 3000 ? { heading: sensor.compass.heading, timestamp: sensor.compass.timestamp } : null, accelerometer: freshVector(sensor.motion.accelerometer, now), gyroscope: freshVector(sensor.motion.gyroscope, now) };
+    if(guide && tracked?.point && !tracked.breakBefore)sample.replayGuide=guide;
     s.ride = {...appendSample(rememberRideRiders(s.ride,getGroupActivityRiders()), sample, s.previous),trace:s.displayPath.next(sample)}; if(tracked?.point)s.previous = tracked.point; setRecord(s.ride); s.buffer.push(sample); s.dirty = true;
     if (arrived || s.buffer.length >= 100 || AppState.currentState !== 'active') return flush(arrived ? 'arrived' : undefined)?.then(() => {});
   }, [flush]);

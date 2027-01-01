@@ -12,7 +12,14 @@ export function routeStroke(satellite:boolean,tilted:boolean,renderer:'mapkit'|'
 }
 export const ROUTE_GREEN = '#28DAB0';
 export const ROUTE_GRAY = '#A7AFBA';
-export function routeLayers(routes: Route[], selected: Route | null, completedMeters?: number, trace?: Coord[][],accent=ROUTE_GREEN) {
+export type MapTrace = Coord[][] | {replay:Coord[][]};
+export function routeLayers(routes: Route[], selected: Route | null, completedMeters?: number, trace?: MapTrace,accent=ROUTE_GREEN) {
+  // A replay's flattened coordinates are only used to fit the map.
+  // Never draw a straight chord across a missing GPS interval.
+  if(trace && !Array.isArray(trace)){
+    return trace.replay.filter(line=>line.length>1).map((coordinates,i)=>
+      ({id:`replay-segment-${i}`,coordinates,color:accent,outline:'#075C50'}));
+  }
   const trail=(trace || []).filter(segment=>segment.length>1).map((coordinates,i)=>({id:`travelled-trace-${i}`,coordinates,color:ROUTE_GRAY,outline:'#56616E'}));
   const alternatives = [...trail, ...routes.filter(r => r.id !== selected?.id).map(r => ({ id: `${r.id}-alternative`, coordinates: r.coordinates, color: ROUTE_GRAY, outline: '#56616E' }))];
   if (!selected) return alternatives;

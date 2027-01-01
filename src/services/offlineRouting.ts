@@ -32,6 +32,18 @@ async function roadIndex():Promise<RoadPackInfo[]>{
 export async function roadPacks():Promise<RoadPackInfo[]>{
  return Promise.all((await roadIndex()).map(async p=>({...p,name:await downloadedMapName(p.id,p.name,p.bounds)})));
 }
+/** Replay reads existing coverage only. No geocoder, network request or
+ * routing graph is needed. Release each decoded pack before the next. */
+export async function* replayRoadPacks(bounds:AreaBounds,current:()=>boolean){
+ const [w,s,e,n]=bounds;
+ for(const info of await roadIndex()){
+   if(!current())return;
+   const box=info?.bounds;
+   if(!Array.isArray(box)||box[0]>e||box[1]>n||box[2]<w||box[3]<s)continue;
+   const pack=await loadPack(info).value;
+   if(pack&&current())yield pack;
+ }
+}
 /** Read only matching coverage; retain one decoded pack, rather than every downloaded city. */
 function loadPack(info:RoadPackInfo):PackCache{
  const key=JSON.stringify([info.id,info.downloadedAt,info.chunks,info.bytes]);

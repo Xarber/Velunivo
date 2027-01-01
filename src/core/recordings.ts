@@ -3,7 +3,10 @@ import { Coord, Fix, Vehicle } from './types';
 import { usableMovementFix } from './movement';
 import { distance } from './geo';
 export interface VectorReading { x: number; y: number; z: number; timestamp: number; }
-export interface RideSample { displayCoordinate?:Coord; bluetooth?:TripBluetooth; pathFix?: Fix | null; breakBefore?: boolean; fix: Fix; compass: { heading: number; timestamp: number } | null; accelerometer: VectorReading | null; gyroscope: VectorReading | null; }
+export interface RideSample {
+ /** Optional display-only section of the navigated path between accepted fixes. */
+ replayGuide?:Coord[];
+ displayCoordinate?:Coord; bluetooth?:TripBluetooth; pathFix?: Fix | null; breakBefore?: boolean; fix: Fix; compass: { heading: number; timestamp: number } | null; accelerometer: VectorReading | null; gyroscope: VectorReading | null; }
 export interface RideBookmark {id:string;name:string;coordinate:Coord;timestamp:number;}
 export interface RecordedRide {
   /** Derived from the original GPS samples at finalization. Missing on older rides. */

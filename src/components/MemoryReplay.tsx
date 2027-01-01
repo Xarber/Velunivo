@@ -10,6 +10,7 @@ import {sampleMemoryLocations} from '../core/sampleData';
 import {riderInitials} from '../groups/model';
 import {useGroupClock} from '../groups/useGroupClock';
 import {useReplayClock} from '../services/useReplayClock';
+import {useReplayPath} from '../services/useReplayPath';
 import RideMap from './RideMap';
 import ReplayDock,{useReplayLayout} from './ReplayDock';
 import MemoryTrackPlayback from './MemoryTrackPlayback';
@@ -38,29 +39,27 @@ export default function MemoryReplay({memory,onBack}:{memory:RideMemory;onBack()
     return ()=>{current=false;};
   },[memory,sample,attempt,focused,locations]);
 
+  const own=useMemo(()=>timeline.tracks.find(track=>track.rider.id===memory.ownerId)?.locations??[],[timeline,memory.ownerId]);
+  const fallback=useMemo(()=>memory.preview?.length?[memory.preview]:undefined,[memory.preview]);
+  const {routes,route,trace,path}=useReplayPath(own,fallback,memory.id,memory.name,focused&&!sample);
   const riders=useMemo(()=>timeline.tracks.map((track,order)=>{
     const point=memoryLocationAt(track.locations,at);
-    return {...track.rider,order,position:point?.coordinate??null,updatedAt:now-(at-(point?.at??timeline.start)),voice:false};
-  }),[timeline,at,now]);
-  const route=useMemo(()=>{
-    const own=timeline.tracks.find(track=>track.rider.id===memory.ownerId)?.locations;
-    const coordinates=own&&own.length>1?own.map(v=>v.coordinate):memory.preview??[];
-    return coordinates.length>1?{id:memory.id,name:memory.name,kind:'track' as const,source:'gpx' as const,
-      coordinates,steps:[],details:{},warnings:[]}:null;
-  },[timeline,memory]);
-  const routes=useMemo(()=>route?[route]:[],[route]);
+    const position=point && track.rider.id===memory.ownerId?path.positionAt(at):point?.coordinate;
+    return {...track.rider,order,position:position??null,updatedAt:now-(at-(point?.at??timeline.start)),voice:false};
+  }),[timeline,at,now,path,memory.ownerId]);
   const media=useMemo(()=>timeline.tracks.flatMap(track=>memoryMediaAt(track.media,at)),[timeline,at]);
   const {fontScale}=useWindowDimensions();
   const clipWidth=replayClipWidth(layout.panel,media.filter(clip=>clip.mime.startsWith('video/')).length,fontScale);
   const playback=useMemo(()=>({at,playing,rate}),[at,playing,rate]);
   return <View style={{flex:1,backgroundColor:p.bg}} onLayout={layout.onLayout}>
-    {focused&&<RideMap toolsTop={layout.insets.top+16} routes={routes} selected={route}
+    {focused&&<RideMap toolsTop={layout.insets.top+16} routes={routes} selected={route} trace={trace}
       groupRiders={riders} follow={false} fitPadding={layout.padding}/>}
     <ReplayDock title={memory.name} clock={clock} layout={layout} backLabel="Back to Memories" onBack={onBack}
       clipWidth={clipWidth}
       playbackMedia={active&&media.length>0?<MemoryTrackPlayback media={media} playback={playback} compact={!!clipWidth}/>:null}
       loading={!locations&&!error} error={error} retry={()=>{setError('');retry(v=>v+1);}}>
       {sample&&<Text style={{color:p.muted,fontSize:12}}>Sample data · stored only on this device</Text>}
+      {layout.expanded&&path.local>0&&<Text style={{color:p.muted,fontSize:13}}>Street alignment is estimated. Your recorded distance is unchanged.</Text>}
       {locations?.incomplete&&<Text accessibilityRole="alert" style={{color:p.muted}}>Some recorded locations are missing.</Text>}
       {layout.expanded&&<View style={{gap:4}}>
         <Text accessibilityRole="header" style={{color:p.text,fontSize:16,fontWeight:'700'}}>{t('Group riders')} · {timeline.tracks.length}</Text>
