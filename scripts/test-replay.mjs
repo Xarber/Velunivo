@@ -156,10 +156,13 @@ try {
   }
   await button('Expand replay').click();
   if(!baseline){
-    await page.setViewportSize({width:568,height:320});
-    await capture('short-ride');
-    for(const action of ['Replay','Forward 30 seconds','Back 30 seconds','Collapse replay']){
-      await assertReachable(button(action));
+    // Reserve the 24 points normally consumed by a phone status bar, too.
+    for (const height of [320,296]) {
+      await page.setViewportSize({width:568,height});
+      await capture('short-ride-'+height);
+      for(const action of ['Replay','Forward 30 seconds','Back 30 seconds','Collapse replay']){
+        await assertReachable(button(action));
+      }
     }
     await button('Collapse replay').click();
     await capture('short-ride-folded');
@@ -203,7 +206,7 @@ try {
   await button('Replay').waitFor({timeout:8000});
   if(!baseline){
     assert.equal(await range.inputValue(),'5500');
-    await page.setViewportSize({width:568,height:320});
+    await page.setViewportSize({width:568,height:296});
     await capture('short-memory');
     await assertReachable(button('Replay'));
     await page.setViewportSize({width:844,height:390});
