@@ -34,6 +34,7 @@ import { Route, Coord } from '../core/types';
 import { routeBounds } from '../core/geo';
 import { serverUrl } from '../services/api';
 import {loadWebBase,setWebAppearance} from '../services/webMapPalette';
+import {webMapGesture} from '../services/webMapGesture';
 export interface MapProps extends MapToolsProps {showGhosts?:boolean;bookmarks?:import('../core/recordings').RideBookmark[];mapBounds?:[number,number,number,number];scratchIndexOverride?:import('../core/scratchMap').ScratchIndex;scratchContext?:import('../services/useScratchLayer').ScratchContext;scratchHighlight?:string[];onScratchTile?(id:string):void;groupRiders?:import('../groups/model').GroupMember[]; areaSelection?:MapAreaSelection; transit?: boolean; trace?: import('../core/routeLayers').MapTrace; completedMeters?: number; overview?: boolean; onPan?(): void; routes: Route[]; selected: Route | null; position?: Coord; positionAt?:number;positionLabel?:string; follow?: boolean; heading?: number; navigating?: boolean; recordingFollow?: boolean; followPadding?: MapProps['fitPadding']; tilted?: boolean; overviewRequest?: number; onPick?(p: Coord,resolution?:number): void; traffic?: boolean; startPoint?: Coord; endPoint?: Coord; planningStops?:import('../core/itinerary').RouteStop[]; offlineMap?: string; fitPadding?: { top: number; bottom: number; left: number; right: number }; }
 const noRiders:NonNullable<MapProps['groupRiders']>=[];
 const noBookmarks:NonNullable<MapProps['bookmarks']>=[];
@@ -71,7 +72,12 @@ export default function BrowserMap({ tools, routes, selected, position, follow, 
       loadWebBase(m,peoplePalette.dark);
       firstFix.current = false;
       m.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
-      m.on('movestart', e => {if(e.originalEvent){firstFix.current=true;pan.current?.();}});m.on('move',e=>{if(e.originalEvent)pan.current?.();});m.on('moveend',e=>{if(e.originalEvent)pan.current?.();});
+      const manualMove=webMapGesture(()=>{
+        firstFix.current=true;
+        pan.current?.();
+      });
+      m.on('movestart',manualMove);
+      m.on('move',manualMove);
       // Collapse the default disclosure once, as soon as the style supplies
       // credits. A deliberate tap before load must stay open.
       function collapseInitialCredit() {

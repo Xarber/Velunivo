@@ -141,12 +141,15 @@ try{
       ),[x,y]),kind+' map should receive input');
       await page.mouse.move(x,y);
       await page.mouse.down();
-      await page.mouse.move(x+55,y-8,{steps:10});
+      // Fling and tap immediately. The inertia from a released pointer
+      // used to disable Follow again on the very next animation frame.
+      await page.mouse.move(x+80,y-8,{steps:5});
       await page.mouse.up();
       const follow=button('Follow current location');
       await follow.click({timeout:4000});
       await follow.waitFor({state:'hidden',timeout:4000});
       await settle();
+      assert(!await follow.isVisible(),kind+' should keep following after the old drag finishes');
       const after=await box.boundingBox();
       assert(after && Math.abs(after.y-full.y)<2 && Math.abs(after.height-full.height)<2,
         kind+' panning and recentering should leave the controls open');
