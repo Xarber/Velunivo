@@ -1,5 +1,26 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {areaBounds,validateArea,areaDimensions,createAreaAnchor,downloadAreaLayout,cropMatchesMap} from '../src/core/mapArea';
+import {areaBounds,validateArea,areaDimensions,createAreaAnchor,downloadAreaLayout,cropMatchesMap,pickerPadding} from '../src/core/mapArea';
+
+test('MapLibre keeps room for a street when the saved-place header leaves a short map',()=>{
+  assert.equal(pickerPadding({width:568,height:0}),undefined);
+  assert.equal(pickerPadding({width:0,height:220}),undefined);
+  for(const height of [144,196,220,272]){
+    const pad=pickerPadding({width:568,height});
+    assert.ok(pad);
+    assert.ok(height-pad.top-pad.bottom>=height*2/3);
+    assert.equal(pad.top,pad.bottom);
+    // Viewport changes must not create spurious camera fits after manual panning.
+    assert.equal(pad,pickerPadding({width:812,height:270}));
+  }
+});
+
+test('MapLibre respects custom download bounds only when the map and its crop agree',()=>{
+  const view={width:568,height:320}, {rect,fitPadding}=downloadAreaLayout(568,320,24,49,0,48);
+  assert.equal(pickerPadding(view,rect),undefined);
+  assert.equal(pickerPadding({width:320,height:568},rect,fitPadding),undefined);
+  assert.equal(pickerPadding(view,rect,fitPadding),fitPadding);
+  assert.equal(pickerPadding(view,undefined,fitPadding),fitPadding);
+});
 
 test('download area ignores the unmeasured map and the stale viewport during rotation',()=>{
   const {rect,fitPadding}=downloadAreaLayout(890,402,0,85,62,62);

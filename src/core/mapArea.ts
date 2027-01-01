@@ -3,6 +3,16 @@ import {distance} from './geo';
 export type AreaBounds=[number,number,number,number];
 export interface SelectionRect {x:number;y:number;width:number;height:number;}
 export interface MapAreaSelection {rect:SelectionRect;onChange(bounds:AreaBounds):void;}
+type MapPadding={top:number;left:number;right:number;bottom:number};
+
+// Saved Places has its own header outside the map. Reserving route panels
+// here could leave no height at all for the coordinates on short phones.
+const placeMargin:MapPadding={top:24,bottom:24,left:24,right:24};
+export function pickerPadding(view:{width:number;height:number},rect?:SelectionRect,padding?:MapPadding){
+  if(!(view.width>0 && view.height>0))return;
+  if(rect)return padding && cropMatchesMap(view,rect,padding) ? padding : undefined;
+  return padding??placeMargin;
+}
 
 // Projected corners are reported after pans, automatic camera fits and
 // layout changes. Only a user gesture may replace the area to restore.
@@ -49,7 +59,7 @@ export function downloadAreaLayout(mapFrameWidth:number,height:number,safeTop:nu
 /** MapKit may report ready before onLayout, and rotation can deliver a new
  * crop and its native viewport one frame apart. Never fit a mismatched pair. */
 export function cropMatchesMap(view:{width:number;height:number}, rect:SelectionRect,
-  padding:{top:number;left:number;right:number;bottom:number}){
+  padding:MapPadding){
   return rect.width>0 && rect.height>0 && rect.x===padding.left && rect.y===padding.top &&
     Math.abs(view.width-rect.x-rect.width-padding.right)<1 &&
     Math.abs(view.height-rect.y-rect.height-padding.bottom)<1;

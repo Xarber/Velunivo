@@ -13,7 +13,7 @@ import {VectorScratchOverlay} from './ScratchOverlay';
 import {useScratchViewport} from '../services/useScratchViewport';
 import {useScratchLayer} from '../services/useScratchLayer';
 import GroupPin from './GroupPin';
-import {MapAreaSelection} from '../core/mapArea';
+import {type MapAreaSelection,pickerPadding} from '../core/mapArea';
 import {useMapArea} from '../services/useMapArea';
 import {View} from 'react-native';
 import Text from './LocalizedText';
@@ -29,7 +29,7 @@ import PositionArrow from './PositionArrow';
 import { mapStyle } from './mapConfig';
 import {useNativeMapStyle} from '../services/useNativeMapStyle';
 export interface MapProps extends MapToolsProps {showGhosts?:boolean;bookmarks?:import('../core/recordings').RideBookmark[];mapBounds?:[number,number,number,number];scratchIndexOverride?:import('../core/scratchMap').ScratchIndex;scratchContext?:import('../services/useScratchLayer').ScratchContext;scratchHighlight?:string[];onScratchTile?(id:string):void;groupRiders?:import('../groups/model').GroupMember[]; areaSelection?:MapAreaSelection; offlineStyle?: string; transit?: boolean; trace?: import('../core/routeLayers').MapTrace; completedMeters?: number; overview?: boolean; onPan?(): void; routes: Route[]; selected: Route | null; position?: Coord; positionAt?:number;positionLabel?:string; follow?: boolean; heading?: number; navigating?: boolean; recordingFollow?: boolean; followPadding?: MapProps['fitPadding']; tilted?: boolean; overviewRequest?: number; onPick?(p: Coord,resolution?:number): void; traffic?: boolean; startPoint?: Coord; endPoint?: Coord; planningStops?:import('../core/itinerary').RouteStop[]; fitPadding?: { top: number; bottom: number; left: number; right: number }; }
-export default function RideMap({ routes, selected, position, follow, onPick, traffic, startPoint, endPoint, fitPadding, heading = 0, navigating = false, recordingFollow=false, followPadding, tilted = false, overviewRequest = 0, overview = false, onPan, trace, completedMeters, offlineStyle, transit, positionLabel,positionAt, planningStops, areaSelection,groupRiders=[],showGhosts=false,bookmarks=[],scratchContext,scratchHighlight,onScratchTile,mapBounds,scratchIndexOverride }: MapProps) {
+export default function RideMap({ routes, selected, position, follow, onPick, traffic, startPoint, endPoint, fitPadding, heading = 0, navigating = false, recordingFollow=false, followPadding, tilted = false, overviewRequest = 0, overview = false, onPan, trace, completedMeters, offlineStyle, transit, positionLabel,positionAt, planningStops, areaSelection,groupRiders=[],showGhosts=false,bookmarks=[],scratchContext,scratchHighlight,onScratchTile,mapBounds,locationPicker,scratchIndexOverride }: MapProps) {
  const initial=useInitialMapLocation();
  const positionOpacity=useMarkerOpacity(positionAt,undefined,positionLabel?.includes('Last known')?.45:1);
   const p=usePalette(),base=useNativeMapStyle(p.dark,offlineStyle),cosmetic=useDisplayCosmetics(useStore().navigationOptions);
@@ -40,7 +40,14 @@ export default function RideMap({ routes, selected, position, follow, onPick, tr
   const map = useRef<MapRef>(null);
   const [ready, setReady] = useState(false),[viewport,setViewport]=useState({width:0,height:0});
   const reportArea=useMapArea(areaSelection,ready,async(x,y)=>{if(!map.current)throw new Error('Map unavailable');return map.current.unproject([x,y]);});
-  useEffect(()=>{if(mapBounds&&ready)camera.current?.fitBounds(mapBounds,{padding:fitPadding||{top:120,bottom:120,left:60,right:60},pitch:tilted?50:0,duration:400});},[mapBounds,ready,fitPadding,tilted]);
+  const boundsPadding=locationPicker?pickerPadding(viewport,areaSelection?.rect,fitPadding):fitPadding;
+  useEffect(()=>{
+    if(!mapBounds || !ready || (locationPicker && !boundsPadding))return;
+    camera.current?.fitBounds(mapBounds,{
+      padding:boundsPadding??{top:120,bottom:120,left:60,right:60},
+      pitch:tilted?50:0,duration:locationPicker?0:400,
+    });
+  },[mapBounds,ready,boundsPadding,tilted,locationPicker]);
   const hasPosition = !!position;
   const cameraTarget = useCameraTarget(position, heading, !!follow && ready, JSON.stringify([tilted, followPadding || fitPadding,viewport.width,viewport.height]),recordingFollow);
   const previousTilt=useRef(tilted);
