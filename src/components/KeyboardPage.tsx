@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{useEffect,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Keyboard,KeyboardAvoidingView,Platform,Pressable,ScrollView,View,type KeyboardEvent,type ScrollViewProps} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Text from './LocalizedText';
@@ -20,8 +20,44 @@ export const phoneForm:ScrollViewProps=formOwnsKeyboard?{
 
 export default function KeyboardPage({children}:Children){
   const p=usePalette();
-  if(formOwnsKeyboard)return <View style={{flex:1,backgroundColor:p.bg}}>{children}</View>;
+  if(Platform.OS!=='web')return <View style={{flex:1,backgroundColor:p.bg}}>{children}</View>;
   return <KeyboardBoundary>{children}</KeyboardBoundary>;
+}
+
+// On Android the IME can overlay the window or the OS can resize it first.
+// Measure the usable page, excluding the tabs and safe areas. Applying the
+// entire keyboard height would count those insets twice on a short screen.
+export function formKeyboardInset(top:number,height:number,keyboardY?:number){
+  if(!keyboardY || keyboardY<=0 || height<=0)return 0;
+  const overlap=top+height-keyboardY;
+  return overlap>0 ? Math.min(Math.max(0,height-48),Math.ceil(overlap)+6) : 0;
+}
+
+export function FormViewport({children}:Children){
+  if(Platform.OS!=='android')return <>{children}</>;
+  return <AndroidFormViewport>{children}</AndroidFormViewport>;
+}
+
+function AndroidFormViewport({children}:Children){
+  const host=useRef<View>(null);
+  const [inset,setInset]=useState(0);
+  const update=useCallback(()=>{
+    const view=host.current;
+    if(!Keyboard.isVisible()){setInset(0);return;}
+    view?.measureInWindow((_x,y,_width,height)=>{
+      if(host.current===view)setInset(formKeyboardInset(y,height,Keyboard.metrics()?.screenY));
+    });
+  },[]);
+  useEffect(()=>{
+    const show=Keyboard.addListener('keyboardDidShow',update);
+    const hide=Keyboard.addListener('keyboardDidHide',update);
+    return ()=>{show.remove();hide.remove();};
+  },[update]);
+  // Keep the outside frame fixed. Only shrink the native scrolling viewport
+  // so Android can bring the focused descendant into view after resizing.
+  return <View style={{flex:1}} ref={host} collapsable={false} onLayout={update}>
+    <View style={{flex:1,marginBottom:inset}}>{children}</View>
+  </View>;
 }
 
 function KeyboardBoundary({children}:Children){

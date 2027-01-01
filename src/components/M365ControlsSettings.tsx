@@ -1,3 +1,4 @@
+import {FormViewport} from './KeyboardPage';
 import React, {useEffect, useState} from 'react';
 import {View, ScrollView, Switch} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -41,7 +42,7 @@ export default function M365ControlsSettings({id}: {id: string}) {
   };
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: p.bg}}>
-      <ScrollView
+      <FormViewport><ScrollView
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -97,7 +98,7 @@ export default function M365ControlsSettings({id}: {id: string}) {
           </>
         )}
         {!!error && <Text style={{color: p.muted}}>{error}</Text>}
-      </ScrollView>
+      </ScrollView></FormViewport>
     </SafeAreaView>
   );
 }

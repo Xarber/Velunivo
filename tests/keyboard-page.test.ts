@@ -48,6 +48,7 @@ function fixture(OS='ios',isPad=false,reduced=false){
     default:(p:{children:string})=>Node;
     phoneForm:Record<string,unknown>;
     MapNameForm:(p:{children:string})=>Node;
+    formKeyboardInset:(y:number,h:number,keyboardY?:number)=>number;
     usePanelKeyboard:(enabled:boolean,height:number,top:number,bottom?:number,fit?:boolean)=>{height:number;bottom:number}|undefined;
     plannerReturnOffset(before:number|null,pointCount:number):number|null;
     pointScrollTarget(offset:number,top:number,height:number,y:number,h:number,revealResult?:boolean):number;
@@ -129,18 +130,35 @@ test('the docked iPad keyboard leaves the navigator in place and the planner fie
   f.dispose();assert.equal(f.events.size,0);
 });
 
-test('web and Android keep their previous keyboard layouts',()=>{
+test('Android keeps its navigator fixed and web retains the existing fallback',()=>{
   for(const [platform,pad] of [['web',false],['android',false]] as const){
     const f=fixture(platform,pad);
     const root=f.default({children:'tabs'});
-    assert.ok(typeof root.type==='function');
-    const existing=root.type({children:'tabs'});
-    assert.equal(existing.type,'avoid');
-    assert.equal(existing.props.behavior,undefined);
+    if(platform==='web'){
+      assert.ok(typeof root.type==='function');
+      const existing=root.type({children:'tabs'});
+      assert.equal(existing.type,'avoid');
+      assert.equal(existing.props.behavior,undefined);
+    }else{
+      assert.equal(root.type,'view');
+      assert.equal(root.children[0],'tabs');
+    }
     assert.deepEqual(Object.keys(f.phoneForm),[]);
     assert.equal(f.usePanelKeyboard(true,750,44),undefined);
     assert.equal(f.events.size,0);
   }
+});
+
+test('Android scrollable forms use only the IME overlap left inside the safe area',()=>{
+  const {formKeyboardInset:inset}=fixture('android');
+  assert.equal(inset(24,315,150),195);
+  assert.equal(inset(24,235,135),130);
+  assert.equal(inset(24,126,150),0); // Already resized by the system.
+  assert.equal(inset(59,55,50),7);   // Leave a tappable field.
+  assert.equal(inset(24,315),0);
+  assert.equal(inset(24,315,0),0);
+  assert.equal(inset(24,0,10),0);
+  assert.equal(inset(32.3,287.3,161.4),165);
 });
 
 test('the planner stays between the safe area and the keyboard after resizing, without lifting the tabs',()=>{

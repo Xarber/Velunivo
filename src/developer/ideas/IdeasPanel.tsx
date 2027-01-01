@@ -31,7 +31,7 @@ export default function IdeasPanel() {
     finally {
         setBusy(false);
     } }
-    const field = (label: string, value: string, onChangeText: (value: string) => void, multiline = false) => <TextInput accessibilityLabel={t(label)} editable={!busy} placeholder={t(label)} placeholderTextColor={p.muted} value={value} onChangeText={onChangeText} multiline={multiline} maxLength={multiline ? 20000 : 200} style={{ padding: 12, borderRadius: 12, backgroundColor: p.bg, color: p.text, minHeight: multiline ? 90 : 44 }}/>;
+    const field = (label: string, value: string, onChangeText: (value: string) => void, multiline = false) => <TextInput disableFullscreenUI accessibilityLabel={t(label)} editable={!busy} placeholder={t(label)} placeholderTextColor={p.muted} value={value} onChangeText={onChangeText} multiline={multiline} maxLength={multiline ? 20000 : 200} style={{ padding: 12, borderRadius: 12, backgroundColor: p.bg, color: p.text, minHeight: multiline ? 90 : 44 }}/>;
     const toggle = (set: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) => set(current => { const next = new Set(current); if (next.has(id))
         next.delete(id);
     else

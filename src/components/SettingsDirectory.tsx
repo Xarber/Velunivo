@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {router} from 'expo-router';
-import React,{memo,useMemo,useRef,useState} from 'react';
-import {Keyboard,Platform,Pressable,StyleSheet,TextInput,View} from 'react-native';
+import React,{memo,useEffect,useMemo,useRef,useState} from 'react';
+import {Keyboard,Platform,Pressable,StyleSheet,TextInput,View,useWindowDimensions} from 'react-native';
 import {settingOptions,settingsGroups} from '../core/settingsGroups';
 import {createSettingsSearch,type SettingsEntry} from '../core/settingsSearch';
 import {t} from '../i18n/core';
@@ -67,26 +67,43 @@ function Result({entry,separated}:{entry:SettingsEntry;separated:boolean}) {
 // The account overview, updates and developer entry never need to rerender
 // for a search keystroke. Keep the field mounted while browsing or filtering.
 export default function SettingsDirectory({showPlugins,overview,onSearchStart,children}:{
-  showPlugins: boolean; overview: React.ReactNode; onSearchStart: () => void; children: React.ReactNode;
+  showPlugins: boolean; overview: React.ReactNode; onSearchStart: (fieldTop?:number) => void; children: React.ReactNode;
 }) {
   const {language}=useLanguage();
   const p=usePalette();
   const input=useRef<TextInput>(null);
   const [query,setQuery]=useState('');
   const [focused,setFocused]=useState(false);
+  const {width,height}=useWindowDimensions();
+  const short=Platform.OS!=='web' && width>height && height<520;
+  const fieldTop=useRef(0);
+  // In landscape the keyboard can leave less room than the title and
+  // search box together. Scroll only this page, not the native tab bar.
+  useEffect(()=>{
+    if(!focused || !short)return;
+    const reveal=()=>onSearchStart(fieldTop.current);
+    reveal();
+    const keyboard=Keyboard.addListener('keyboardDidShow',reveal);
+    return ()=>keyboard.remove();
+  },[focused,short,onSearchStart]);
   const search=useMemo(()=>createSettingsSearch(text=>t(text,language),showPlugins,Platform.OS!=='web'),[language,showPlugins]);
   const filtered=useMemo(()=>search(query),[query,search]);
   const searching=!!query.trim();
   const clear=()=>{setQuery('');input.current?.focus();};
   const change=(value:string)=>{
-    if(!searching && value.trim())onSearchStart();
+    if(!short && !searching && value.trim())onSearchStart();
     setQuery(value);
   };
   // Preserve account state, update requests and focus. Only the search results
   // belong in the short area between the keyboard and the navigation header.
   return <>
     <View style={searching && s.hidden}>{overview}</View>
-    <View {...motionProps('directory-field')} style={[s.search,{backgroundColor:p.card,borderColor:focused?p.accent:'transparent'}]}>
+    <View {...motionProps('directory-field')} onLayout={({nativeEvent})=>{
+      fieldTop.current=nativeEvent.layout.y;
+      // The account overview stays mounted but collapses on the first
+      // character. Position the field using its new, measured offset.
+      if(focused && short)onSearchStart(fieldTop.current);
+    }} style={[s.search,{backgroundColor:p.card,borderColor:focused?p.accent:'transparent'}]}>
       <Ionicons aria-hidden name="search" size={20} color={p.muted}/>
       <TextInput disableFullscreenUI {...motionProps('directory-search')} ref={input} role="searchbox" accessibilityLabel={t('Search settings')}
         placeholder={t('Search settings')} placeholderTextColor={p.muted} returnKeyType="search"

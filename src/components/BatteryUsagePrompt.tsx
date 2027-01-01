@@ -1,3 +1,4 @@
+import {FormViewport} from './KeyboardPage';
 import {t} from '../i18n/core';
 import {usePreviewReady} from '../services/introduction';
 import Text from './LocalizedText';
@@ -68,7 +69,7 @@ function BatteryEditor({ride, unit, visible}: {ride: RecordedRide; unit: 'km' | 
           paddingBottom: insets.bottom + 20,
         }}
       >
-        <ScrollView
+        <FormViewport><ScrollView
           contentContainerStyle={{flexGrow: 1, justifyContent: 'center'}}
           keyboardShouldPersistTaps="handled"
         >
@@ -122,7 +123,7 @@ function BatteryEditor({ride, unit, visible}: {ride: RecordedRide; unit: 'km' | 
               onPress={() => void save(null)}
             />
           </View>
-        </ScrollView>
+        </ScrollView></FormViewport>
       </KeyboardAvoidingView>
     </Modal>
   );

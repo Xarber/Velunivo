@@ -6,7 +6,7 @@ import {router,useLocalSearchParams} from 'expo-router';
 import {canPairVehicle} from '../../../../bluetooth/policy';
 import {bluetoothBridge} from '../../../../bluetooth/service';
 import {ActionRow,RowGroup} from '../../../../components/InsetRows';
-import {phoneForm} from '../../../../components/KeyboardPage';
+import {FormViewport,phoneForm} from '../../../../components/KeyboardPage';
 import Text from '../../../../components/LocalizedText';
 import SharedVehicleStats from '../../../../components/SharedVehicleStats';
 import VehicleCareNotice from '../../../../components/VehicleCareNotice';
@@ -50,7 +50,7 @@ export default function EditVehicle(){
     }else Alert.alert(title,body,[{text:t('Cancel'),style:'cancel'},{text:t('Delete'),style:'destructive',onPress:act}]);
   }
   return <SafeAreaView edges={['top','left','right']} style={{flex:1,backgroundColor:p.bg}}>
-    <ScrollView {...phoneForm} contentContainerStyle={s.page}>
+    <FormViewport><ScrollView {...phoneForm} contentContainerStyle={s.page}>
       <View style={s.row}>
         <IconButton label={t('Back to vehicles')} icon="chevron-back" onPress={()=>goBack('/scooter')}/>
         <Text accessibilityRole="header" style={[styles.title,{color:p.text,flex:1}]}>{v?'Vehicle settings':'Vehicle removed'}</Text>
@@ -83,7 +83,7 @@ export default function EditVehicle(){
           <VehicleCareNotice vehicleId={id}/>
         </>}
       </>}
-    </ScrollView>
+    </ScrollView></FormViewport>
   </SafeAreaView>;
 }
 
