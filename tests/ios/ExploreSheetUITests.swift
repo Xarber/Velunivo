@@ -238,6 +238,11 @@ final class ExploreSheetUITests: XCTestCase {
         if developer.value as? String != "1" { developer.tap() }
         app.open(try XCTUnwrap(URL(string: "velunivo://settings/developer-simulation")))
         let sample = app.switches["Show sample data"].firstMatch
+        // The Settings stack may preserve the previous scroll position.
+        // Return to the top of the list if we opened below the toggle.
+        if !sample.waitForExistence(timeout: 3) || !sample.isHittable {
+            finish.press(forDuration: 0.1, thenDragTo: start, withVelocity: .fast, thenHoldForDuration: 0)
+        }
         ready(sample, "Use local sample data")
         if sample.value as? String != "1" { sample.tap() }
         app.open(try XCTUnwrap(URL(string: "velunivo://offline/memories?id=sample-memory-0")))
