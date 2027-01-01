@@ -29,6 +29,22 @@ export function stopHeight(stop:SheetStop,bounds:SheetBounds) {
   'worklet';
   return stop===2 ? bounds.full : stop===1 ? bounds.middle : bounds.compact;
 }
+
+// The settled offset belongs to layout, even if an OS dialog suspended
+// the animation thread. Only the displacement of an active drag or spring
+// belongs to a transform. A negative live height means there is no drag.
+export function sheetTravelOffset(full:number,restGap:number,live:number){
+  'worklet';
+  return live<0 ? 0 : Math.max(0,full-live)-restGap;
+}
+
+// The planner's extra row can slip below the mask, but no other footer
+// should travel. These two offsets must always add up to the surface gap.
+export function sheetBodyOffsets(gap:number,threshold:number){
+  'worklet';
+  const shift=Math.min(gap,threshold);
+  return {shift,spill:gap-shift};
+}
 // On short windows there is no distinct middle height. The grip must
 // still restore a useful amount of map space when pressed at the top.
 export function sheetCommand(next:SheetStop,from:SheetStop,twoStops:boolean):SheetStop {

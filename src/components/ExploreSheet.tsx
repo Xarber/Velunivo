@@ -5,8 +5,8 @@ import {Gesture,GestureDetector} from 'react-native-gesture-handler';
 import Animated,{cancelAnimation,ReduceMotion,useAnimatedScrollHandler,useDerivedValue,
   useAnimatedStyle,useSharedValue,withSpring,type SharedValue} from 'react-native-reanimated';
 import {scheduleOnRN,scheduleOnUI} from 'react-native-worklets';
-import {dragSheet,sheetBounds,sheetCanStart,sheetEdgeProgress,sheetReleaseSpeed,
-  sheetSnap,stopHeight,type SheetStop} from '../core/sheetGesture';
+import {dragSheet,sheetBodyOffsets,sheetBounds,sheetCanStart,sheetEdgeProgress,sheetReleaseSpeed,
+  sheetSnap,sheetTravelOffset,stopHeight,type SheetStop} from '../core/sheetGesture';
 import type {ExploreSheetProps,SheetBodyProps} from './ExploreSheetTypes';
 import GlassSurface from './GlassSurface';
 import {usePalette} from './ui';
@@ -15,7 +15,8 @@ import {useReducedMotion} from './WebMotion';
 const Pane=createContext<{
   scroll:SharedValue<number>;
   pan:ReturnType<typeof Gesture.Pan>;
-  gap:SharedValue<number>;
+  restGap:number;
+  offset:SharedValue<number>;
   viewportInset:number;
   travel:number;
 }|null>(null);
@@ -53,15 +54,17 @@ export function SheetScroll({children,...props}:ScrollViewProps) {
 // The clip ends at the footer, which never moves with the list. Only adjust
 // the list's actual scroll viewport at rest, never on every finger sample.
 export function SheetBody({children,pinned,pinnedHeight=0}:SheetBodyProps) {
-  const {gap,viewportInset,travel}=useContext(Pane)!;
+  const {restGap,offset,viewportInset,travel}=useContext(Pane)!;
   // Only the planner has a header-only compact stop. Slide its extra row
   // below the mask when the header needs that last bit of space.
   const threshold=Math.max(0,travel-pinnedHeight);
-  const spill=useAnimatedStyle(()=>({transform:[{translateY:Math.max(0,gap.get()-threshold)}]}));
-  const shift=useAnimatedStyle(()=>({transform:[{translateY:Math.min(gap.get(),threshold)}]}));
-  return <Animated.View style={[s.flex,spill]} pointerEvents="box-none">
+  const {spill,shift}=sheetBodyOffsets(restGap,threshold);
+  const footerDelta=useDerivedValue(()=>Math.max(0,restGap+offset.get()-threshold)-spill);
+  const slideFooter=useAnimatedStyle(()=>({transform:[{translateY:footerDelta.get()}]}));
+  const slideBody=useAnimatedStyle(()=>({transform:[{translateY:offset.get()-footerDelta.get()}]}));
+  return <Animated.View style={[s.flex,{top:spill},slideFooter]} pointerEvents="box-none">
     <View style={s.clip} pointerEvents="box-none">
-      <Animated.View style={[s.flex,shift]}>
+      <Animated.View style={[s.flex,{top:shift},slideBody]}>
         <View style={[s.flex,{marginBottom:viewportInset}]}>{children}</View>
       </Animated.View>
     </View>
@@ -115,10 +118,12 @@ export default function ExploreSheet({children,frame,screen,stop,target,full,pre
     scheduleOnUI(settle,next,0);
   }}),[disabled,onBegin,onSettle,reduced,settle]);
 
-  const gap=useDerivedValue(()=>{
-    const cfg=options.get();
-    return Math.max(0,cfg.bounds.full-(live.get()<0?cfg.target:live.get()));
-  });
+  // A permission sheet may interrupt route startup just as the tab bar
+  // disappears. Position resting content using the same native layout pass
+  // as its footer, without waiting for an animated style to catch up.
+  const restGap=Math.max(0,full-target);
+  const offset=useDerivedValue(()=>sheetTravelOffset(full,restGap,live.get()));
+  const gap=useDerivedValue(()=>restGap+offset.get());
   const pan=useMemo(()=>Gesture.Pan().enabled(!disabled).manualActivation(true).maxPointers(1)
     .onTouchesDown((e,manager)=>{
       const touch=e.allTouches[0],cfg=options.get();
@@ -174,7 +179,7 @@ export default function ExploreSheet({children,frame,screen,stop,target,full,pre
   // An old animated frame would otherwise override the new measured frame,
   // putting the grip above the safe area or behind the pinned summary.
   const position=useAnimatedStyle(()=>({transform:[{translateX:center*edge.get()}]}));
-  const lift=useAnimatedStyle(()=>({transform:[{translateY:gap.get()}]}));
+  const lift=useAnimatedStyle(()=>({transform:[{translateY:offset.get()}]}));
   // Extend only the material into the system insets. Keep text at natural
   // size, the grabber reachable and the native toolbar unobstructed.
   const bleed=useAnimatedStyle(()=>{
@@ -187,16 +192,16 @@ export default function ExploreSheet({children,frame,screen,stop,target,full,pre
     const rise=cfg.bounds.full-gap.get()-cfg.bounds.compact;
     return {opacity:Math.max(edge.get(),Math.max(0,Math.min(.86,rise/150)))};
   });
-  const viewportInset=tracking?0:Math.max(0,full-target);
+  const viewportInset=tracking?0:restGap;
   const travel=full-minimum;
-  const link=useMemo(()=>({pan,scroll,gap,viewportInset,travel}),[pan,scroll,gap,viewportInset,travel]);
+  const link=useMemo(()=>({pan,scroll,restGap,offset,viewportInset,travel}),[pan,scroll,restGap,offset,viewportInset,travel]);
   return <Pane.Provider value={link}>
     {!floating && <Animated.View testID="explore-sheet-edges" pointerEvents={stop===2&&!tracking&&!disabled?'auto':'none'}
       style={[StyleSheet.absoluteFill,{bottom:-insetBottom,backgroundColor:p.bg},bleed]}/>}
     <GestureDetector gesture={pan}>
       <Animated.View testID="explore-sheet" collapsable={false} pointerEvents="box-none"
         style={[s.stage,{left,width,bottom,height:full},position]}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,s.surface,lift]}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,s.surface,{top:restGap,bottom:-restGap},lift]}>
           <GlassSurface style={[StyleSheet.absoluteFill,{borderRadius:26}]}/>
           <Animated.View style={[StyleSheet.absoluteFill,{backgroundColor:p.bg},shade]}/>
         </Animated.View>

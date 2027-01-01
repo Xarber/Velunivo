@@ -1,7 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dragSheet,sheetBounds,sheetCanStart,sheetCommand,sheetDecision,sheetEdgeProgress,sheetPull,sheetReleaseSpeed,sheetSnap,stopHeight} from '../src/core/sheetGesture';
+import {dragSheet,sheetBodyOffsets,sheetBounds,sheetCanStart,sheetCommand,sheetDecision,sheetEdgeProgress,sheetPull,sheetReleaseSpeed,sheetSnap,sheetTravelOffset,stopHeight} from '../src/core/sheetGesture';
+
+test('a permission prompt cannot leave the resting navigation sheet over the next turn',()=>{
+  // 568 × 320 dp, 32 above the column, 12 below, 55 header and 113 footer.
+  for(const height of [228,276,228,276]){
+    const rest=height-168;
+    assert.equal(sheetTravelOffset(height,rest,-1),0);
+    assert.deepEqual(sheetBodyOffsets(rest,height-168),{shift:height-168,spill:0});
+  }
+  assert.ok(32+sheetBodyOffsets(108,108).shift>32+86);
+});
+
+test('drag, snap and reverse preserve the gap for a pinned ride and a planner with a sliding row',()=>{
+  const full=470,compact=144;
+  for(const start of [compact,303,full]){
+    const rest=full-start;
+    for(const live of [start,229,full,319,compact,start]){
+      for(const pin of [0,78]){
+        const threshold=full-compact-pin;
+        const offset=sheetTravelOffset(full,rest,live);
+        const {shift,spill}=sheetBodyOffsets(rest+offset,threshold);
+        assert.equal(shift+spill,full-live);
+        assert.equal(spill,Math.max(0,compact+pin-live));
+        assert.ok(shift<=threshold);
+      }
+    }
+  }
+});
 
 test('a panel accepts deliberate vertical pulls and ignores taps or sideways gestures',()=>{
   assert.equal(sheetDecision(1,-26),true);
