@@ -1,9 +1,10 @@
 import {MapNameForm,usePanelKeyboard} from '../../../components/KeyboardPage';
 import {useIsFocused} from 'expo-router';
 import LocationMapPicker from '../../../components/LocationMapPicker';
+import {useLibraryName} from '../../../components/useLibraryName';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Platform,View,Switch,useWindowDimensions} from 'react-native';
-import {SafeAreaView,useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import GlassSurface from '../../../components/GlassSurface';
 import {exploreBottomInset} from '../../../core/adaptiveChrome';
 import {usesLiquidGlassTabs} from '../../../components/NativeTabSafeOverlay';
@@ -22,10 +23,11 @@ import {t} from '../../../i18n/core';
 export default function DownloadArea(){
  const p=usePalette(),insets=useSafeAreaInsets(),{width,height}=useWindowDimensions();
  const {navigationOptions,vehicleLocked}=useStore();
- const [bounds,setBounds]=useState<AreaBounds|null>(null),[name,setName]=useState('');
+ const [bounds,setBounds]=useState<AreaBounds|null>(null);
+ const {text:name,input:nameInput,key:nameKey,replace:setName,suggest:suggestName}=useLibraryName();
  const [busy,setBusy]=useState(false),[progress,setProgress]=useState<number|null>(null),[error,setError]=useState('');
  const [roads,setRoads]=useState(true),[imagery,setImagery]=useState(Platform.OS!=='web'&&!!downloadStyle()),[saved,setSaved]=useState(false);
- const [{width:mapWidth,height:mapHeight},setSize]=useState({width:width-insets.left-insets.right,height});
+ const [{width:mapWidth,height:mapHeight},setSize]=useState({width,height});
  const nameEdited=useRef(false),request=useRef(0),cancel=useRef<AbortController|undefined>(undefined),alive=useRef(true);
  useEffect(()=>{const controller=cancel;return()=>{alive.current=false;controller.current?.abort();};},[]);
  const focused=useIsFocused();
@@ -34,12 +36,20 @@ export default function DownloadArea(){
  // Do not create a new padding object when the map name or bounds update.
  // It would send the map back to the initial location during a pan.
  const {rect,fitPadding,form,horizontal,top}=useMemo(
-   ()=>downloadAreaLayout(mapWidth,mapHeight,insets.top,bottom),[mapWidth,mapHeight,insets.top,bottom]);
+   ()=>downloadAreaLayout(mapWidth,mapHeight,insets.top,bottom,insets.left,insets.right),
+   [mapWidth,mapHeight,insets.top,bottom,insets.left,insets.right]);
  const side=rect.width;
  const formHeight=keyboardPanel?.height??form.height;
  const pinActions=formHeight>=(busy?295:212)&&!keyboardPanel;
  const selection=useMemo(()=>({rect,onChange:(b:AreaBounds)=>setBounds(previous=>previous&&b.every((value,i)=>Math.abs(value-previous[i])<.000001)?previous:b)}),[rect]);
- useEffect(()=>{if(!bounds||nameEdited.current)return;const counter=request,id=++counter.current,timer=setTimeout(()=>void reverseAreaName(bounds).then(value=>{if(alive.current&&request.current===id&&!nameEdited.current&&value)setName(value);}).catch(()=>{}),1200);return()=>{clearTimeout(timer);counter.current++;};},[bounds]);
+ useEffect(()=>{
+   if(!bounds||nameEdited.current)return;
+   const counter=request,id=++counter.current;
+   const timer=setTimeout(()=>void reverseAreaName(bounds).then(value=>{
+     if(alive.current&&counter.current===id&&!nameEdited.current&&value)suggestName(value,false);
+   }).catch(()=>{}),1200);
+   return()=>{clearTimeout(timer);counter.current++;};
+ },[bounds,suggestName]);
  let tooLarge=false;try{if(bounds)validateArea(bounds);}catch{tooLarge=true;}
  const dimensions=bounds?areaDimensions(bounds):null;
  async function download(){
@@ -69,13 +79,12 @@ export default function DownloadArea(){
  </>;
  const back=<IconButton label={t('Back to Downloaded Maps')} icon="chevron-back" disabled={busy} onPress={()=>goBack('/offline/maps')}/>;
  const title=<Text accessibilityRole="header" style={{color:p.text,fontSize:horizontal?18:20,fontWeight:'700',flexShrink:1}}>Select map area</Text>;
- return <SafeAreaView edges={['left','right']} style={{flex:1,backgroundColor:p.bg}}>
-  <View style={{flex:1}} onLayout={e=>{
+ return <View style={{flex:1,backgroundColor:p.bg}} onLayout={e=>{
     const {width:w,height:h}=e.nativeEvent.layout;
     if(w>0&&h>0)setSize(prev=>prev.width===w&&prev.height===h?prev:{width:w,height:h});
   }}>
    <View style={{flex:1}} pointerEvents={busy?'none':'auto'}>
-     <LocationMapPicker scratchContext="home" routes={[]} selected={null} toolsTop={top}
+     <LocationMapPicker scratchContext="home" routes={[]} selected={null} toolsTop={top} toolsRight={insets.right+12}
        areaSelection={selection} fitPadding={fitPadding} tilted={false}/>
    </View>
    <View pointerEvents="none" style={{position:'absolute',inset:0}}>
@@ -85,15 +94,15 @@ export default function DownloadArea(){
    </View>
    <View testID="download-square" pointerEvents="none"
      style={{position:'absolute',top:rect.y,left:rect.x,width:side,height:side,borderWidth:3,borderColor:p.accent,borderRadius:12}}/>
-   {!horizontal&&!keyboardPanel&&<View style={{position:'absolute',top,left:12,right:72,flexDirection:'row',alignItems:'center',gap:8}}>
+   {!horizontal&&!keyboardPanel&&<View style={{position:'absolute',top,left:insets.left+12,right:insets.right+72,flexDirection:'row',alignItems:'center',gap:8}}>
      {back}<GlassSurface expanded style={{padding:10,borderRadius:18,flexShrink:1}}>{title}</GlassSurface>
    </View>}
    <GlassSurface expanded testID="download-options"
      style={{position:'absolute',...form,top:keyboardPanel?insets.top+8:form.top,height:formHeight,padding:horizontal?12:16,gap:10,borderRadius:24}}>
      <MapNameForm>
        {(horizontal||!!keyboardPanel)&&<View style={{flexDirection:'row',alignItems:'center',gap:10}}>{back}{title}</View>}
-       <Field label={t('Map name')} value={name} placeholder={t('Map region')} editable={!busy}
-         onChangeText={value=>{nameEdited.current=true;setName(value);}}/>
+       <Field label={t('Map name')} key={nameKey} {...nameInput} placeholder={t('Map region')} editable={!busy}
+         onChangeText={value=>{nameEdited.current=true;nameInput.onChangeText(value);}}/>
        {dimensions&&<Text style={{color:tooLarge?(p.dark?'#F5BB69':'#8A4F07'):p.muted,fontSize:12}}>
          {distanceLeft(dimensions.width,navigationOptions.unit)} × {distanceLeft(dimensions.height,navigationOptions.unit)} · {tooLarge?'Zoom in to select a smaller map area.':'Pan and zoom to choose what is inside the square.'}
        </Text>}
@@ -111,6 +120,5 @@ export default function DownloadArea(){
      </MapNameForm>
      {pinActions&&actions}
    </GlassSurface>
-  </View>
- </SafeAreaView>;
+  </View>;
 }

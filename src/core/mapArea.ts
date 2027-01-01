@@ -22,10 +22,10 @@ export function createAreaAnchor(){
   };
 }
 
-// Coordinates belong to the map view, which already excludes the side
-// insets and the standard tab bar. Keep camera padding and the visible
-// square derived from exactly the same rectangle.
-export function downloadAreaLayout(width:number,height:number,safeTop:number,safeBottom:number){
+// The map can extend behind a cutout. Keep the form and the square inside
+// the safe area, then express the camera padding in full map coordinates.
+export function downloadAreaLayout(mapFrameWidth:number,height:number,safeTop:number,safeBottom:number,safeLeft=0,safeRight=0){
+  const width=Math.max(0,mapFrameWidth-safeLeft-safeRight);
   const horizontal=width>=460&&width>height;
   const inset=width<620?10:16;
   const top=safeTop+inset;
@@ -41,9 +41,18 @@ export function downloadAreaLayout(width:number,height:number,safeTop:number,saf
   const mapWidth=Math.max(0,width-inset-mapLeft);
   const mapHeight=Math.max(0,(horizontal?height-safeBottom-inset:form.top-inset)-mapTop);
   const side=Math.max(0,Math.floor(Math.min(480,mapWidth,mapHeight)));
-  const rect={x:Math.round(mapLeft+(mapWidth-side)/2),y:Math.round(mapTop+(mapHeight-side)/2),width:side,height:side};
-  const fitPadding={left:rect.x,top:rect.y,right:width-rect.x-side,bottom:height-rect.y-side};
-  return {rect,fitPadding,form,horizontal,top};
+  const rect={x:safeLeft+Math.round(mapLeft+(mapWidth-side)/2),y:Math.round(mapTop+(mapHeight-side)/2),width:side,height:side};
+  const fitPadding={left:rect.x,top:rect.y,right:mapFrameWidth-rect.x-side,bottom:height-rect.y-side};
+  return {rect,fitPadding,form:{...form,left:form.left+safeLeft},horizontal,top};
+}
+
+/** MapKit may report ready before onLayout, and rotation can deliver a new
+ * crop and its native viewport one frame apart. Never fit a mismatched pair. */
+export function cropMatchesMap(view:{width:number;height:number}, rect:SelectionRect,
+  padding:{top:number;left:number;right:number;bottom:number}){
+  return rect.width>0 && rect.height>0 && rect.x===padding.left && rect.y===padding.top &&
+    Math.abs(view.width-rect.x-rect.width-padding.right)<1 &&
+    Math.abs(view.height-rect.y-rect.height-padding.bottom)<1;
 }
 export function areaBounds(a:Coord,b:Coord):AreaBounds {const bounds:AreaBounds=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];if(!bounds.every(Number.isFinite)||bounds[0]<-180||bounds[2]>180||bounds[1]<-85||bounds[3]>85||bounds[0]===bounds[2]||bounds[1]===bounds[3])throw new Error('Choose a valid map area.');return bounds;}
 export function validateArea(bounds:AreaBounds){if(bounds[2]-bounds[0]>.18||bounds[3]-bounds[1]>.12)throw new Error('Zoom in to select a smaller map area.');return areaBounds([bounds[0],bounds[1]],[bounds[2],bounds[3]]);}

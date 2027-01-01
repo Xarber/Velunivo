@@ -38,7 +38,7 @@ export default function LocationMapPicker({areaSelection,fitPadding,onPan,...pro
   },[areaSelection,anchor]);
 
   return <View style={{flex:1}}>
-    <RideMap {...props} areaSelection={selection} position={location.fix?.coordinate}
+    <RideMap {...props} locationPicker areaSelection={selection} position={location.fix?.coordinate}
       fitPadding={frame.padding} mapBounds={frame.bounds??initial} follow={false}
       onPan={()=>{anchor.move();onPan?.();}}/>
     {!location.fix && <View pointerEvents="none" style={{position:'absolute',bottom:16,left:16,right:16,

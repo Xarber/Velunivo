@@ -32,6 +32,8 @@ export type MapToolsProps={
   toolsRight?:number;
   tilted?:boolean;
   areaSelection?:unknown;
+  /** Frame a location picker immediately instead of flying in from the world view. */
+  locationPicker?:boolean;
 };
 export function mapViewMode(props:MapToolsProps, defaultTilt:boolean){
   // The download rectangle is projected to a geographic box, so it stays flat.

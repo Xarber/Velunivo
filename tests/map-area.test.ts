@@ -1,5 +1,28 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {areaBounds,validateArea,areaDimensions,createAreaAnchor,downloadAreaLayout} from '../src/core/mapArea';
+import {areaBounds,validateArea,areaDimensions,createAreaAnchor,downloadAreaLayout,cropMatchesMap} from '../src/core/mapArea';
+
+test('download area ignores the unmeasured map and the stale viewport during rotation',()=>{
+  const {rect,fitPadding}=downloadAreaLayout(890,402,0,85,62,62);
+  assert.equal(cropMatchesMap({width:0,height:0},rect,fitPadding),false);
+  assert.equal(cropMatchesMap({width:402,height:890},rect,fitPadding),false);
+  assert.equal(cropMatchesMap({width:890,height:400},rect,fitPadding),false);
+  assert.equal(cropMatchesMap({width:890,height:402},rect,fitPadding),true);
+  assert.equal(cropMatchesMap({width:889.67,height:402},rect,fitPadding),true);
+  assert.equal(cropMatchesMap({width:890,height:402},{...rect,x:rect.x-1},fitPadding),false);
+  assert.equal(cropMatchesMap({width:890,height:402},{...rect,height:0},fitPadding),false);
+});
+
+test('flat selection keeps the same working area with the cutout on either side',()=>{
+  for(const [w,h,l,r] of [[926,428,59,59],[812,375,44,0],[812,375,0,44],[1024,768,0,74],[390,844,0,0]]){
+    const layout=downloadAreaLayout(w,h,0,78,l,r);
+    const safe=downloadAreaLayout(w-l-r,h,0,78);
+    assert.deepEqual(layout.rect,{...safe.rect,x:safe.rect.x+l});
+    assert.equal(layout.form.left,safe.form.left+l);
+    assert.equal(layout.form.width,safe.form.width);
+    assert(layout.fitPadding.right>=r);
+    assert.equal(cropMatchesMap({width:w,height:h},layout.rect,layout.fitPadding),true);
+  }
+});
 
 test('a keyboard or rotation restores the user-selected area, not the initial GPS box',()=>{
   const anchor=createAreaAnchor();

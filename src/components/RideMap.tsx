@@ -18,6 +18,7 @@ import {useScratchLayer} from '../services/useScratchLayer';
 import {useGroupRide} from '../groups/GroupProvider';
 import GroupPin from './GroupPin';
 import {useMapArea} from '../services/useMapArea';
+import {cropMatchesMap} from '../core/mapArea';
 import {t} from '../i18n/core';
 import { routeLayers, routeStroke } from '../core/routeLayers';
 import { useCameraTarget } from '../services/useCameraTarget';
@@ -38,7 +39,7 @@ export default function RideMap(props: MapProps & { offlineMap?: string }) {
   if(!mode.compact)return surface;
   return <View style={{flex:1}}>{surface}<MapDisplayTools {...mode} top={props.toolsTop} right={props.toolsRight}/></View>;
 }
-function DeviceMap({ routes, selected, position, follow, onPick, traffic, startPoint, endPoint, fitPadding, heading = 0, navigating = false, recordingFollow=false, followPadding, tilted = false, overviewRequest = 0, overview = false, onPan, trace, completedMeters, transit,positionLabel,positionAt,planningStops,areaSelection,groupRiders=[],showGhosts=false,bookmarks=[],scratchContext,scratchHighlight,onScratchTile,mapBounds,scratchIndexOverride }: MapProps) {
+function DeviceMap({ routes, selected, position, follow, onPick, traffic, startPoint, endPoint, fitPadding, heading = 0, navigating = false, recordingFollow=false, followPadding, tilted = false, overviewRequest = 0, overview = false, onPan, trace, completedMeters, transit,positionLabel,positionAt,planningStops,areaSelection,locationPicker,groupRiders=[],showGhosts=false,bookmarks=[],scratchContext,scratchHighlight,onScratchTile,mapBounds,scratchIndexOverride }: MapProps) {
  const initial=useInitialMapLocation();
  const positionOpacity=useMarkerOpacity(positionAt,undefined,positionLabel?.includes('Last known')?.45:1);
   const p=usePalette(),cosmetic=useDisplayCosmetics(useStore().navigationOptions);
@@ -54,11 +55,33 @@ function DeviceMap({ routes, selected, position, follow, onPick, traffic, startP
   },[ready,scratch.visible,transit,setScratchBounds]);
   const hasPosition = !!position;
   const cameraTarget = useCameraTarget(position, heading, !!follow && ready, JSON.stringify([tilted, cosmetic.satellite, followPadding || fitPadding,viewport.width,viewport.height]),recordingFollow);
-  const fit = () => { if(mapBounds){map.current?.fitToCoordinates([point([mapBounds[0],mapBounds[1]]),point([mapBounds[2],mapBounds[3]])],{edgePadding:fitPadding||{top:120,bottom:120,left:60,right:60},animated:true});return;} if (!selected && startPoint && !follow) { if (endPoint) map.current?.fitToCoordinates([startPoint, endPoint].map(point), { edgePadding: fitPadding || { top: 45, bottom: 45, left: 45, right: 45 }, animated: true }); else map.current?.animateCamera({ center: point(startPoint), zoom: scratchContext==='viewer'?16:13, heading: 0, pitch: 0 }, { duration: 400 }); } if (selected && !follow && (!navigating || overview)) { map.current?.setCamera({ heading: 0, pitch: 0 }); map.current?.fitToCoordinates(selected.coordinates.map(point), { edgePadding: fitPadding || { top: 45, bottom: 45, left: 45, right: 45 }, animated: true }); } };
-  useEffect(() => { if (ready && !follow && (tilted || mapBounds) && (!navigating || overview)) { const timer = setTimeout(() => map.current?.animateCamera({ pitch: tilted?50:0 }, { duration: 350 }), 510); return () => clearTimeout(timer); } }, [follow, tilted, overview, selected, ready,navigating,mapBounds,cosmetic.satellite]);
+  // Competing zoom and pitch animations could leave a cold picker part
+  // way between the world and the first fix. Let user pans win afterwards.
+  const crop=areaSelection?.rect;
+  const pickerReady=locationPicker && ready && viewport.width>0 && viewport.height>0 &&
+    (!crop || !!fitPadding && cropMatchesMap(viewport,crop,fitPadding));
+  useEffect(()=>{
+    if(!pickerReady || !mapBounds)return;
+    const [west,south,east,north]=mapBounds;
+    const edgePadding=fitPadding??{top:32,bottom:32,left:32,right:32};
+    map.current?.fitToCoordinates([point([west,south]),point([east,north])],{edgePadding,animated:false});
+    if(!crop)return;
+    // A nonanimated fit with the same center need not emit a region change.
+    const frame=requestAnimationFrame(reportArea);
+    return ()=>cancelAnimationFrame(frame);
+  },[crop,pickerReady,mapBounds,fitPadding,reportArea]);
+  const fit = () => {
+    if(locationPicker)return;
+    if(mapBounds){
+      map.current?.fitToCoordinates([point([mapBounds[0],mapBounds[1]]),point([mapBounds[2],mapBounds[3]])],
+        {edgePadding:fitPadding||{top:120,bottom:120,left:60,right:60},animated:true});
+      return;
+    }
+    if (!selected && startPoint && !follow) { if (endPoint) map.current?.fitToCoordinates([startPoint, endPoint].map(point), { edgePadding: fitPadding || { top: 45, bottom: 45, left: 45, right: 45 }, animated: true }); else map.current?.animateCamera({ center: point(startPoint), zoom: scratchContext==='viewer'?16:13, heading: 0, pitch: 0 }, { duration: 400 }); } if (selected && !follow && (!navigating || overview)) { map.current?.setCamera({ heading: 0, pitch: 0 }); map.current?.fitToCoordinates(selected.coordinates.map(point), { edgePadding: fitPadding || { top: 45, bottom: 45, left: 45, right: 45 }, animated: true }); } };
+  useEffect(() => { if (ready && !crop && !follow && (tilted || mapBounds) && (!navigating || overview)) { const timer = setTimeout(() => map.current?.animateCamera({ pitch: tilted?50:0 }, { duration: 350 }), 510); return () => clearTimeout(timer); } }, [follow, tilted, overview, selected, ready,navigating,mapBounds,cosmetic.satellite,crop]);
   const previousTilt=useRef(tilted);
-  useEffect(() => { const changed=previousTilt.current!==tilted;previousTilt.current=tilted;if ((!navigating||changed) && ready && !mapBounds && !selected && (!follow || !hasPosition)) map.current?.animateCamera({ pitch: tilted ? 50 : 0 }, { duration: 350 }); }, [ready, tilted, selected, follow, hasPosition,mapBounds,navigating]);
-  useEffect(fit, [mapBounds, selected, follow, fitPadding, overviewRequest, overview, navigating, tilted, startPoint, endPoint,scratchContext]);
+  useEffect(() => { const changed=previousTilt.current!==tilted;previousTilt.current=tilted;if (!crop && (!navigating||changed) && ready && !mapBounds && !selected && (!follow || !hasPosition)) map.current?.animateCamera({ pitch: tilted ? 50 : 0 }, { duration: 350 }); }, [ready, tilted, selected, follow, hasPosition,mapBounds,navigating,crop]);
+  useEffect(fit, [mapBounds, selected, follow, fitPadding, overviewRequest, overview, navigating, tilted, startPoint, endPoint,scratchContext,locationPicker]);
   useEffect(() => {
     if (follow && cameraTarget) {
       const next={center:point(cameraTarget.position),zoom:navigating?16.5:15,altitude:navigating?650:1800,heading:cameraTarget.heading,pitch:tilted?50:0};
@@ -67,7 +90,8 @@ function DeviceMap({ routes, selected, position, follow, onPick, traffic, startP
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraTarget]);
-  const [w, s, e, n] = useMemo(()=>selected ? routeBounds(selected.coordinates) : initial.coordinate?[initial.coordinate[0]-.01,initial.coordinate[1]-.01,initial.coordinate[0]+.01,initial.coordinate[1]+.01]:[-100,-50,100,50],[selected,initial.coordinate]);
+  const initialBounds = useMemo(()=>selected ? routeBounds(selected.coordinates) : initial.coordinate?[initial.coordinate[0]-.01,initial.coordinate[1]-.01,initial.coordinate[0]+.01,initial.coordinate[1]+.01]:[-100,-50,100,50],[selected,initial.coordinate]);
+  const [w,s,e,n]=locationPicker && mapBounds ? mapBounds : initialBounds;
   const stroke=routeStroke(cosmetic.satellite,tilted,'mapkit');
   const paths=useMemo(()=>routeLayers(routes,selected,completedMeters,trace,p.accentDark),[routes,selected,completedMeters,trace,p.accentDark]);
   if(!initial.ready)return <View style={{flex:1,backgroundColor:p.bg}}/>;
