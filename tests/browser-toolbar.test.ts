@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserSidePanel,browserToolbar,exploreBottomInset,mapHeaderTop,rideSheetLayout,ridePanelLayout,rideSummaryLimit,sharedTripLayout,welcomeLayout} from '../src/core/adaptiveChrome';
+import {browserSidePanel,browserToolbar,compactTripLayout,exploreBottomInset,mapHeaderTop,rideSheetLayout,ridePanelLayout,rideSummaryLimit,sharedTripLayout,welcomeLayout} from '../src/core/adaptiveChrome';
+
+test('compact directions retain their own space when the phone is short or text is larger',()=>{
+  assert.deepEqual(compactTripLayout(370,104,1),{gripOnly:false,valuesOnly:false});
+  assert.deepEqual(compactTripLayout(276,88,1),{gripOnly:true,valuesOnly:false});
+  assert.deepEqual(compactTripLayout(276,0,1.3),compactTripLayout(276,125,1.3));
+  assert.deepEqual(compactTripLayout(276,106,1),{gripOnly:true,valuesOnly:false});
+  assert.deepEqual(compactTripLayout(276,125,1.3),{gripOnly:true,valuesOnly:true});
+  assert.deepEqual(compactTripLayout(238,108,1),{gripOnly:true,valuesOnly:true});
+});
 
 test('a live trip invitation, connection status and long labels share the same bounded map column',()=>{
   for(const [width,height,left,right] of [[568,320,0,48],[568,320,48,0],[844,390,59,59],[1366,900,0,0]]){

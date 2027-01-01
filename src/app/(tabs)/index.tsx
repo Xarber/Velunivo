@@ -8,7 +8,7 @@ import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import InfoButton from '../../components/InfoButton';
 import {retainedMapFix, maneuverDistance, arrivalTime , forwardHeading, freshFix, distanceLeft, displaySpeed , displayableFix} from '../../core/rideView';
 import {setRideScreen,getRideScreen} from '../../services/rideLock';
-import {browserSidePanel,browserToolbar,exploreBottomInset,ridePanelLayout,rideSheetLayout,rideSummaryLimit} from '../../core/adaptiveChrome';
+import {browserSidePanel,browserToolbar,compactTripLayout,exploreBottomInset,ridePanelLayout,rideSheetLayout,rideSummaryLimit} from '../../core/adaptiveChrome';
 import {useMapHeaderTop} from '../../services/useMapHeaderTop';
 import VehicleBatteryBadge from '../../components/VehicleBatteryBadge';
 import JoinRequestBanner from '../../components/JoinRequestBanner';
@@ -208,6 +208,7 @@ export default function Explore() {
     adaptiveColumn?ridePanel.panelTop:
     floating && headerTop+64+panelBottom+260<=overlay ? headerTop+64 : Math.max(insets.top+6,headerTop);
   const fullHeight=keyboardPanel?.height??Math.max(100,overlay-sheetTop-panelBottom);
+  const compactTrip=active&&shortRide?compactTripLayout(fullHeight,turnCardHeight,fontScale):undefined;
   const screen=planner?'planner':previewing?'preview':active?'navigation':'home';
   const unavailable=!!keyboardPanel||plannerDragging||busy||!!pendingJourney||!focused||!!picking;
   // Both resting and moving geometry use the actual pinned rows. The
@@ -468,6 +469,7 @@ export default function Explore() {
         onSelect={route=>{select(route);void Haptics.selectionAsync();}}
         onBack={()=>{clearRide();setPlanner(true);setPanelOpen(true);}}
         onToggle={()=>snapSheet(panelOpen?0:1)}/></>
+        : compactTrip?.gripOnly?<SheetGrip rideControl stop={visibleStop} onChange={snapSheet}/>
         : <RideSheetTitle title={active?'Trip':'Your ride'} stop={visibleStop} onChange={snapSheet}
             short={shortRide} home={landscape&&!active}/>}
       </View>
@@ -528,7 +530,7 @@ export default function Explore() {
       : <SummaryArea limit={fontScale>1.3||summaryLimit<210||landscape?summaryLimit:undefined}>
         <View style={{paddingHorizontal:16,paddingTop:shortRide?8:12,paddingBottom:shortRide?10:16,gap:shortRide?8:10}}>
           {!shortRide&&<VehicleLockControls vehicleId={profile.id}/>}
-          {active && <RideDashboard etaOnly compact narrow={shortRide||sheetWidth<320} simulation={ride.mode === 'simulation'} profile={profile} route={selected}
+          {active && <RideDashboard etaOnly compact valuesOnly={compactTrip?.valuesOnly} narrow={shortRide||sheetWidth<320} simulation={ride.mode === 'simulation'} profile={profile} route={selected}
             fix={ride.fix} index={g?.index} offRoute={g?.offRoute} seconds={eta?.seconds} meters={eta?.meters} now={now} unit={navigationOptions.unit}/>}
           <View style={{flexDirection:stackActions?'column':'row',alignItems:'stretch',gap:10}}>
             <View style={stackActions?undefined:{flex:inlinePair && (!shortRide || panelOpen)?1.26:1}}>

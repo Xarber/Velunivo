@@ -92,6 +92,19 @@ export function rideSummaryLimit(full:number,header:number,expanded:boolean){
   return Math.max(0,available-reserve);
 }
 
+/** Leave space above the resting controls for the turn and its status.
+ * The drag handle and primary action remain available at both densities. */
+export function compactTripLayout(full:number,turnHeight:number,fontScale:number){
+  const extra=Math.max(0,fontScale-1);
+  // Budget for two lines before the first GPS instruction arrives. A
+  // one-line turn should not cause the Trip heading to appear and vanish.
+  const available=full-Math.max(turnHeight,108+60*extra)-8;
+  return {
+    gripOnly:available<180+54*extra,
+    valuesOnly:available<138+52*extra,
+  };
+}
+
 // The browser's portrait map uses four 44pt controls with dividers and a
 // glass rim. A tall sheet can cover the lower controls. In that case use
 // the same horizontal presentation as landscape, in the exposed map strip.
