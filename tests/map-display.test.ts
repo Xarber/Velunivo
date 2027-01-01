@@ -2,11 +2,24 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {Map as WebMap} from 'maplibre-gl';
-import {appleMapType,imagery,imageryInsertion,mapViewMode} from '../src/core/mapDisplay';
+import {appleMapType,imagery,imageryInsertion,mapViewMode,routeViewport} from '../src/core/mapDisplay';
+import {replayMapPadding} from '../src/core/replayLayout';
 import {routeStroke} from '../src/core/routeLayers';
 import {defaultProfile} from '../src/core/types';
 import {restorePreferences} from '../src/core/preferences';
 import {setWebImagery,terrainSource} from '../src/services/webImagery';
+
+test('the first map frame reserves the tablet replay column even before the map has loaded',()=>{
+  const safe={top:24,bottom:0,left:0,right:0};
+  const inset=replayMapPadding(1280,718,safe,540);
+  const shot=routeViewport([[9.19,45.46],[9.18,45.47],[9.17,45.465]],inset);
+  assert.deepEqual(shot?.bounds,[9.17,45.46,9.19,45.47]);
+  assert.equal(shot?.padding.left,380);
+  assert.equal(shot?.padding.right,100);
+  assert.deepEqual(routeViewport([[9,45],[8,44]])?.padding,{top:40,bottom:40,left:40,right:40});
+  assert.equal(routeViewport([]),undefined);
+  assert.equal(routeViewport(undefined,inset),undefined);
+});
 
 test('satellite and tilt are independent, persistent choices with conservative defaults',()=>{
   const legacy=restorePreferences(null,defaultProfile);

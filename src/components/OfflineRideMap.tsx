@@ -1,5 +1,5 @@
 import {launchClock} from '../core/launchTimings';
-import {imagery,imageryPaint,type MapToolsProps} from '../core/mapDisplay';
+import {imagery,imageryPaint,routeViewport,type MapToolsProps} from '../core/mapDisplay';
 import {useInitialMapLocation} from '../services/initialMapLocation';
 import {useMarkerOpacity} from '../services/useMarkerOpacity';
 import {useGhostRiders} from '../services/sampleData';
@@ -45,7 +45,12 @@ export default function RideMap({ routes, selected, position, follow, onPick, tr
   const cameraTarget = useCameraTarget(position, heading, !!follow && ready, JSON.stringify([tilted, followPadding || fitPadding,viewport.width,viewport.height]),recordingFollow);
   const previousTilt=useRef(tilted);
   useEffect(() => { const changed=previousTilt.current!==tilted;previousTilt.current=tilted;let cancelled = false; if ((!navigating||changed) && ready && !mapBounds && !selected && (!follow || !hasPosition)) void map.current?.getCenter().then(center => { if (!cancelled) camera.current?.easeTo({ center, pitch: tilted ? 50 : 0, duration: 350 }); }).catch(() => {}); return () => { cancelled = true; }; }, [ready, tilted, selected, follow, hasPosition,mapBounds,navigating]);
-  useEffect(() => { if (ready && selected && !follow && (!navigating || overview)) camera.current?.fitBounds(routeBounds(selected.coordinates), { padding: fitPadding || { top: 40, bottom: 40, left: 40, right: 40 }, duration: 500, bearing: 0, pitch: tilted ? 50 : 0 }); }, [ready, selected, follow, fitPadding, overviewRequest, overview, navigating, tilted]);
+  const routeView=useMemo(()=>routeViewport(selected?.coordinates,fitPadding),[selected?.coordinates,fitPadding]);
+  useEffect(()=>{
+    if(ready && routeView && !follow && (!navigating || overview)){
+      camera.current?.fitBounds(routeView.bounds,{padding:routeView.padding,duration:500,bearing:0,pitch:tilted?50:0});
+    }
+  },[ready,routeView,follow,overviewRequest,overview,navigating,tilted]);
   useEffect(() => { if (ready && !selected && startPoint && !follow) { if (endPoint) camera.current?.fitBounds(routeBounds([startPoint, endPoint]), { padding: fitPadding, duration: 400, bearing: 0, pitch: tilted ? 50 : 0 }); else camera.current?.easeTo({ center: startPoint, zoom: scratchContext==='viewer'?16:13, padding: fitPadding, bearing: 0, pitch: tilted ? 50 : 0, duration: 400 }); } }, [ready, selected, startPoint, endPoint, follow, fitPadding, tilted,scratchContext]);
   useEffect(() => {
     if (follow && cameraTarget) camera.current?.easeTo({ center: cameraTarget.position, zoom: navigating ? 16.5 : 15, bearing: cameraTarget.heading, pitch: tilted ? 50 : 0, padding: followPadding || fitPadding, duration: cameraTarget.duration });
@@ -55,7 +60,7 @@ export default function RideMap({ routes, selected, position, follow, onPick, tr
   const paths=useMemo(()=>routeLayers(routes,selected,completedMeters,trace,p.accentDark).map(r=>({...r,data:{type:'Feature' as const,properties:{},geometry:{type:'LineString' as const,coordinates:r.coordinates}}})),[routes,selected,completedMeters,trace,p.accentDark]);
   if(!initial.ready||(!base&&!ready))return <View style={{flex:1,backgroundColor:p.bg}}/>;
   return <Map onLayout={e=>{const {width,height}=e.nativeEvent.layout;setViewport(old=>old.width===width&&old.height===height?old:{width,height});}} onRegionIsChanging={e=>{if(scratch.visible||transit)setScratchBounds(e.nativeEvent.bounds);if(e.nativeEvent.userInteraction)onPan?.();}} onRegionDidChange={e=>{if(e.nativeEvent.userInteraction)onPan?.();reportArea();setScratchBounds(e.nativeEvent.bounds);}} ref={map} onDidFinishLoadingMap={() => {launchClock.mark('mapReady');setReady(true);}} onRegionWillChange={e => { if (e.nativeEvent.userInteraction) onPan?.(); }} style={{ flex: 1 }} mapStyle={base??mapStyle} touchRotate={!follow&&!areaSelection} touchPitch={!areaSelection} attributionPosition={{ top: 130, right: 16 }} logoPosition={{ top: 170, right: 16 }} onPress={e => onPick?.(e.nativeEvent.lngLat,scratch.geometry.resolution)}>
-    <Camera ref={camera} initialViewState={{ bounds: selected ? routeBounds(selected.coordinates) : initial.coordinate?[initial.coordinate[0]-.01,initial.coordinate[1]-.01,initial.coordinate[0]+.01,initial.coordinate[1]+.01]:[-100,-50,100,50], padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />
+    <Camera ref={camera} initialViewState={routeView??{ bounds: initial.coordinate?[initial.coordinate[0]-.01,initial.coordinate[1]-.01,initial.coordinate[0]+.01,initial.coordinate[1]+.01]:[-100,-50,100,50], padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />
     {/* Custom and downloaded styles need a stable insertion point even when the scratch index is empty. */}
     <Layer id="velunivo-overlay-start" type="background" paint={{'background-opacity':0}}/>
     {ready&&cosmetic.satellite&&<RasterSource id={imagery.source} tiles={imagery.tiles}

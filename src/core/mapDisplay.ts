@@ -1,4 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {routeBounds} from './geo';
+import type {Coord} from './types';
+
+type CameraPadding={top:number;right:number;bottom:number;left:number};
+
+// Use the very same bounds and insets for MapLibre's first frame and
+// subsequent overview requests. Loading a style can delay the first fit.
+export function routeViewport(points:Coord[]|undefined,padding?:CameraPadding){
+  if(!points?.length)return;
+  return {bounds:routeBounds(points),padding:padding??{top:40,bottom:40,left:40,right:40}};
+}
+
 // Sentinel-2 cloudless 2016, CC BY 4.0. WMTS takes row (y) before column (x).
 // Do not substitute newer, non-commercial vintages or cache in offline packs.
 export const imagery = {
