@@ -33,7 +33,9 @@ export interface ExploreSheetProps {
     width:number;
     screenWidth:number;
     top:number;
+    // Gap above the host's lower edge. The host already excludes any tab bar.
     bottom:number;
+    // Extend only the full-height background into the area outside that host.
     insetBottom:number;
   };
   onBegin():void;

@@ -2,6 +2,25 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {replayCamera,replayMapPadding,replayMediaPlacement,replayPanel,replayStop} from '../src/core/replayLayout';
 import {scrollSheetBy,sheetBounds,sheetCommand,stopHeight} from '../src/core/sheetGesture';
+import {exploreBottomInset} from '../src/core/adaptiveChrome';
+
+test('adding or removing the native map toolbar moves the replay stops and camera together',()=>{
+  const height=852,width=393;
+  for(const [overlay,tabArea] of [[true,138],[true,90],[false,34]] as const){
+    const insets={top:59,left:0,right:0,bottom:exploreBottomInset(tabArea,overlay,false)};
+    const hostHeight=height-(overlay?tabArea:0);
+    const panel=replayPanel(width,height,insets);
+    const bounds=sheetBounds(199,panel.expandedHeight,panel.maxHeight);
+    for(const stop of [0,1,2] as const){
+      const top=hostHeight-panel.bottom-stopHeight(stop,bounds);
+      if(stop===2)assert.equal(top,panel.top);
+      else{
+        const padding=replayMapPadding(width,height,insets,stopHeight(stop,bounds));
+        assert.ok(height-padding.bottom<=top,'Keep map focus clear of playback');
+      }
+    }
+  }
+});
 
 test('a pending landscape expansion survives rotation without filling the phone',()=>{
   const portrait=sheetBounds(199,301,435);

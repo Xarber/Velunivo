@@ -8,7 +8,7 @@ import {sheetCommand,type SheetStop} from '../core/sheetGesture';
 import type {ReplayClock} from '../services/useReplayClock';
 import {t} from '../i18n/core';
 import ExploreSheet,{SheetBody,SheetScroll} from './ExploreSheet';
-import {usesLiquidGlassTabs} from './NativeTabSafeOverlay';
+import NativeTabSafeOverlay,{usesLiquidGlassTabs} from './NativeTabSafeOverlay';
 import {dragSurface,SheetGrip} from './SheetGrip';
 import {useRideSheet,useRideSheetStops} from './useRideSheet';
 import ReplayTimeline from './ReplayTimeline';
@@ -81,7 +81,9 @@ export default function ReplayDock({title,distance,clock,layout,onBack,backLabel
   const [mediaHeight,setMediaHeight]=useState(0);
   const stacked=!!playbackMedia&&expanded&&!sideClip&&!scrollMedia;
   const transportWidth=panel.panelWidth-2*gutter-(sideClip?sideClip+10:0);
-  return <>
+  // The map stays edge to edge. Anchor every sheet stop above the native
+  // tabs and accessory. frame.insetBottom only extends the full-sheet fill.
+  return <NativeTabSafeOverlay bottomInset={insets.bottom}>
     <ExploreSheet {...props} frame={{floating:panel.side,left:insets.left+panel.margin,width:panel.panelWidth,
       screenWidth:width,top:panel.top,bottom:panel.bottom,insetBottom:insets.bottom}}
       grabHeight={props.minimum+(stacked?mediaHeight:0)} allowPull={expanded}>
@@ -125,7 +127,7 @@ export default function ReplayDock({title,distance,clock,layout,onBack,backLabel
       </View>
       {panel.headerTools&&controls}
     </View>
-  </>;
+  </NativeTabSafeOverlay>;
 }
 
 const s=StyleSheet.create({

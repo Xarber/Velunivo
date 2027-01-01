@@ -17,9 +17,14 @@ export function useMapOverlayBottom(){const inset=useSafeAreaInsets();return use
 // but position controls within the remaining area without hardcoded bar heights.
 export default function NativeTabSafeOverlay({children,onHeight,bottomInset}:{
   children:React.ReactNode;
-  onHeight(height:number):void;
+  onHeight?(height:number):void;
   bottomInset?:number;
 }) {
   const insets=useSafeAreaInsets();
-  return <View pointerEvents="box-none" style={[StyleSheet.absoluteFill,{paddingBottom:bottomInset??insets.bottom}]}><View pointerEvents="box-none" style={{flex:1,minHeight:0}} onLayout={event=>onHeight(event.nativeEvent.layout.height)}><OverlayContext.Provider value>{children}</OverlayContext.Provider></View></View>;
+  return <View pointerEvents="box-none" style={[StyleSheet.absoluteFill,{paddingBottom:bottomInset??insets.bottom}]}>
+    <View pointerEvents="box-none" style={{flex:1,minHeight:0}}
+      onLayout={onHeight?event=>onHeight(event.nativeEvent.layout.height):undefined}>
+      <OverlayContext.Provider value>{children}</OverlayContext.Provider>
+    </View>
+  </View>;
 }
