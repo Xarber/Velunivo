@@ -2,6 +2,7 @@
 import DialogBody from './DialogBody';
 import {FormViewport,phoneForm} from './KeyboardPage';
 import LocationMapPicker from './LocationMapPicker';
+import {useLibraryName} from './useLibraryName';
 import {subscribeMapDownloads} from '../services/mapDownloads';
 import { goBack } from '../services/navigation';
 import {coordinateLabel} from '../services/coordinateLabels';
@@ -37,8 +38,10 @@ export default function Library({ section }: { section: string }) {
   const p = usePalette(), { save, ready, vehicleLocked, selected, select, setRoutes, remove, profile, navigationOptions, places, addPlace, deletePlace, renamePlace, requestJourney } = useStore();
   const [regions, setRegions] = useState<PackView[]>([]), [error, setError] = useState(''), [busy, setBusy] = useState(false),[downloadProgress,setDownloadProgress]=useState<number|null>(null);
   const placeNaming=useRef(0);
-  const [placeMap,setPlaceMap]=useState(false), [rename,setRename]=useState<{id:string;name:string}|null>(null);
-  const [placeName, setPlaceName] = useState(''), [address, setAddress] = useState(''), [placePoint, setPlacePoint] = useState<Coord | null>(null);
+  const [placeMap,setPlaceMap]=useState<'closed'|'opening'|'shown'>('closed');
+  const [rename,setRename]=useState<{id:string;name:string}|null>(null);
+  const placeName=useLibraryName();
+  const [address, setAddress] = useState(''), [placePoint, setPlacePoint] = useState<Coord | null>(null);
   const {items:history,failed,loaded}=useRideSummaries(section==='rides');
   const routeList=useCollection(loadSavedRoutes,subscribeRoutes,ready&&section==='routes');
   const saved=routeList.items;
@@ -102,7 +105,20 @@ export default function Library({ section }: { section: string }) {
             {section==='places'?'Saved Places':section==='routes'?'Saved Routes':section==='rides'?'Recorded Rides':'Downloaded Maps'}
           </Text>
         </View>
-    {section === 'places' && <><Field label={t("Place name")} value={placeName} onChangeText={setPlaceName} /><EndpointPicker label={t("Place address")} value={address} onChange={v=>{placeNaming.current++;setAddress(v);setPlacePoint(null);}} onSelect={(label,c)=>{placeNaming.current++;setAddress(label);setPlacePoint(c);if(!placeName)setPlaceName(label.split(',')[0]);}} onMap={()=>setPlaceMap(true)} /><Button title={t("Save place")} icon="bookmark-outline" disabled={!placePoint || !placeName.trim()} onPress={()=>{placeNaming.current++;addPlace({name:placeName.trim(),address,coordinate:placePoint!});setPlaceName('');setAddress('');setPlacePoint(null);}} /></>}
+    {section === 'places' && <>
+      <Field label={t("Place name")} key={placeName.key} {...placeName.input}/>
+      <EndpointPicker label={t("Place address")} value={address}
+        onChange={v=>{placeNaming.current++;setAddress(v);setPlacePoint(null);}}
+        onSelect={(label,c)=>{
+          placeNaming.current++;setAddress(label);setPlacePoint(c);
+          placeName.suggest(label.split(',')[0]);
+        }} onMap={()=>setPlaceMap(Platform.OS==='ios'?'opening':'shown')}/>
+      <Button title={t("Save place")} icon="bookmark-outline" disabled={!placePoint || !placeName.text.trim()}
+        onPress={()=>{
+          placeNaming.current++;addPlace({name:placeName.text.trim(),address,coordinate:placePoint!});
+          placeName.replace('');setAddress('');setPlacePoint(null);
+        }}/>
+    </>}
     {section==='rides' && <>
       <Button title={t('Record trip')} icon="recording-outline" disabled={vehicleLocked} onPress={()=>router.push('/offline/record-trip')}/>
       {failed ? <Text accessibilityRole="alert" style={{color:p.text}}>Library could not be loaded.</Text> :
@@ -121,7 +137,31 @@ export default function Library({ section }: { section: string }) {
     {regions.map(r => <View key={r.id} style={[styles.card, { backgroundColor: p.card }]}><Text style={{ color: p.text, fontWeight: '700' }} numberOfLines={1}>{r.name}</Text><Text style={{ color: p.muted }}>{r.state} · {r.percentage.toFixed(0)}% · {(r.bytes / 1e6).toFixed(1)} MB downloaded</Text><View style={{ height: 5, backgroundColor: p.line, borderRadius: 5 }}><View style={{ height: 5, width: `${Math.min(100, r.percentage)}%`, backgroundColor: p.accent, borderRadius: 5 }} /></View><View style={{ flexDirection: 'row', gap: 10 }}>{r.state !== 'complete' && <Button title={t(r.state === 'active' ? 'Pause' : 'Resume')} secondary onPress={() => void run(async () => { if (r.state === 'active') await r.pack.pause(); else await resumePack(r.id); await refresh(); })} />}<IconButton label={t("Delete downloaded map")} icon="trash-outline" onPress={() => deleteRegion(r.id)} /></View></View>)}
 
 
-  </>}{!!error && <Text style={{color:'#C75A36'}}>{error}</Text>}</View>} /></FormViewport><Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={placeMap} animationType="slide" onRequestClose={()=>setPlaceMap(false)}><SafeAreaProvider><SafeAreaView style={{flex:1,backgroundColor:p.bg}}><View style={{padding:16,flexDirection:'row',gap:12,alignItems:'center'}}><Text style={{color:p.text,flex:1,fontWeight:'700'}}>Tap the map to choose a saved place</Text><IconButton label={t("Close place map")} icon="close" onPress={()=>setPlaceMap(false)} /></View>{placeMap && <LocationMapPicker scratchContext="home" routes={[]} selected={null} onPick={c=>{const request=++placeNaming.current;setPlacePoint(c);setAddress(positionLabel(c));setPlaceMap(false);void coordinateLabel(c,places).then(label=>{if(placeNaming.current!==request)return;setAddress(label);setPlaceName(name=>name||label.split(',')[0]);});}} />}</SafeAreaView></SafeAreaProvider></Modal><Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={!!rename} transparent animationType="fade" onRequestClose={()=>setRename(null)}><DialogBody backdrop="#00000070"><View style={[styles.card,{backgroundColor:p.card,width:'100%',maxWidth:500,alignSelf:'center'}]}><Text style={{color:p.text,fontWeight:'700',fontSize:20}}>Rename place</Text><Field autoFocus label={t("Place name")} value={rename?.name || ''} maxLength={120} onChangeText={name=>setRename(v=>v?{...v,name}:null)} /><Button title={t("Save name")} icon="checkmark" disabled={!rename?.name.trim()} onPress={()=>{if(rename)renamePlace(rename.id,rename.name);setRename(null);}} /><Button title={t("Cancel")} secondary onPress={()=>setRename(null)} /></View></DialogBody></Modal></SafeAreaView>;
+  </>}{!!error && <Text style={{color:'#C75A36'}}>{error}</Text>}</View>} /></FormViewport>
+    <Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']}
+      visible={placeMap!=='closed'} animationType="slide" onRequestClose={()=>setPlaceMap('closed')}
+      onShow={()=>setPlaceMap(current=>current==='opening'?'shown':current)}>
+      <SafeAreaProvider>
+        <View style={{flex:1,backgroundColor:p.bg}}>
+          <SafeAreaView edges={['top','left','right']}>
+            <View style={{padding:16,flexDirection:'row',gap:12,alignItems:'center'}}>
+              <Text style={{color:p.text,flex:1,fontWeight:'700'}}>Tap the map to choose a saved place</Text>
+              <IconButton label={t('Close place map')} icon="close" onPress={()=>setPlaceMap('closed')}/>
+            </View>
+          </SafeAreaView>
+          {/* Let UIKit present the dialog before MapKit starts its first layout. */}
+          {placeMap==='shown' && <LocationMapPicker scratchContext="home" routes={[]} selected={null} onPick={c=>{
+            const request=++placeNaming.current;
+            setPlacePoint(c);setAddress(positionLabel(c));setPlaceMap('closed');
+            void coordinateLabel(c,places).then(label=>{
+              if(placeNaming.current!==request)return;
+              setAddress(label);placeName.suggest(label.split(',')[0]);
+            });
+          }}/>}
+        </View>
+      </SafeAreaProvider>
+    </Modal>
+    <Modal supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']} visible={!!rename} transparent animationType="fade" onRequestClose={()=>setRename(null)}><DialogBody backdrop="#00000070"><View style={[styles.card,{backgroundColor:p.card,width:'100%',maxWidth:500,alignSelf:'center'}]}><Text style={{color:p.text,fontWeight:'700',fontSize:20}}>Rename place</Text><Field autoFocus label={t("Place name")} value={rename?.name || ''} maxLength={120} onChangeText={name=>setRename(v=>v?{...v,name}:null)} /><Button title={t("Save name")} icon="checkmark" disabled={!rename?.name.trim()} onPress={()=>{if(rename)renamePlace(rename.id,rename.name);setRename(null);}} /><Button title={t("Cancel")} secondary onPress={()=>setRename(null)} /></View></DialogBody></Modal></SafeAreaView>;
 }
 
 function positionLabel(p: [number, number]) { return `${p[1].toFixed(5)}, ${p[0].toFixed(5)}`; }

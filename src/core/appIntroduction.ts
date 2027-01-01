@@ -15,6 +15,7 @@ export const releaseDetails=[
   {icon:'play-circle-outline',title:'Replay',text:'Replays follow matching streets and keep gaps when GPS was interrupted.'},
   {icon:'recording-outline',title:'Record a trip',text:'Drag recording controls just like Explore. Trip time and distance stay in view.'},
   {icon:'download-outline',title:'Downloaded Maps',text:'In landscape, adjust the download options beside the area you select.'},
+  {icon:'bookmark-outline',title:'Saved Places',text:'Keep the name you typed while the map looks up an address.'},
   {icon:'phone-landscape-outline',title:'Landscape',text:'Read the tour on smaller screens and scroll forms above the keyboard.'},
   {icon:'map-outline',title:'Scratch map',text:'Map controls stay clear of system buttons, including in memory replays.'},
   {icon:'play-skip-forward-outline',title:'Recorded Rides',text:'See the route beside the controls and play or skip ahead without scrolling on short screens.'},

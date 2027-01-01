@@ -103,11 +103,11 @@ export default function SettingsDirectory({showPlugins,overview,onSearchStart,ch
   // Preserve account state, update requests and focus. Only the search results
   // belong in the short area between the keyboard and the navigation header.
   return <>
-    <View style={searching && s.hidden}>{overview}</View>
+    <View style={(searching || (focused && short && Platform.OS==='ios')) && s.hidden}>{overview}</View>
     <View {...motionProps('directory-field')} onLayout={({nativeEvent})=>{
       fieldTop.current=nativeEvent.layout.y;
-      // The account overview stays mounted but collapses on the first
-      // character. Position the field using its new, measured offset.
+      // Short iPhones move the account out of the way as the keyboard
+      // opens, before the first letter can move the input during typing.
       if(focused && short)onSearchStart(fieldTop.current);
     }} style={[s.search,{backgroundColor:p.card,borderColor:focused?p.accent:'transparent'}]}>
       <Ionicons aria-hidden name="search" size={20} color={p.muted}/>
