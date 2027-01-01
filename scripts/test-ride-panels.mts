@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Disposable browser, public Milan sample, no accounts or real ride history.
+import {strict as assert} from 'node:assert';
+import {createRequire} from 'node:module';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {routeLink} from '../src/sharing/routeLinks';
+import type {Route} from '../src/core/types';
+
+const {chromium}=createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE||import.meta.url)('playwright');
+const origin=new URL(process.argv[2]||'http://127.0.0.1:8898');
+assert(['localhost','127.0.0.1','[::1]'].includes(origin.hostname));
+const out=process.env.VELUNIVO_CHECK_DIR;
+if(out)await mkdir(out,{recursive:true});
+const sample:Route=JSON.parse(await readFile(new URL('screenshot-route.json',import.meta.url),'utf8'));
+const link=new URL(routeLink(sample));
+const viewport={width:1366,height:900};
+const geolocation={latitude:45.464683,longitude:9.190111,accuracy:6};
+const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
+const results:Record<string,{x:number;y:number;width:number;height:number}>={};
+try{
+  for(const recording of [false,true]){
+    const ctx=await browser.newContext({viewport,geolocation,permissions:['geolocation'],locale:'en-US',
+      serviceWorkers:'block',reducedMotion:recording?'reduce':'no-preference',colorScheme:recording?'light':'dark'});
+    const page=await ctx.newPage();
+    const errors:string[]=[];
+    page.on('pageerror',(error:Error)=>errors.push(error.message));
+    page.setDefaultTimeout(11000);
+    const go=(url:string)=>page.goto(new URL(url,origin).href,{waitUntil:'domcontentloaded'});
+    const box=page.locator('[data-testid="explore-sheet"]:visible').last();
+    const grip=box.getByTestId('explore-sheet-grip');
+    const action=(name:string|RegExp)=>box.getByRole('button',{name,exact:typeof name==='string'});
+    const button=(name:string)=>page.getByRole('button',{name,exact:true});
+    const settle=async()=>{
+      await page.evaluate(()=>document.fonts.ready);
+      await page.waitForTimeout(600);
+    };
+    const capture=async(name:string)=>{
+      if(out)await page.screenshot({path:out+'/'+name+'.png'});
+    };
+    async function check(name:string,primary?:string|RegExp){
+      await settle();
+      const bounds=await box.boundingBox();
+      const screen=page.viewportSize()!;
+      assert(bounds&&bounds.x>=8&&bounds.y>=0&&bounds.y+bounds.height<=screen.height,name+' safe edges');
+      assert(bounds.x+bounds.width<screen.width*.64,name+' should leave the map available');
+      if(primary){
+        const footer=await action(primary).boundingBox();
+        assert(footer && footer.y>=bounds.y && footer.y+footer.height<=bounds.y+bounds.height+1,
+          name+' primary action should be in the panel');
+        assert(await action(primary).evaluate((element:HTMLElement)=>{
+          const r=element.getBoundingClientRect();
+          return element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }),name+' primary action should not be covered');
+      }
+      results[name]=bounds;
+      await page.mouse.move(1,1);
+      await capture(name);
+      return bounds;
+    }
+    async function drag(y:number){
+      const handle=await grip.boundingBox();
+      assert(handle);
+      await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);
+      await page.mouse.down();
+      await page.mouse.move(handle.x+handle.width/2,y,{steps:24});
+      await page.waitForTimeout(160);
+      await page.mouse.up();
+      await settle();
+    }
+    async function stops(name:string,primary?:string|RegExp){
+      const base='desktop-'+name;
+      await drag(viewport.height-8);
+      const compact=await check(base+'-compact',primary);
+      await drag(8);
+      const full=await check(base+'-full',primary);
+      await grip.click();
+      const middle=await check(base+'-middle',primary);
+      assert(compact.height+40<middle.height && middle.height+40<full.height,
+        name+' expected three distinct stops '+JSON.stringify([compact.height,middle.height,full.height]));
+      assert.equal(compact.width,full.width);
+      assert(Math.abs(compact.y+compact.height-full.y-full.height)<2,'bottom edge moved');
+      assert.equal(middle.x,full.x);
+    }
+    try{
+      await go('/?openApp=1');
+      await button('Skip tour').or(button('Let’s ride')).first().click();
+      await action('Record trip').waitFor();
+      await page.waitForTimeout(2300);
+      if(recording){
+        await action('Record trip').click();
+        await action('Start recording').waitFor();
+        await settle();
+        await stops('setup','Start recording');
+        await ctx.setGeolocation(geolocation);
+        await action('Start recording').click();
+        await action('Recording controls').waitFor();
+        await stops('recording','Recording controls');
+        for(const [width,height] of [[844,390],[568,320],[480,320]]){
+          await page.setViewportSize({width,height});
+          await check('landscape-recording-'+width,'Recording controls');
+          await action('Collapse recording controls').click();
+          await check('landscape-recording-compact-'+width,'Recording controls');
+          await action('Recording controls').click();
+          await settle();
+        }
+        await page.setViewportSize({width:390,height:844});
+        await settle();
+        await drag(8);
+        const portrait=await box.boundingBox();
+        assert(portrait&&portrait.x<1&&portrait.y<1&&portrait.height>=843,'portrait can fill the window');
+        await capture('portrait-recording-full');
+      }else{
+        await stops('home','Record trip');
+        await action(/^Plan (a ride|bicycle & car routes)$/).click();
+        await action('Close planner').waitFor();
+        await settle();
+        await stops('planner','Close planner');
+        await go(link.pathname+link.search+link.hash);
+        await button('Use shared route').click();
+        await action('Start ride').waitFor();
+        await page.waitForTimeout(1800);
+        await stops('route','Start ride');
+        await ctx.setGeolocation(geolocation);
+        await action('Start ride').click();
+        await action('Ride controls').waitFor();
+        await page.waitForTimeout(1900);
+        await stops('navigation','Ride controls');
+        for(const [width,height] of [[896,414],[667,375],[568,320]]){
+          await page.setViewportSize({width,height});
+          await check('landscape-navigation-'+width,'Ride controls');
+        }
+      }
+      assert.deepEqual(errors,[]);
+    }catch(error){
+      await capture('failure');
+      console.error(page.url().split('#')[0],errors,await page.locator('body').innerText().then((s:string)=>s.slice(0,460)));
+      throw error;
+    }finally{
+      if(out)await writeFile(out+'/positions.json',JSON.stringify(results,null,2));
+      await ctx.close();
+    }
+  }
+  console.log('Checked desktop, landscape and portrait panels:',Object.keys(results).length,'positions.');
+}finally{
+  await browser.close();
+}

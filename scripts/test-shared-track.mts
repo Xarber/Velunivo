@@ -77,8 +77,8 @@ try{
     const quiet=page.getByRole('radio',{name:'Quiet',exact:true});
     await quiet.click();
     assert.equal(await quiet.getAttribute('aria-checked'),'true');
-    for(const width of [360,320,800]){
-      await page.setViewportSize({width,height:width>600?360:800});
+    for(const width of [360,320,568,800]){
+      await page.setViewportSize({width,height:width===568?320:width>600?360:800});
       await page.waitForTimeout(500);
       await quiet.scrollIntoViewIfNeeded();
       for(const name of ['Loud','Quiet','Off']){
@@ -90,6 +90,13 @@ try{
       assert(actions&&bounds);
       const gap=bounds.y+bounds.height-actions.y-actions.height;
       assert(gap>=-1&&gap<=13,'sticky controls should fill the viewport with at most the 12px edge inset, saw '+gap);
+      if(width>=568){
+        const speeds=await page.getByTestId('ride-speeds').boundingBox();
+        assert(speeds&&speeds.x>bounds.x+bounds.width,'speed and limit should both be on the map');
+        assert(bounds.x+bounds.width<width*.62,'the map needs a usable area even at the full stop');
+        assert(await page.evaluate(()=>!document.elementFromPoint(innerWidth*.80,innerHeight*.53)
+          ?.closest('[data-testid="explore-sheet"]')),'touches on the map should reach the map');
+      }
       await shot('ride-controls-'+width);
     }
     assert.deepEqual(errors,[]);

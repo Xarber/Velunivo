@@ -118,7 +118,7 @@ try {
     await page.setViewportSize({width:874,height:402});
     await page.waitForTimeout(450);
     const horizontal=await frame();
-    assert(horizontal.x===0 && horizontal.y===0 && horizontal.width===874,'Rotate full width');
+    assert(horizontal.x>0 && horizontal.y>0 && horizontal.width<438 && horizontal.height>270,'Landscape leaves the map visible');
     await page.setViewportSize({width:1366,height:840});
     await page.waitForTimeout(450);
     const side=await frame();

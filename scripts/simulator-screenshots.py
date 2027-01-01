@@ -390,7 +390,8 @@ def capture_once(devices, family, gallery=False, explore_sheet=False):
         if explore_sheet:
             # Run the UI test against the installed release-mode app without
             # the gallery's storage preset, launch URL or JS development server.
-            run('bash', 'scripts/test-explore-sheet-ios.sh', udid, timeout=420)
+            ATTEMPT_DEADLINE=time.monotonic()+660
+            run('bash', 'scripts/test-explore-sheet-ios.sh', udid, timeout=620)
             append_log(family, f'Explore sheet gestures passed on {template["name"]} {runtime}')
             return ['explore-sheet']
         if family == 'ipad' and not orientation_locked:

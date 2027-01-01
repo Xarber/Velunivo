@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import XCTest
+import CoreLocation
 
 final class ExploreSheetUITests: XCTestCase {
     private let app = XCUIApplication(bundleIdentifier: "app.velunivo.mobile")
@@ -12,8 +13,33 @@ final class ExploreSheetUITests: XCTestCase {
     }
 
     override func tearDown() {
-        if testRun?.hasSucceeded == false { capture("last-frame") }
+        if (testRun?.totalFailureCount ?? 0) > 0 { capture("last-frame") }
+        XCUIDevice.shared.orientation = .portrait
         super.tearDown()
+    }
+
+    private func ready(_ element: XCUIElement, _ label: String) {
+        let visible = NSPredicate { _, _ in element.exists && element.isHittable }
+        let expectation = XCTNSPredicateExpectation(predicate: visible, object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 14), .completed, label)
+    }
+
+    private func landscape(_ orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _,_ in
+            self.app.frame.width > self.app.frame.height
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 12), .completed)
+    }
+
+    private func checkColumn(_ element: XCUIElement, _ name: String) {
+        ready(element, name)
+        let bounds = element.frame
+        XCTAssertGreaterThan(bounds.minX, 0)
+        XCTAssertLessThan(bounds.maxX, app.frame.width * 0.68, "Keep the map usable")
+        XCTAssertGreaterThanOrEqual(bounds.minY, 0)
+        XCTAssertLessThanOrEqual(bounds.maxY, app.frame.height)
+        capture(name)
     }
 
     func testPinnedActions() {
@@ -63,5 +89,43 @@ final class ExploreSheetUITests: XCTestCase {
         plan?.tap()
         XCTAssertTrue(app.buttons["Close planner"].firstMatch.waitForExistence(timeout: 10))
         capture("planner")
+
+        landscape(.landscapeLeft)
+        let close = app.buttons["Close planner"].firstMatch
+        checkColumn(close, "landscape-planner")
+        close.tap()
+        checkColumn(record, "landscape-home")
+        for label in ["Library", "Vehicles", "Settings", "Explore"] {
+            let tab = app.tabBars.buttons[label].firstMatch
+            ready(tab, label)
+            tab.tap()
+            capture("landscape-" + label.lowercased())
+        }
+        ready(grip, "Explore grip")
+        drag(to: 24)
+        checkColumn(record, "landscape-expanded")
+        record.tap()
+        let startRecording = app.buttons["Start recording"].firstMatch
+        checkColumn(startRecording, "landscape-record-setup")
+        let collapse = app.buttons["Collapse recording controls"].firstMatch
+        ready(collapse, "Collapse setup")
+        collapse.tap()
+        checkColumn(startRecording, "landscape-record-compact")
+        landscape(.landscapeRight)
+        checkColumn(startRecording, "landscape-reversed")
+        // The entire launch runs on a disposable device. Supply a new fix
+        // instead of relying on the one set before XCTest was compiled.
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 45.46468, longitude: 9.19011))
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate { _,_ in startRecording.isEnabled }, object: startRecording)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 15), .completed)
+        startRecording.tap()
+        let controls = app.buttons["Recording controls"].firstMatch
+        checkColumn(controls, "landscape-recording")
+        controls.tap()
+        ready(collapse, "Expand recording")
+        checkColumn(controls, "landscape-recording-open")
+        XCUIDevice.shared.orientation = .portrait
+        ready(controls, "Portrait recording")
+        capture("recording-portrait")
     }
 }
