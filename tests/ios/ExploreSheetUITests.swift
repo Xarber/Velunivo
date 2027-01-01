@@ -72,7 +72,7 @@ final class ExploreSheetUITests: XCTestCase {
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
     }
 
-    func testLandscapeLibraryVehiclesAndSearch() {
+    func testLandscapeLibrary() {
         landscape(.landscapeRight)
         tab("Library")
         let places = app.buttons["Saved Places"].firstMatch
@@ -81,7 +81,14 @@ final class ExploreSheetUITests: XCTestCase {
         // The layout is a scrollable list. It must remain scrollable even
         // when there are no saved rides or offline packs yet.
         let maps = app.buttons["Downloaded Maps"].firstMatch
-        for _ in 0..<3 where !maps.isHittable { app.swipeUp() }
+        // A whole-window swipe can start behind the floating system tabs.
+        // Drag between visible rows, then check the last row is reachable.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.65))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.21))
+        for _ in 0..<2 where !maps.exists || !maps.isHittable {
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        capture("landscape-library-scrolled")
         ready(maps, "Library last row")
         maps.tap()
         let download = app.buttons["Download a map area"].firstMatch
@@ -95,6 +102,10 @@ final class ExploreSheetUITests: XCTestCase {
         ready(back, "Leave without downloading")
         back.tap()
         ready(download, "Returned to maps")
+    }
+
+    func testLandscapeVehicles() {
+        landscape(.landscapeLeft)
         tab("Vehicles")
         let add = app.buttons["Add vehicle"].firstMatch
         ready(add, "Garage")
@@ -105,9 +116,14 @@ final class ExploreSheetUITests: XCTestCase {
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         capture("landscape-vehicle-menu")
         cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
+    }
+
+    func testLandscapeSearch() {
+        landscape(.landscapeRight)
         tab("Settings")
         let search = app.descendants(matching: .any)["Search settings"].firstMatch
-        if search.waitForExistence(timeout: 4) && !search.isHittable {
+        if !search.waitForExistence(timeout: 4) || !search.isHittable {
             let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.68))
             let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.38))
             origin.press(forDuration: 0.1, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.2)
