@@ -14,10 +14,12 @@ export default function ReplaySlider({elapsed,duration,start,seek}:SliderProps) 
     setDrag(null);
     seek(el.valueAsNumber);
   }
+  // The range's thumb already captures a drag. Explicit pointer capture
+  // on the input interrupts WebKit's own thumb tracking after pointerdown.
   return <input type="range" min={0} max={Math.max(1,duration)} value={position} step={1} disabled={duration<=0}
     aria-label={t('Replay timeline')} aria-valuetext={replayTime(position)+' / '+replayTime(duration)}
-    style={{width:'100%',height:44,margin:0,accentColor:p.accent,cursor:duration?'pointer':'default',touchAction:'pan-y'}}
-    onPointerDown={e=>{start();setDrag(position);e.currentTarget.setPointerCapture(e.pointerId);}}
+    style={{width:'100%',height:44,margin:0,accentColor:p.accent,cursor:duration?'pointer':'default',touchAction:'none'}}
+    onPointerDown={()=>{start();setDrag(position);}}
     onChange={e=>{if(drag!==null)setDrag(e.currentTarget.valueAsNumber);else seek(e.currentTarget.valueAsNumber);}}
     onPointerUp={e=>finish(e.currentTarget)} onPointerCancel={()=>setDrag(null)} onBlur={e=>finish(e.currentTarget)}
     onKeyDown={e=>{

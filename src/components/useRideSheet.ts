@@ -41,5 +41,5 @@ export function useRideSheetStops(
   // A new task, keyboard or rotation takes ownership of its own frame.
   useLayoutEffect(()=>reset,[screen,full,disabled,floating,reset]);
   const props={ref,screen,stop:visibleStop,tracking,target,preferred,minimum,full,disabled,onBegin,onSettle};
-  return {visibleStop,snapSheet,target,props};
+  return {visibleStop,snapSheet,target,props,twoStops};
 }

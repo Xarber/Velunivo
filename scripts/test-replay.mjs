@@ -103,19 +103,22 @@ async function seed(){
     db.close();
   });
 }
+// The Explore tab can remain mounted underneath the Library stack.
+const replaySheet=page.getByTestId('explore-sheet').filter({has:page.getByTestId('replay-transport')});
 async function checkReplaySheet(range){
-  const sheet=page.getByTestId('explore-sheet');
-  const grip=page.getByTestId('explore-sheet-grip');
-  const body=page.getByTestId('explore-sheet-scroll');
+  const sheet=replaySheet;
+  const grip=sheet.getByTestId('explore-sheet-grip');
+  const body=sheet.getByTestId('explore-sheet-scroll');
   const position=()=>sheet.evaluate(el=>({
     height:el.getBoundingClientRect().height,
     offset:el.querySelector('[data-testid="explore-sheet-scroll"]').scrollTop,
     timeline:el.querySelector('input[type="range"]').getBoundingClientRect().top,
   }));
+  const surface=await sheet.elementHandle(),list=await body.elementHandle();
   const before=await position();
   await body.hover();
   await page.mouse.wheel(0,30);
-  await page.waitForFunction(h=>document.querySelector('[data-testid="explore-sheet"]').getBoundingClientRect().height>h+3,before.height);
+  await page.waitForFunction(([el,h])=>el.getBoundingClientRect().height>h+3,[surface,before.height]);
   assert.equal((await position()).offset,0,'The list must stay at the top until the panel fills the available space');
   await page.waitForTimeout(500);
   const full=await position();
@@ -123,17 +126,17 @@ async function checkReplaySheet(range){
   await assertReachable(button('Back to recorded rides'));
   await body.hover();
   await page.mouse.wheel(0,90);
-  await page.waitForFunction(()=>document.querySelector('[data-testid="explore-sheet-scroll"]').scrollTop>10);
+  await page.waitForFunction(el=>el.scrollTop>10,list);
   const scrolled=await position();
   assert.ok(Math.abs(full.timeline-scrolled.timeline)<1,'Timeline stays pinned when reading details');
   await assertReachable(button('Replay'));
   await capture('full-details');
   await page.mouse.wheel(0,-35);
-  await page.waitForFunction(y=>document.querySelector('[data-testid="explore-sheet-scroll"]').scrollTop<y,scrolled.offset);
+  await page.waitForFunction(([el,y])=>el.scrollTop<y,[list,scrolled.offset]);
   const reversed=await position();
   assert.ok(reversed.offset>0&&Math.abs(full.height-reversed.height)<1,'Scroll back through the list before reducing height');
   await page.mouse.wheel(0,-165);
-  await page.waitForFunction(h=>document.querySelector('[data-testid="explore-sheet"]').getBoundingClientRect().height<h-4,full.height);
+  await page.waitForFunction(([el,h])=>el.getBoundingClientRect().height<h-4,[surface,full.height]);
   await page.waitForTimeout(450);
   assert.equal((await position()).offset,0);
   await button('Collapse replay').click();
@@ -222,6 +225,7 @@ try {
   }
   await button('Expand replay').click();
   if(!baseline){
+    // Rotate immediately after expansion to interrupt the old spring.
     // Reserve the 24 points normally consumed by a phone status bar, too.
     for (const height of [320,296]) {
       await page.setViewportSize({width:568,height});
@@ -239,6 +243,7 @@ try {
   await capture('small');
   if(!baseline){
     await assertReachable(button('Back to recorded rides'));
+    assert.ok((await replaySheet.boundingBox()).y>100,'Returning to portrait keeps the map in view');
     await assertReachable(button('Replay'));
     assert.ok((await button('Replay').boundingBox()).height<=58,'No vertical lettering');
     assert.ok((await button('Replay').boundingBox()).width>106);
@@ -248,7 +253,7 @@ try {
   await page.getByText('Library',{exact:true}).last().click();
   await page.goto(origin+'/offline/memories?id=test-visit',{waitUntil:'domcontentloaded',timeout:30000});
   await button('Back to Memories').waitFor();
-  if(!baseline)await page.getByTestId('explore-sheet-grip').waitFor();
+  if(!baseline)await replaySheet.getByTestId('explore-sheet-grip').waitFor();
   await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
   await capture('memory');
   if(!baseline)await assertReachable(button('Back to Memories'));

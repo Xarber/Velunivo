@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import React,{useCallback,useMemo,useState} from 'react';
+import React,{useCallback,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,Platform,StyleSheet,View,useWindowDimensions,type LayoutChangeEvent} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {replayPanel,replayMapPadding} from '../core/replayLayout';
 import {exploreBottomInset} from '../core/adaptiveChrome';
+import {sheetCommand,type SheetStop} from '../core/sheetGesture';
 import type {ReplayClock} from '../services/useReplayClock';
 import {t} from '../i18n/core';
 import ExploreSheet,{SheetBody,SheetScroll} from './ExploreSheet';
@@ -22,10 +23,27 @@ export function useReplayLayout(screen:'ride-replay'|'memory-replay',focused:boo
   const {width,height}=size??window;
   const controller=useRideSheet(1);
   const panel=replayPanel(width,height,insets);
-  const {visibleStop,snapSheet,target,props}=useRideSheetStops(controller,{
+  const {visibleStop,snapSheet:move,target,props,twoStops}=useRideSheetStops(controller,{
     screen,minimum:Math.min(controller.headerHeight,panel.maxHeight),preferred:panel.expandedHeight,
     full:panel.maxHeight,floating:panel.side,disabled:!focused,
   });
+  // Resizing cancels an in-flight spring. Carry an explicit button command
+  // into the new geometry, but never commit a half-finished finger drag.
+  const requested=useRef<SheetStop|null>(null);
+  const {onSettle}=controller;
+  const settle=useCallback((stop:SheetStop)=>{
+    requested.current=null;
+    // The short landscape sheet only has one open position. Return to the
+    // middle stop when rotating back so the route remains visible.
+    onSettle(twoStops&&stop===2?1:stop);
+  },[onSettle,twoStops]);
+  function snapSheet(next:SheetStop){
+    requested.current=sheetCommand(next,visibleStop,twoStops);
+    move(next);
+  }
+  useLayoutEffect(()=>{
+    if(requested.current!==null)settle(requested.current);
+  },[panel.maxHeight,panel.side,settle]);
   const onLayout=useCallback(({nativeEvent:{layout:{width,height}}}:LayoutChangeEvent)=>{
     if(width>0&&height>0)measure(old=>old?.width===width&&old.height===height?old:{width,height});
   },[]);
@@ -34,7 +52,7 @@ export function useReplayLayout(screen:'ride-replay'|'memory-replay',focused:boo
   const reserved=visibleStop===2?Math.min(target,panel.expandedHeight):target;
   const padding=useMemo(()=>replayMapPadding(width,height,insets,reserved),[width,height,insets,reserved]);
   return {insets,panel,width,onLayout,padding,covered,expanded:controller.expandedPanel,
-    visibleStop,snapSheet,props,setHeaderHeight:controller.setHeaderHeight};
+    visibleStop,snapSheet,props:{...props,onSettle:settle},setHeaderHeight:controller.setHeaderHeight};
 }
 
 // Keep the map and its camera alive under the phone's full sheet, but
@@ -74,7 +92,7 @@ export default function ReplayDock({title,distance,clock,layout,onBack,backLabel
               toggle={()=>snapSheet(open?0:1)}/>
           </View>
         </View>
-        {playbackMedia&&!scrollMedia&&<View aria-hidden={!expanded} pointerEvents="none"
+        {playbackMedia&&!scrollMedia&&<View aria-hidden={!expanded} pointerEvents={expanded?'auto':'none'}
           onLayout={stacked?e=>setMediaHeight(e.nativeEvent.layout.height):undefined}
           style={!expanded?s.hidden:sideClip?[s.inlineClip,{right:gutter,width:sideClip}]:s.clip}>
           {playbackMedia}
