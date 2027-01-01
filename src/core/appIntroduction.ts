@@ -7,6 +7,13 @@ export const welcomePages=[
  {icon:'shield-checkmark-outline',title:'You stay in control',text:'Check road signs and local rules. You can ride without an account. Sign in to sync your data across devices.'},
 ] as const;
 export const releaseDetails=[
+ {version:'2.12.1',ideaIds:['VN-UI-106'],items:[
+  {icon:'resize-outline',title:'Your ride',text:'Expand to the edges on your phone or keep the map alongside a floating panel on desktop.'},
+  {icon:'navigate-outline',title:'Ride controls',text:'More room for trip details and a compact volume selector above the pinned controls.'},
+  {icon:'compass-outline',title:'Compass',text:'The home map turns with your phone. Navigation still waits for you to turn.'},
+  {icon:'people-outline',title:'Shared route',text:'New route links and riding groups keep the same path, stops and turns for everyone.'},
+  {icon:'play-circle-outline',title:'Replay',text:'Replays follow matching streets and keep gaps when GPS was interrupted.'},
+ ]},
  {version:'2.12.0',items:[
   {icon:'resize-outline',title:'More room to explore',text:'Drag the panel up for a full view or down to see more of the map.'},
   {icon:'shuffle-outline',title:'Optimize stops',text:'Compare stops by bike or car while keeping your start and destination fixed.'},

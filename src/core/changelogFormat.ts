@@ -26,6 +26,7 @@ export const featureTitles:Record<string,readonly string[]>={
  '0.1.0':['Your first ride','Plan your journey'],
 };
 const maintenanceNotes:Record<string,string>={
+ '2.12.1':'Smoother ride controls, shared routes that stay together and clearer replays.',
  '2.12.0':'More reliable web location, clearer satellite maps and faster offline planning.',
  '2.11.8':'Switch routes and keep Start ride in reach as you scroll.',
  '2.11.7':'Consistent ride summaries and clearer results for places with the same name.',
