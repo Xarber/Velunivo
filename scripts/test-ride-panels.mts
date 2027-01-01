@@ -3,6 +3,7 @@
 import {strict as assert} from 'node:assert';
 import {createRequire} from 'node:module';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {checkPositionFixture} from './testing/position-fixture.mjs';
 import {routeLink} from '../src/sharing/routeLinks';
 import type {Route} from '../src/core/types';
 
@@ -24,30 +25,7 @@ try{
     const ctx=await browser.newContext({viewport,geolocation,permissions:['geolocation'],locale:'en-US',
       serviceWorkers:'block',reducedMotion:recording?'reduce':'no-preference',colorScheme:recording?'light':'dark'});
     const page=await ctx.newPage();
-    if(engine==='webkit'){
-      // Check the injected fixture in a blank document before opening the app.
-      // Playwright 1.65.1 passes Date.now() to a seconds-based WebKit API.
-      // Never replace a stale time with the current time or modify app code.
-      const probe=new URL('/__velunivo_position_test',origin).href;
-      await page.route(probe,(request:{fulfill(options:{body:string;contentType:string}):Promise<void>})=>
-        request.fulfill({body:'<!doctype html>',contentType:'text/html'}));
-      await page.goto(probe);
-      await ctx.setGeolocation(geolocation);
-      const [stamp,now]=await page.evaluate(()=>new Promise<[number,number]>((resolve,reject)=>{
-        navigator.geolocation.getCurrentPosition(p=>resolve([p.timestamp,Date.now()]),reject,{timeout:5000});
-      }));
-      if(Math.abs(stamp/1000-now)<5000){
-        console.log('Correcting Playwright WebKit fixture microseconds to milliseconds for this disposable context');
-        await ctx.addInitScript(()=>{
-          const proto=GeolocationPosition.prototype;
-          const original=Object.getOwnPropertyDescriptor(proto,'timestamp')!;
-          Object.defineProperty(proto,'timestamp',{...original,get(){
-            const value=original.get!.call(this);
-            return value>=1e15?value/1000:value;
-          }});
-        });
-      }else assert(Math.abs(stamp-now)<5000,'Unexpected geolocation fixture timestamp');
-    }
+    if(engine==='webkit')await checkPositionFixture(page,origin,geolocation);
     const errors:string[]=[];
     page.on('pageerror',(error:Error)=>errors.push(error.message));
     page.setDefaultTimeout(11000);
@@ -129,7 +107,12 @@ try{
       const active=kind==='recording'?'Recording controls':'Ride controls';
       const {width,height}=page.viewportSize()!;
       await drag(height-8);
-      const compact=await box.boundingBox();
+      const compact=await check('landscape-'+kind+'-resting',active);
+      if(kind==='navigation'){
+        const turn=await button('Show upcoming directions').boundingBox();
+        assert(turn && turn.y+turn.height<=compact.y,'Next turn must clear the resting trip panel');
+        await button('Show upcoming directions').click({trial:true});
+      }
       await drag(8);
       const full=await check('landscape-'+kind+'-pan',active);
       assert(compact && full.height>compact.height+20,'Panel should expand before panning');

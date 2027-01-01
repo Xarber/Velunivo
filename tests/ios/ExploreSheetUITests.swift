@@ -489,7 +489,10 @@ final class ExploreSheetUITests: XCTestCase {
         checkColumn(ride, "landscape-navigation")
         let turn = app.buttons["Show upcoming directions"].firstMatch
         ready(turn, "Next turn")
-        XCTAssertLessThanOrEqual(turn.frame.maxY, ride.frame.minY)
+        let expand = app.buttons["Expand ride controls"].firstMatch
+        ready(expand, "Collapsed navigation header")
+        XCTAssertLessThanOrEqual(turn.frame.maxY, expand.frame.minY, "Collapsed Trip must stay below the next turn")
+        XCTAssertLessThanOrEqual(expand.frame.maxY, ride.frame.minY)
         turn.tap()
         let close = app.buttons["Close directions"].firstMatch
         ready(close, "Directions dialog")

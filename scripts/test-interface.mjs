@@ -4,21 +4,26 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
+import {checkPositionFixture} from './testing/position-fixture.mjs';
 
 const require=createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE||import.meta.url);
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
+const engine=process.env.VELUNIVO_BROWSER||'chromium';
+assert(engine==='chromium'||engine==='webkit','Expected chromium or webkit');
+const geolocation={latitude:41.90,longitude:12.50,accuracy:6};
 const origin=new URL(process.argv[2]||'http://127.0.0.1:8082');
 const output=process.env.VELUNIVO_CHECK_DIR;
-const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true,
+const browser=engine==='webkit'?await webkit.launch():await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true,
   args:['--disable-background-networking','--disk-cache-size=8192000']});
 
 async function check(theme,reducedMotion){
   const context=await browser.newContext({
     viewport:{width:375,height:812},locale:'en-US',timezoneId:'Europe/Rome',colorScheme:theme,reducedMotion,
-    permissions:['geolocation'],geolocation:{latitude:41.90,longitude:12.50,accuracy:6},serviceWorkers:'block',
+    permissions:['geolocation'],geolocation,serviceWorkers:'block',
   });
   const errors=[];
   const page=await context.newPage();
+  if(engine==='webkit')await checkPositionFixture(page,origin,geolocation);
   page.setDefaultTimeout(9000);
   page.on('pageerror',err=>errors.push(err.message));
   const button=name=>page.getByRole('button',{name,exact:true});
