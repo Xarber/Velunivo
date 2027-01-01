@@ -101,3 +101,7 @@ See [build 180](reports/compliance/2.11.5.md) and [the follow-up](reports/compli
 ### Recording labels and destination selection
 
 Use the guest-history fixture from scripts/qa in an isolated profile. On a production export run `scripts/measure-library.mjs` with RIDES set to 305. Confirm 3.9 km and 13:20 on both the full list and its report, then seek through the replay. A route plan should still use an estimated duration. The interface smoke test serves two same-name entrances at different coordinates. Confirm separate accessible labels and selection of the second. On a narrow landscape phone select one above the keyboard and check the chosen field is visible after dismissal. Repeat with saved stops further down the panel. Never write these fixtures to an owner account.
+
+### Explore and shared tracks
+
+Use a disposable local production export, with Playwright available. Run `node scripts/test-explore-sheet.mjs http://127.0.0.1:8898` and `node --import tsx scripts/test-shared-track.mts http://127.0.0.1:8898`. The latter blocks routing and checks original instructions, legacy locations, invalid payloads, the pinned footer and volume selection. Set `VELUNIVO_CHECK_DIR` to a temporary directory for captures. Check the same interactions on Android with three-button and gesture navigation. The optional simulator diagnostics flag `verify_sheet` exercises the installed iOS artifact with a separate UI test runner. These checks do not prove physical compass response.

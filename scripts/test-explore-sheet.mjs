@@ -20,10 +20,14 @@ try {
     const button=name=>page.getByRole('button',{name,exact:true});
     const panel=page.getByTestId('explore-sheet');
     const grip=page.getByTestId('explore-sheet-grip');
+    const weather=page.getByRole('button',{name:/Ride weather/}).first();
+    page.setDefaultTimeout(10000);
     await page.goto(new URL('/?openApp=1',origin).href,{waitUntil:'domcontentloaded'});
     await button('Let’s ride').or(button('Skip tour')).first().click();
-    const plan=panel.getByRole('button',{name:'Plan a ride',exact:true});
+    const plan=panel.getByRole('button',{name:/^(Plan a ride|Plan bicycle & car routes)$/});
+    const record=panel.getByRole('button',{name:'Record trip',exact:true});
     await plan.waitFor();
+    await weather.waitFor();
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForTimeout(500);
     const cdp=await context.newCDPSession(page);
@@ -45,34 +49,102 @@ try {
           await page.waitForTimeout(80);
           return frame();
         },
-        async end(){
+        async end(delay=400){
           if(touch)await send('touchEnd');
           else await page.mouse.up();
-          await page.waitForTimeout(400);
+          await page.waitForTimeout(delay);
           return frame();
         },
       };
     }
     const initial=await frame();
+    const anchor=await record.boundingBox();
+    const brand=await weather.boundingBox();
+    assert(anchor && brand);
+    async function checkFooter(){
+      const box=await record.boundingBox();
+      assert(box && Math.abs(box.y-anchor.y)<2 && Math.abs(box.height-anchor.height)<2,'Footer moved');
+      for(const action of [plan,record]){
+        assert(await action.isVisible(),'Pinned action disappeared');
+        assert(await action.evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }),'Action is clipped or covered');
+      }
+    }
+    await checkFooter();
     const up=await gesture();
-    // The first event is already outside the sheet. No synthetic intermediate steps.
-    for (const distance of [106,215,132]) {
+    // Even the first small movement must keep the original controls.
+    for (const distance of [15,106,215,132]) {
       const current=await up.move(-distance);
       assert(Math.abs(current.height-initial.height-distance)<3,'Follow the pointer in both directions');
       assert(Math.abs(current.y+current.height-initial.y-initial.height)<2,'Keep bottom anchored');
+      assert.equal(await weather.count(),1,'The brand disappeared at the start of the drag');
+      assert.deepEqual(await weather.boundingBox(),brand,'Keep the logo in place until the sheet covers it');
+      await checkFooter();
     }
-    await up.move(14-initial.y);
+    await up.move(1-initial.y);
     const expanded=await up.end();
-    assert(expanded.y<45);
+    assert(Math.abs(expanded.y)<1 && Math.abs(expanded.x)<1 && Math.abs(expanded.width-402)<1,'Fill the visible edges');
+    assert(Math.abs(expanded.height-initial.y-initial.height-12)<2,'Cover the bottom margin up to the tabs');
+    await checkFooter();
+    assert(await panel.getByRole('button',{name:'Plan bicycle & car routes',exact:true}).isVisible());
+    assert.equal(await weather.count(),0,'Covered controls leave the accessibility tree');
     const down=await gesture();
     await down.move(expanded.height-initial.height);
     assert(Math.abs((await down.end()).height-initial.height)<3);
+    await checkFooter();
+    await weather.click();
+    await page.getByRole('dialog',{name:'Ride weather'}).getByRole('button',{name:'Close',exact:true}).click();
+    await page.waitForTimeout(420);
+    if(!touch){
+      // Grab a moving sheet before it lands. The old completion must not win.
+      const middle=await gesture();
+      await middle.move(-175);
+      await page.waitForTimeout(125);
+      await middle.end(24);
+      const reverse=await gesture();
+      await reverse.move(350);
+      await reverse.end();
+      assert(Math.abs((await frame()).height-initial.height)<3,'Interrupted snap returned to an old target');
+      await checkFooter();
+    }
     await grip.press('Enter');
     await page.waitForTimeout(400);
     assert((await frame()).y<45);
+    await page.setViewportSize({width:874,height:402});
+    await page.waitForTimeout(450);
+    const horizontal=await frame();
+    assert(horizontal.x===0 && horizontal.y===0 && horizontal.width===874,'Rotate full width');
+    await page.setViewportSize({width:1366,height:840});
+    await page.waitForTimeout(450);
+    const side=await frame();
+    assert(side.x>0 && side.x<36 && side.width<460 && side.height>600 && side.y>0,'Floating desktop panel');
+    assert(await weather.isVisible() && (await weather.boundingBox()).y<side.y);
+    assert(Number.parseFloat(await panel.evaluate(el=>getComputedStyle(el).borderTopLeftRadius))>16);
+    const footerTop=(await page.getByTestId('explore-sheet-actions').boundingBox()).y;
+    assert((await record.boundingBox()).y-footerTop>=10,'Space between scrolling content and buttons');
+    const lower=await gesture();
+    const midway=await lower.move(92);
+    assert(Math.abs(midway.width-side.width)<1 && Math.abs(midway.x-side.x)<1,'Desktop panel changed width while dragging');
+    await lower.move(-10);
+    await lower.end();
+    assert(Math.abs((await frame()).height-side.height)<1);
+    await page.setViewportSize({width:402,height:874});
+    await page.waitForTimeout(450);
+    await checkFooter();
     await button('Collapse ride controls').click();
+    await button('Expand ride controls').waitFor();
     await plan.click();
     await button('Close planner').waitFor();
+    await panel.getByRole('button',{name:'Plan bicycle & car routes'}).waitFor();
+    const footer=panel.getByRole('button',{name:'Open external maps'});
+    const before=await footer.boundingBox();
+    const plannerGesture=await gesture();
+    await plannerGesture.move(-61);
+    const after=await footer.boundingBox();
+    assert(before && after && Math.abs(before.y-after.y)<2,'Planner footer moved');
+    await plannerGesture.end();
     assert.deepEqual(errors,[]);
     await context.close();
     console.log(touch?'Touch and reduced motion passed':'Mouse and keyboard passed');

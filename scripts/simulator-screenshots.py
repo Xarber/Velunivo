@@ -361,7 +361,7 @@ def capture_gallery(udid, family, pid):
     return screens
 
 
-def capture_once(devices, family, gallery=False):
+def capture_once(devices, family, gallery=False, explore_sheet=False):
     global ATTEMPT_DEADLINE
     ATTEMPT_DEADLINE=time.monotonic()+max(480,int(os.environ.get('VELUNIVO_CAPTURE_BOOT_TIMEOUT','30'))+480)
     runtime, template = select_device(devices, family)
@@ -387,6 +387,12 @@ def capture_once(devices, family, gallery=False):
         # Public fixture, on this run's disposable Simulator only.
         run('xcrun', 'simctl', 'privacy', udid, 'grant', 'location', BUNDLE, timeout=60)
         best_effort('xcrun', 'simctl', 'location', udid, 'set', '45.4642,9.1900', timeout=60)
+        if explore_sheet:
+            # Run the UI test against the installed release-mode app without
+            # the gallery's storage preset, launch URL or JS development server.
+            run('bash', 'scripts/test-explore-sheet-ios.sh', udid, timeout=420)
+            append_log(family, f'Explore sheet gestures passed on {template["name"]} {runtime}')
+            return ['explore-sheet']
         if family == 'ipad' and not orientation_locked:
             landscape(udid)
         launch = run('xcrun', 'simctl', 'launch', udid, BUNDLE, timeout=90)
@@ -457,7 +463,9 @@ def capture(devices, family, gallery=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--family', choices=['iphone', 'ipad'])
-    parser.add_argument('--gallery',action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--gallery', action='store_true')
+    mode.add_argument('--explore-sheet', action='store_true')
     args = parser.parse_args(argv)
     ARTIFACTS.mkdir(exist_ok=True)
     if not (ARTIFACTS/'Velunivo-simulator.app').is_dir(): raise SystemExit('Compiled Simulator app is missing; download the ios-simulator workflow artifact first.')
@@ -468,6 +476,10 @@ def main(argv=None):
     (ARTIFACTS/'capture-host.json').write_text(json.dumps(host, indent=2))
     devices = json.loads(run('xcrun', 'simctl', 'list', 'devices', 'available', '--json'))['devices']
     if args.family!='ipad': devices=ensure_requested_device(devices)
+    if args.explore_sheet:
+        if args.family != 'iphone':
+            parser.error('--explore-sheet requires --family iphone')
+        return capture_once(devices, 'iphone', explore_sheet=True)
     for family in ([args.family] if args.family else ['iphone', 'ipad']):
         if args.gallery: capture(devices,family,gallery=True)
         else: capture(devices,family)

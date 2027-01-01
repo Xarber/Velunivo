@@ -14,6 +14,10 @@ on:
       run_id:
         description: 'Existing Build and release run with an ios artifact (overrides tag)'
         required: false
+      verify_sheet:
+        description: Test Explore gestures on a fresh iPhone instead of capturing the gallery
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -24,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        family: [iphone, ipad]
+        family: ${{ fromJSON(inputs.verify_sheet && '["iphone"]' || '["iphone","ipad"]') }}
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.tag }}
@@ -61,7 +65,7 @@ jobs:
           subprocess.run(['xcrun','simctl','shutdown','all'],timeout=60,check=False)
           PY
       - run: sudo mdutil -a -i off || true
-      - run: python3 scripts/simulator-screenshots.py --gallery --family "${{ matrix.family }}"
+      - run: python3 scripts/simulator-screenshots.py ${{ inputs.verify_sheet && '--explore-sheet' || '--gallery' }} --family "${{ matrix.family }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -71,3 +75,4 @@ jobs:
             artifacts/*.log
             artifacts/*.ips
             artifacts/*.json
+            artifacts/sheet-results/
