@@ -32,12 +32,18 @@ final class ExploreSheetUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [home], timeout: 45), .completed)
         if skip.exists {
             landscape(.landscapeLeft)
+            // A clipped introduction must fail the test without preventing
+            // the remaining tabs, recorder and directions from being tested.
+            continueAfterFailure = true
             let first = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Compare bicycle and road routes")).firstMatch
             let advance = app.buttons["Continue"].firstMatch
             ready(first, "First-run explanation")
             ready(advance, "First-run action")
-            XCTAssertLessThanOrEqual(first.frame.maxY, advance.frame.minY)
+            if first.exists && advance.exists {
+                XCTAssertLessThanOrEqual(first.frame.maxY, advance.frame.minY)
+            }
             capture("landscape-tour")
+            continueAfterFailure = false
             XCUIDevice.shared.orientation = .portrait
             ready(skip, "Close welcome")
             skip.tap()
@@ -101,6 +107,11 @@ final class ExploreSheetUITests: XCTestCase {
         cancel.tap()
         tab("Settings")
         let search = app.descendants(matching: .any)["Search settings"].firstMatch
+        if search.waitForExistence(timeout: 4) && !search.isHittable {
+            let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.68))
+            let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.38))
+            origin.press(forDuration: 0.1, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
         ready(search, "Settings search")
         capture("landscape-settings")
         search.tap()
@@ -108,6 +119,9 @@ final class ExploreSheetUITests: XCTestCase {
         let clear = app.buttons["Clear search"].firstMatch
         ready(clear, "Clear search with the keyboard open")
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(search.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        }
         capture("landscape-settings-results")
         clear.tap()
         XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
