@@ -169,7 +169,13 @@ export default function ExploreSheet({children,frame,screen,stop,target,full,pre
     return disabled?0:sheetEdgeProgress(cfg.bounds.full-gap.get(),cfg.bounds);
   });
   const center=(screenWidth-width)/2-left;
-  const position=useAnimatedStyle(()=>({transform:[{translateX:center*edge.get()}]}));
+  const position=useAnimatedStyle(()=>{
+    const t=edge.get();
+    // Landscape has a separate toolbar below the floating panel. Only while
+    // covering it, grow the viewport into that strip without moving the grip.
+    const extra=Math.max(0,bottom-12)*t;
+    return {transform:[{translateX:center*t}],bottom:bottom-extra,height:full+extra};
+  });
   const lift=useAnimatedStyle(()=>({transform:[{translateY:gap.get()}]}));
   // Extend only the material into the system insets. Keep text at natural
   // size, the grabber reachable and the native toolbar unobstructed.
@@ -191,7 +197,7 @@ export default function ExploreSheet({children,frame,screen,stop,target,full,pre
       style={[StyleSheet.absoluteFill,{bottom:-insetBottom,backgroundColor:p.bg},bleed]}/>
     <GestureDetector gesture={pan}>
       <Animated.View testID="explore-sheet" collapsable={false} pointerEvents="box-none"
-        style={[s.stage,{left,bottom,width,height:full},position]}>
+        style={[s.stage,{left,width,bottom,height:full},position]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,s.surface,lift]}>
           <GlassSurface style={[StyleSheet.absoluteFill,{borderRadius:26}]}/>
           <Animated.View style={[StyleSheet.absoluteFill,{backgroundColor:p.bg},shade]}/>

@@ -531,7 +531,8 @@ export default function Explore() {
 
     </SheetScroll>}
     </SheetBody>
-    <View testID="explore-sheet-actions" onLayout={e=>setPanelFooterHeight(e.nativeEvent.layout.height)} style={{flexShrink:0}}>
+    <View testID="explore-sheet-actions" onLayout={e=>setPanelFooterHeight(e.nativeEvent.layout.height)}
+      style={{flexShrink:0,borderTopWidth:previewing?0:StyleSheet.hairlineWidth,borderTopColor:expandedPanel?panelP.line:'transparent'}}>
       {!active && (busy||pendingJourney) ? <View accessibilityLiveRegion="polite" style={{paddingHorizontal:16,paddingTop:12,paddingBottom:16,gap:8}}>
         <Text numberOfLines={2} style={{color:panelP.muted}}>{pendingJourney?.endLabel||end}</Text>
         <Button loading title={t('Finding routes…')} icon="search" onPress={openPlanner}/>

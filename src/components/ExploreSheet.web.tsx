@@ -171,7 +171,9 @@ export default function ExploreSheet(props:ExploreSheetProps) {
     height:'calc('+base+' + '+(top+bottom+insetBottom)+'px * '+q+')',
     bottom:'calc('+bottom+'px - '+(bottom+insetBottom)+'px * '+q+')',
     borderRadius:'calc(26px * (1 - '+q+'))',
-    paddingTop:scaled(top),paddingBottom:scaled(bottom+insetBottom),
+    // At full height the map toolbar is underneath the sheet. Reserve only
+    // the normal breathing room and system inset, even in phone landscape.
+    paddingTop:scaled(top),paddingBottom:scaled(Math.min(12,bottom)+insetBottom),
     paddingHorizontal:scaled(extra/2),
   } as unknown as ViewStyle;
   const shade={backgroundColor:p.bg,opacity:'var('+shadeProperty+', '+shadeFor(target,b.compact,edge)+')'} as unknown as ViewStyle;

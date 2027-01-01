@@ -46,7 +46,11 @@ try{
   try {
     await go('/?openApp=1');
     await button('Skip tour').or(button('Let’s ride')).first().click();
-    await button('Plan a ride').waitFor();
+    await button('Skip tour').or(button('Let’s ride')).first().waitFor({state:'hidden'});
+    await page.getByTestId('explore-sheet').getByRole('button',{name:'Plan a ride',exact:true}).waitFor();
+    // Let the first-launch acknowledgement reach the disposable IndexedDB
+    // before tearing down the entire document with a direct URL.
+    await page.waitForTimeout(500);
     await go('/share/route?from=Duomo&to=Park&start=9.19,45.46&end=9.182,45.47');
     await button('Plan on this device').waitFor();
     await page.getByText('This older link',{exact:false}).waitFor();
@@ -54,9 +58,13 @@ try{
     await page.getByText('This route link is incomplete',{exact:false}).waitFor();
     assert.equal(await button('Plan on this device').count(),0);
     await go(link.pathname+link.search+link.hash);
+    // Hash-only navigations are asynchronous. Reload the resolved screen
+    // after the router has handled the transition from a damaged track.
+    await button('Use shared route').waitFor();
     await page.reload({waitUntil:'domcontentloaded'});
     await button('Use shared route').waitFor();
     await page.evaluate(()=>document.fonts.ready);
+    await page.waitForTimeout(1100);
     await shot('shared-track');
     await button('Use shared route').click();
     await button('Start ride').waitFor();
@@ -79,7 +87,9 @@ try{
       }
       const actions=await page.getByTestId('explore-sheet-actions').boundingBox();
       const bounds=await page.getByTestId('explore-sheet').boundingBox();
-      assert(actions&&bounds&&Math.abs(actions.y+actions.height-bounds.y-bounds.height)<3,'sticky navigation controls');
+      assert(actions&&bounds);
+      const gap=bounds.y+bounds.height-actions.y-actions.height;
+      assert(gap>=-1&&gap<=13,'sticky controls should fill the viewport with at most the 12px edge inset, saw '+gap);
       await shot('ride-controls-'+width);
     }
     assert.deepEqual(errors,[]);

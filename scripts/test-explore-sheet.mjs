@@ -2,9 +2,12 @@
 // Against a loopback production export. No user cookies or device coordinates.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {mkdir} from 'node:fs/promises';
 
 const {chromium}=createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE||import.meta.url)('playwright');
 const origin=new URL(process.argv[2]||'http://127.0.0.1:8898');
+const output=process.env.VELUNIVO_CHECK_DIR;
+if(output)await mkdir(output,{recursive:true});
 assert(['localhost','127.0.0.1','[::1]'].includes(origin.hostname));
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
 try {
@@ -124,6 +127,7 @@ try {
     assert(Number.parseFloat(await panel.evaluate(el=>getComputedStyle(el).borderTopLeftRadius))>16);
     const footerTop=(await page.getByTestId('explore-sheet-actions').boundingBox()).y;
     assert((await record.boundingBox()).y-footerTop>=10,'Space between scrolling content and buttons');
+    if(output&&!touch)await page.screenshot({path:output+'/desktop-expanded.png'});
     const lower=await gesture();
     const midway=await lower.move(92);
     assert(Math.abs(midway.width-side.width)<1 && Math.abs(midway.x-side.x)<1,'Desktop panel changed width while dragging');
