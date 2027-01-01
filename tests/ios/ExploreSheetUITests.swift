@@ -13,7 +13,15 @@ final class ExploreSheetUITests: XCTestCase {
     }
 
     override func tearDown() {
-        if (testRun?.totalFailureCount ?? 0) > 0 { capture("last-frame") }
+        if (testRun?.totalFailureCount ?? 0) > 0 {
+            capture("last-frame")
+            // Only the disposable fixture runs here. Include the actual
+            // accessibility hierarchy rather than just the failed query.
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "Last simulator view"
+            tree.lifetime = .keepAlways
+            add(tree)
+        }
         app.terminate()
         XCUIDevice.shared.orientation = .portrait
         super.tearDown()
@@ -52,6 +60,10 @@ final class ExploreSheetUITests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
             ready(skip, "Close welcome")
             skip.tap()
+            // A cold MapKit startup on the hosted simulator can take an
+            // entire accessibility snapshot cycle. Establish that the
+            // introduction has actually closed before querying the map.
+            XCTAssertTrue(skip.waitForNonExistence(timeout: 30))
         }
         ready(record, "Explore is ready")
     }
@@ -231,11 +243,17 @@ final class ExploreSheetUITests: XCTestCase {
         }
         for _ in 0..<6 where !version.exists || !version.isHittable { scroll() }
         ready(version, "App version")
-        version.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        // The native scroll view can consume the first contact during
+        // deceleration. Send distinct presses on the visible label so
+        // Pressable receives all three releases in the rolling window.
+        let label = version.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        capture("landscape-version")
+        for _ in 0..<3 { label.press(forDuration: 0.14) }
         let developer = app.switches["Developer Mode"].firstMatch
         if !developer.waitForExistence(timeout: 3) || !developer.isHittable { scroll() }
         ready(developer, "Local developer options")
         if developer.value as? String != "1" { developer.tap() }
+        XCTAssertTrue(app.buttons["Developer Options"].firstMatch.waitForExistence(timeout: 5))
         app.open(try XCTUnwrap(URL(string: "velunivo://settings/developer-simulation")))
         let sample = app.switches["Show sample data"].firstMatch
         // The Settings stack may preserve the previous scroll position.
@@ -245,6 +263,11 @@ final class ExploreSheetUITests: XCTestCase {
         }
         ready(sample, "Use local sample data")
         if sample.value as? String != "1" { sample.tap() }
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            sample.value as? String == "1"
+        }, object: sample)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed, "Sample data enabled")
+        capture("landscape-sample-switch")
         app.open(try XCTUnwrap(URL(string: "velunivo://offline/memories?id=sample-memory-0")))
         let play = app.buttons["Replay"].firstMatch
         let seek = app.buttons["Forward 30 seconds"].firstMatch
