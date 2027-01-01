@@ -69,9 +69,9 @@ export default function RecordTrip(){
   const p=usePalette(),insets=useSafeAreaInsets(),{width,height,fontScale}=useWindowDimensions(),navigation=useNavigation();
   const {profile,navigationOptions:n,lockVehicle,vehicleLocked,updateNavigationOptions}=useStore();
   const controller=useRideSheet(automatic||startRequested?0:1);
-  const {panelOpen,expandedPanel,setPanelOpen}=controller;
+  const {panelOpen,expandedPanel,setPanelOpen,headerHeight,setHeaderHeight}=controller;
   const [explorationRoute,setExplorationRoute]=useState<import('../../../core/types').Route|null>(null);
-  const [footerHeight,setFooterHeight]=useState(80),[headerHeight,setHeaderHeight]=useState(72);
+  const [footerHeight,setFooterHeight]=useState(80);
   const [manualActive,setActive]=useState(false),[saving,setSaving]=useState(false),[now,setNow]=useState(Date.now()),[peak,setPeak]=useState(0),[follow,setFollow]=useState(true);
   const active=manualActive||!!automatic;
   const leaving=useRef(false),savingRef=useRef(false);

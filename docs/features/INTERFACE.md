@@ -149,6 +149,8 @@ Native layout sets the panel height and bottom position after a tab change. The 
 
 The native sheet uses layout for the resting position of the material, grip and pinned controls. Animation supplies just the distance moved during a drag or snap. A system prompt can interrupt a ride start without leaving the grip at the old tab bar height. On very short navigation screens the panel keeps the handle and the Ride controls action and drops the duplicate Trip heading. If large text leaves too little room for the turn, the three values retain their labels for assistive technology while the visual row shows just the values.
 
+All map panels have a grip, so a zero header measurement is transient. `useRideSheet` ignores that sample when the new footer uses the entire previous frame. It still accepts smaller positive measurements for short landscape and larger ones for wrapped titles.
+
 ### Narrow Android forms
 
 Android may scroll the previous form to reveal a field just before the new keyboard layout takes effect. `useAndroidNameViewport` in `KeyboardPage.tsx` brings the map name to the top of its scroll area when a new keyboard frame starts. Saved Places keeps the system focus pan while editing. When the keyboard closes, both forms restore their headings unless the user deliberately scrolled away. The compact vehicle selector permits a line break between a speed label and its value, keeping the complete number and unit on one line.

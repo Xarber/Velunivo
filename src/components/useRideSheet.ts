@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {useCallback,useLayoutEffect,useRef,useState} from 'react';
-import {sheetBounds,sheetCommand,stopHeight,type SheetStop} from '../core/sheetGesture';
+import {sheetBounds,sheetCommand,sheetHeaderHeight,stopHeight,type SheetStop} from '../core/sheetGesture';
 import type {SheetHandle} from './ExploreSheetTypes';
 
 // Keep the last settled stop for the duration of a drag. In particular,
 // mounting the scrollable list must not change the pinned footer mid-pull.
 export function useRideSheet(initial:SheetStop){
   const [stop,setStop]=useState(initial);
+  const [headerHeight,updateHeader]=useState(72);
+  const setHeaderHeight=useCallback((measured:number)=>{
+    updateHeader(previous=>sheetHeaderHeight(previous,measured));
+  },[]);
   const [tracking,setTracking]=useState(false);
   const ref=useRef<SheetHandle>(null);
   const onBegin=useCallback(()=>setTracking(true),[]);
@@ -16,7 +20,7 @@ export function useRideSheet(initial:SheetStop){
     setTracking(false);
   },[]);
   const setPanelOpen=useCallback((open:boolean)=>onSettle(open?1:0),[onSettle]);
-  return {ref,stop,tracking,onBegin,onSettle,reset,setPanelOpen,
+  return {ref,stop,tracking,onBegin,onSettle,reset,setPanelOpen,headerHeight,setHeaderHeight,
     panelOpen:stop!==0,expandedPanel:stop!==0||tracking};
 }
 

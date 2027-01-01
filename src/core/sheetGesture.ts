@@ -16,6 +16,14 @@ export function sheetDecision(dx:number,dy:number,velocityY=0) {
 export type SheetStop = 0 | 1 | 2;
 export type SheetBounds = {compact:number; middle:number; full:number};
 
+// The header always contains at least the grip. During the switch from
+// planning to riding the new footer can fill the old compact frame before
+// its size reaches React. Feeding that temporary zero back into the next
+// minimum height would leave no room to measure the header again.
+export function sheetHeaderHeight(previous:number,measured:number){
+  return Number.isFinite(measured)&&measured>0?measured:previous;
+}
+
 // The screen, native gestures and pointer adapter all use these same detents.
 export function sheetBounds(compact:number, preferred:number, full:number):SheetBounds {
   'worklet';

@@ -465,6 +465,10 @@ final class ExploreSheetUITests: XCTestCase {
         keepWhileUsing()
         let controls = app.buttons["Recording controls"].firstMatch
         checkColumn(controls, "landscape-recording")
+        let finish = app.buttons["Finish recording"].firstMatch
+        ready(finish, "Finish is reachable before opening the recording panel")
+        XCTAssertGreaterThanOrEqual(finish.frame.height, 43)
+        XCTAssertLessThanOrEqual(finish.frame.maxY, controls.frame.minY)
         controls.tap()
         ready(collapse, "Expand recording")
         checkColumn(controls, "landscape-recording-open")

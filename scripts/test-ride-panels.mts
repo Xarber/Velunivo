@@ -51,6 +51,13 @@ try{
         const footer=await action(primary).boundingBox();
         assert(footer && footer.y>=bounds.y && footer.y+footer.height<=bounds.y+bounds.height+1,
           name+' primary action should be in the panel');
+        if(primary==='Recording controls'){
+          const finish=action('Finish recording');
+          const area=await finish.boundingBox();
+          assert(area && area.height>=43 && area.y>=bounds.y && area.y+area.height<=footer.y,
+            name+' finish should remain in the header above recording controls');
+          await finish.click({trial:true});
+        }
         assert(await action(primary).evaluate((element:HTMLElement)=>{
           const r=element.getBoundingClientRect();
           return element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
@@ -147,9 +154,11 @@ try{
         await action('Start recording').waitFor();
         await settle();
         await stops('setup','Start recording');
+        await drag(viewport.height-8);
         await ctx.setGeolocation(geolocation);
         await action('Start recording').click();
         await action('Recording controls').waitFor();
+        await check('desktop-recording-start','Recording controls');
         await stops('recording','Recording controls');
         for(const [width,height] of [[844,390],[568,320],[480,320]]){
           await page.setViewportSize({width,height});

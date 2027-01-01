@@ -124,7 +124,7 @@ export default function Explore() {
   const glassTabs = usesLiquidGlassTabs();
   const controlsHeight = Math.min(mapHeight, overlayHeight);
   const bottomObstruction = Math.max(0, mapHeight - controlsHeight);
-  const [panelHeaderHeight,setPanelHeaderHeight]=useState(72);
+  const {headerHeight:panelHeaderHeight,setHeaderHeight:setPanelHeaderHeight}=controller;
   const [panelFooterHeight,setPanelFooterHeight]=useState(66);
   const [plannerContentHeight,setPlannerContentHeight]=useState(0);
 

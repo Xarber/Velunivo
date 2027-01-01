@@ -1,7 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dragSheet,sheetBodyOffsets,sheetBounds,sheetCanStart,sheetCommand,sheetDecision,sheetEdgeProgress,sheetPull,sheetReleaseSpeed,sheetSnap,sheetTravelOffset,stopHeight} from '../src/core/sheetGesture';
+import {dragSheet,sheetBodyOffsets,sheetBounds,sheetCanStart,sheetCommand,sheetDecision,sheetEdgeProgress,sheetHeaderHeight,sheetPull,sheetReleaseSpeed,sheetSnap,sheetTravelOffset,stopHeight} from '../src/core/sheetGesture';
+
+test('switching a folded recorder to a taller summary keeps Finish reachable before any drag',()=>{
+  const header=sheetHeaderHeight(72,55);
+  const preview=sheetBounds(header+68,227,227);
+  assert.equal(preview.compact,123);
+  // On Android the new 129 dp footer exceeds the previous compact stop.
+  const readback=Math.max(0,preview.compact-129);
+  const next=sheetHeaderHeight(header,readback);
+  const recording=sheetBounds(next+129,276,276);
+  assert.equal(stopHeight(0,recording)-129,55);
+  assert.equal(sheetHeaderHeight(next,Number.NaN),55);
+  assert.equal(sheetHeaderHeight(next,-1),55);
+  assert.equal(sheetHeaderHeight(next,21),21);
+  assert.equal(sheetHeaderHeight(next,84.5),84.5);
+});
 
 test('a permission prompt cannot leave the resting navigation sheet over the next turn',()=>{
   // 568 × 320 dp, 32 above the column, 12 below, 55 header and 113 footer.
