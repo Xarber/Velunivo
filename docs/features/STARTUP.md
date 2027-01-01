@@ -60,6 +60,8 @@ The JS runtime remembers one elapsed millisecond value per startup milestone. Th
 
 ### Introduction controls
 
+On the web, `src/services/introPersistence.web.ts` keeps a short dismissal receipt in the tab's session storage while IndexedDB commits. It contains only the time, the presentation type and the release number. If the tab immediately follows a link, the next startup honors the dismissal and retries the ordinary write. An explicit reset, a completed write or a receipt older than two minutes cancels recovery. If session storage is disabled the normal IndexedDB operation still runs. Native uses the original startup and dismissal functions directly through `src/services/introPersistence.ts`.
+
 The brand and labeled Skip tour action stay above the four pages. From page two onward, a visible Back action accompanies Continue. The bottom controls stack if scaled text makes two columns too tight and join the scroll area when a short screen would otherwise hide the content. The last page explains local use and the choice to sign in for sync. The web and native presentations retain their own screenshots. These changes do not reset an existing acknowledgment.
 
 ### Short displays

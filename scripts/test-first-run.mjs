@@ -215,6 +215,9 @@ async function visit(theme, mode) {
     assert.equal(await requests(), 0);
     assert.equal(await mainMap.count(), 0, 'no rendered map while browsing the tour');
     await (mode === 'complete' ? button('Let’s ride') : skip).click();
+    // Follow a link in the same tab before the IndexedDB write settles. A
+    // welcome that returns here would hide the next page's primary action.
+    if (mode === 'skip') await go('/');
     await record.waitFor();
     await page.waitForFunction(() => window.geoChecks > 0);
     await mainMap.waitFor();
