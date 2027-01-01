@@ -199,9 +199,18 @@ final class ExploreSheetUITests: XCTestCase {
         let close = app.buttons["Close planner"].firstMatch
         checkColumn(close, "landscape-planner")
         close.tap()
+        let fold = app.buttons["Collapse ride controls"].firstMatch
+        let expand = app.buttons["Expand ride controls"].firstMatch
+        ready(fold, "Return from the open planner")
+        fold.tap()
+        ready(expand, "Compact home")
         checkColumn(record, "landscape-home")
         ready(grip, "Explore grip")
+        let foldedY = grip.frame.midY
+        XCTAssertGreaterThan(foldedY, app.frame.height * 0.3)
         drag(to: 24)
+        ready(fold, "Expand home by dragging")
+        XCTAssertLessThan(grip.frame.midY, foldedY - 50)
         checkColumn(record, "landscape-expanded")
         record.tap()
         let startRecording = app.buttons["Start recording"].firstMatch
