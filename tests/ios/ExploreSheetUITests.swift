@@ -156,6 +156,34 @@ final class ExploreSheetUITests: XCTestCase {
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
     }
 
+    func testLandscapePlaceEditor() throws {
+        landscape(.landscapeLeft)
+        let url = try XCTUnwrap(URL(string: "velunivo://offline/places"))
+        app.open(url)
+        let map = app.buttons["Pick Place address on map"].firstMatch
+        ready(map, "Map picker in Saved Places")
+        map.tap()
+        let close = app.buttons["Close place map"].firstMatch
+        ready(close, "Close place picker")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertTrue(app.frame.contains(close.frame))
+        capture("landscape-place-map")
+        landscape(.landscapeRight)
+        ready(close, "Close place picker after rotation")
+        close.tap()
+        let field = app.textFields["Place name"].firstMatch
+        ready(field, "Return to the place editor")
+        field.tap()
+        field.typeText("Park")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertTrue(app.frame.contains(field.frame))
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        }
+        capture("landscape-place-keyboard")
+        // Leave the form unsaved. No address lookup or account is required.
+    }
+
     func testLandscapeSearch() {
         landscape(.landscapeRight)
         tab("Settings")
