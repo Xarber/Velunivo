@@ -66,7 +66,17 @@ final class ExploreSheetUITests: XCTestCase {
     }
 
     private func tab(_ label: String) {
-        let target = app.tabBars.buttons[label].firstMatch
+        // The iPad's floating strip can be exposed outside the tab bar
+        // subtree. Look for its visible label, then verify the destination.
+        let phoneTab = app.tabBars.buttons[label].firstMatch
+        let labeled = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", label, label))
+        let target = phoneTab.exists && phoneTab.isHittable ? phoneTab :
+            labeled.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? labeled.firstMatch
+        if !target.exists || !target.isHittable {
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "Simulator tab hierarchy"
+            add(tree)
+        }
         ready(target, "Select " + label)
         target.tap()
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
