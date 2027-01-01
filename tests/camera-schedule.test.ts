@@ -70,3 +70,18 @@ test('blur and unmount cancel work, then free recording and reduced motion stay 
   assert.equal(due(),6000);
   reset();advance(6200);assert.equal(output.length,5);
 });
+test('home compass skips the waiting timer, preserves north dead zone and cancels delayed tracking',()=>{
+  const {send,advance,due,output}=fixture();
+  send(sample(90),'map',false,false);
+  send(sample(15),'map',false,false);
+  assert.ok(due());
+  send(sample(359),'map',true,false);
+  assert.equal(due(),undefined);
+  advance(1100);
+  send(sample(.3),'map',true,false);
+  assert.equal(output.at(-1)?.heading,359);
+  send(sample(80),'map',true,false);
+  assert.equal(output.at(-1)?.heading,80);
+  advance(3000);
+  assert.deepEqual(output.map(t=>t?.heading),[90,359,80]);
+});

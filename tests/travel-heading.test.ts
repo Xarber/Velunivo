@@ -29,3 +29,11 @@ test('small compass changes cannot accumulate into an anticipated turn while the
  const tracker=new TravelHeadingTracker();let output=0;for(let s=0;s<=6;s++){const f:Fix={coordinate:[12,42+s*.00005],speed:5,accuracy:2,heading:0,timestamp:base+s*1000};output=tracker.next(f,{heading:s*15,timestamp:f.timestamp},true,fallback,f.timestamp).heading;}assert(output<=8);
  const turned:Fix={coordinate:[12.0001,42.0003],speed:5,accuracy:2,heading:90,timestamp:base+7000};assert.equal(tracker.next(turned,{heading:90,timestamp:turned.timestamp},true,fallback,turned.timestamp).heading,90);
 });
+test('free compass responds immediately on a straight road while navigation waits for the turn',()=>{
+ const home = new TravelHeadingTracker(true), navigation = new TravelHeadingTracker();
+ for (const tracker of [home,navigation]) assert.equal(next(tracker,0,90).heading,90);
+ assert.equal(next(home,.05,12).heading,12);
+ assert.equal(next(navigation,.05,12).heading,90);
+ assert.equal(home.next(fix(1),{heading:null,timestamp:base},true,fallback,base+1000).heading,90);
+ assert.equal(home.next(fix(2),{heading:0,timestamp:base},false,fallback,base+2000).heading,90);
+});

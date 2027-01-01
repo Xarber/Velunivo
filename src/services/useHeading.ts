@@ -11,12 +11,12 @@ export function requestWebCompass(){
   const event=window.DeviceOrientationEvent as (typeof DeviceOrientationEvent & {requestPermission?:(absolute?:boolean)=>Promise<string>})|undefined;
   try { void event?.requestPermission?.(true).catch(()=>{}); } catch { /* GPS direction remains available. */ }
 }
-export function useHeading(enabled: boolean, freeRecording=false) {
+export function useHeading(enabled: boolean, freeLook=false) {
   const [reading, setReading] = useState<{ heading: number | null; timestamp: number; status: string }>({ heading: null, timestamp: 0, status: 'Waiting for compass' });
   useEffect(() => {
     if(!enabled)return;
     if(Platform.OS==='web'){
-      if(!freeRecording||typeof window==='undefined')return;
+      if(!freeLook||typeof window==='undefined')return;
       let previous:number|null=null,last=0;
       const onHeading=(raw:Event)=>{
         if(document.hidden)return;
@@ -39,14 +39,14 @@ export function useHeading(enabled: boolean, freeRecording=false) {
     function stop() { generation++; subscription?.remove(); subscription = undefined; orientationSubscription?.remove(); orientationSubscription = undefined; if (orientationTimer) clearInterval(orientationTimer); orientationTimer = undefined; offset = null; raw = null; previous = null; lastGood = 0; lastUpdate = 0; }
     function publish(h: Location.LocationHeadingObject, token: number) {
       if (cancelled || token !== generation || AppState.currentState === 'background') return;
-      const now = Date.now(); if (now - lastUpdate < (freeRecording?45:250)) return;
+      const now = Date.now(); if (now - lastUpdate < (freeLook?45:250)) return;
       const value = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
       if (h.accuracy < 2 || !Number.isFinite(value) || value < 0 || value > 360) return;
       if (offset === null) { setReading({ heading: null, timestamp: now, status: 'Reading screen orientation · using travel direction' }); return; }
       lastGood = now;
       const corrected = normalizeHeading(value + offset);
-      if (previous !== null && Math.abs(headingDelta(previous, corrected)) < (freeRecording?1.8:3) && now - lastUpdate < (freeRecording?1500:2500)) return;
-      previous = freeRecording ? corrected : smoothHeading(previous, corrected, .6);
+      if (previous !== null && Math.abs(headingDelta(previous, corrected)) < (freeLook?1.8:3) && now - lastUpdate < (freeLook?1500:2500)) return;
+      previous = freeLook ? corrected : smoothHeading(previous, corrected, .6);
       lastUpdate = now;
       setReading({ heading: previous, timestamp: now, status: h.trueHeading >= 0 ? 'Device compass' : 'Magnetic compass' });
     }
@@ -74,6 +74,6 @@ export function useHeading(enabled: boolean, freeRecording=false) {
     const stale = setInterval(() => { if (lastGood && Date.now() - lastGood > 3000) { lastGood = 0; previous = null; setReading({ heading: null, timestamp: Date.now(), status: 'Compass stale · using travel direction' }); } }, 500);
     const app = AppState.addEventListener('change', state => { stop(); setReading({ heading: null, timestamp: Date.now(), status: state === 'active' ? 'Waiting for compass' : 'Compass paused' }); if (state === 'active') void start(); });
     return () => { cancelled = true; clearInterval(stale); stop(); app.remove(); };
-  }, [enabled,freeRecording]);
-  return enabled && (Platform.OS !== 'web'||freeRecording) ? reading : { heading: null, timestamp: 0, status: Platform.OS === 'web' ? 'Compass unavailable on web' : 'Compass off' };
+  }, [enabled,freeLook]);
+  return enabled && (Platform.OS !== 'web'||freeLook) ? reading : { heading: null, timestamp: 0, status: Platform.OS === 'web' ? 'Compass unavailable on web' : 'Compass off' };
 }
