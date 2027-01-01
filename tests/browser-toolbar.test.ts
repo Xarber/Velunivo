@@ -1,7 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserSidePanel,browserToolbar,exploreBottomInset,mapHeaderTop,rideSheetLayout,ridePanelLayout,rideSummaryLimit,welcomeLayout} from '../src/core/adaptiveChrome';
+import {browserSidePanel,browserToolbar,exploreBottomInset,mapHeaderTop,rideSheetLayout,ridePanelLayout,rideSummaryLimit,sharedTripLayout,welcomeLayout} from '../src/core/adaptiveChrome';
+
+test('a live trip invitation, connection status and long labels share the same bounded map column',()=>{
+  for(const [width,height,left,right] of [[568,320,0,48],[568,320,48,0],[844,390,59,59],[1366,900,0,0]]){
+    const safe={top:24,bottom:16,left,right};
+    const frame=sharedTripLayout(width,height,safe,480);
+    assert(frame.side && frame.unified);
+    assert(frame.maxHeight+frame.top+frame.bottom<=height);
+    assert(frame.padding.left>=frame.left+frame.column);
+    assert(width-left-right-frame.padding.left-frame.padding.right>160);
+    assert(frame.padding.top+frame.padding.bottom<height);
+  }
+  const safe={top:48,bottom:34,left:0,right:0};
+  const phone=sharedTripLayout(390,844,safe,210);
+  assert(!phone.side&&!phone.unified);
+  assert.equal(phone.column+phone.left*2,390);
+  assert(phone.padding.bottom>210+safe.bottom);
+  const narrow=sharedTripLayout(320,400,safe,600);
+  assert(!narrow.side && narrow.unified);
+  assert(narrow.padding.top+narrow.padding.bottom<400);
+});
 
 test('landscape tour makes room for text and scrolling actions on the smallest screens',()=>{
   const phone={left:0,right:48,top:24,bottom:0};

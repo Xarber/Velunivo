@@ -62,6 +62,28 @@ export function ridePanelLayout(width:number,height:number,overlay:number,
   return {floating,short,toolsOnMap,column,left,top,panelTop,bottom,full,mapLeft,mapRight};
 }
 
+// The spectator's map is already inside the side safe areas. On a short
+// phone put the title and details in a single scrollable column. A pair of
+// independent cards can otherwise overlap and cover the entire route.
+export function sharedTripLayout(width:number,height:number,safe:{
+  top:number;bottom:number;left:number;right:number;
+},cardHeight:number){
+  const w=Math.max(0,width-safe.left-safe.right);
+  const h=Math.max(0,height-safe.top-safe.bottom);
+  const side=w>=700 || (width>height && w>=380);
+  const unified=side || h<480;
+  const margin=h<450?10:16;
+  const left=margin;
+  const column=side ? Math.min(390,Math.round(w*.55)) : Math.max(0,w-2*margin);
+  const top=safe.top+margin;
+  const bottom=safe.bottom+margin;
+  const maxHeight=Math.max(0,side ? h-margin*2 : h*.60);
+  const padding=side
+    ? {top:top+40,bottom:bottom+12,left:left+column+12,right:Math.min(48,w*.08)}
+    : {top:top+(unified?12:110),bottom:bottom+Math.min(maxHeight,cardHeight)+16,left:24,right:24};
+  return {side,unified,top,bottom,left,column,maxHeight,padding};
+}
+
 // Keep the tap target intact on a short screen. Compact mode has no
 // scrolling details to reserve space for. Longer summaries can scroll.
 export function rideSummaryLimit(full:number,header:number,expanded:boolean){

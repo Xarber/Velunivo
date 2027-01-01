@@ -51,6 +51,24 @@ try{
     // Let the first-launch acknowledgement reach the disposable IndexedDB
     // before tearing down the entire document with a direct URL.
     await page.waitForTimeout(500);
+    // Test the viewer before connecting. A screenshot fixture must never
+    // join a real peer session or disclose the visitor's location.
+    await go('/share/trip?pin=LandscapeTestPanel12');
+    const viewer=button('View shared trip');
+    await viewer.waitFor();
+    for (const [width,height] of [[568,320],[844,390],[390,844]]){
+      await page.setViewportSize({width,height});
+      await page.waitForTimeout(400);
+      await viewer.scrollIntoViewIfNeeded();
+      const bounds=await viewer.boundingBox();
+      assert(bounds && bounds.y>=0 && bounds.y+bounds.height<=height+1);
+      if(width>height)assert(bounds.x+bounds.width<width*.64,'Leave the route visible on the right');
+      await viewer.click({trial:true});
+      await shot('shared-viewer-'+width);
+    }
+    await button('Close shared trip').click();
+    await page.getByTestId('explore-sheet').waitFor();
+    await page.setViewportSize({width:360,height:800});
     await go('/share/route?from=Duomo&to=Park&start=9.19,45.46&end=9.182,45.47');
     await button('Plan on this device').waitFor();
     await page.getByText('This older link',{exact:false}).waitFor();
