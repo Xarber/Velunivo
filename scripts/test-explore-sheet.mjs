@@ -162,10 +162,20 @@ try {
     await body.hover();
     const wheelFrame=await frame();
     // Even when the middle viewport clips the list, expand before scrolling.
+    // Sample the frame after dispatch, not a timeout after submitting input.
+    // Under load Chrome may deliver the event more than one frame later.
+    await panel.evaluate(el=>{
+      window.firstPanelScroll=new Promise(resolve=>{
+        window.addEventListener('wheel',()=>requestAnimationFrame(()=>resolve({
+          height:el.getBoundingClientRect().height,
+          offset:el.querySelector('[data-testid="explore-sheet-scroll"]').scrollTop,
+        })),{once:true,capture:true});
+      });
+    });
     await page.mouse.wheel(0,22);
-    await page.waitForTimeout(48);
-    assert(Math.abs((await frame()).height-wheelFrame.height-22)<2,'First stroke must lift the panel');
-    assert(await body.evaluate(el=>el.scrollTop<=1),'The list moved before the panel reached full height');
+    const first=await page.evaluate(()=>window.firstPanelScroll);
+    assert(Math.abs(first.height-wheelFrame.height-22)<2,'First stroke must lift the panel');
+    assert(first.offset<=1,'The list moved before the panel reached full height');
     await page.waitForTimeout(520);
     assert(Math.abs((await frame()).height-side.height)<1,'Body should raise the sheet');
     await title.hover({position:{x:12,y:10}});
