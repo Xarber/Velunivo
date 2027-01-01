@@ -6,7 +6,9 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {routeLink} from '../src/sharing/routeLinks';
 import type {Route} from '../src/core/types';
 
-const {chromium}=createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE||import.meta.url)('playwright');
+const {chromium,webkit}=createRequire(process.env.VELUNIVO_PLAYWRIGHT_PACKAGE||import.meta.url)('playwright');
+const engine=process.env.VELUNIVO_BROWSER||'chromium';
+assert(engine==='chromium'||engine==='webkit','Expected chromium or webkit');
 const origin=new URL(process.argv[2]||'http://127.0.0.1:8898');
 assert(['localhost','127.0.0.1','[::1]'].includes(origin.hostname));
 const out=process.env.VELUNIVO_CHECK_DIR;
@@ -15,13 +17,37 @@ const sample:Route=JSON.parse(await readFile(new URL('screenshot-route.json',imp
 const link=new URL(routeLink(sample));
 const viewport={width:1366,height:900};
 const geolocation={latitude:45.464683,longitude:9.190111,accuracy:6};
-const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
+const browser=engine==='webkit'?await webkit.launch():await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
 const results:Record<string,{x:number;y:number;width:number;height:number}>={};
 try{
   for(const recording of [false,true]){
     const ctx=await browser.newContext({viewport,geolocation,permissions:['geolocation'],locale:'en-US',
       serviceWorkers:'block',reducedMotion:recording?'reduce':'no-preference',colorScheme:recording?'light':'dark'});
     const page=await ctx.newPage();
+    if(engine==='webkit'){
+      // Check the injected fixture in a blank document before opening the app.
+      // Playwright 1.65.1 passes Date.now() to a seconds-based WebKit API.
+      // Never replace a stale time with the current time or modify app code.
+      const probe=new URL('/__velunivo_position_test',origin).href;
+      await page.route(probe,(request:{fulfill(options:{body:string;contentType:string}):Promise<void>})=>
+        request.fulfill({body:'<!doctype html>',contentType:'text/html'}));
+      await page.goto(probe);
+      await ctx.setGeolocation(geolocation);
+      const [stamp,now]=await page.evaluate(()=>new Promise<[number,number]>((resolve,reject)=>{
+        navigator.geolocation.getCurrentPosition(p=>resolve([p.timestamp,Date.now()]),reject,{timeout:5000});
+      }));
+      if(Math.abs(stamp/1000-now)<5000){
+        console.log('Correcting Playwright WebKit fixture microseconds to milliseconds for this disposable context');
+        await ctx.addInitScript(()=>{
+          const proto=GeolocationPosition.prototype;
+          const original=Object.getOwnPropertyDescriptor(proto,'timestamp')!;
+          Object.defineProperty(proto,'timestamp',{...original,get(){
+            const value=original.get!.call(this);
+            return value>=1e15?value/1000:value;
+          }});
+        });
+      }else assert(Math.abs(stamp-now)<5000,'Unexpected geolocation fixture timestamp');
+    }
     const errors:string[]=[];
     page.on('pageerror',(error:Error)=>errors.push(error.message));
     page.setDefaultTimeout(11000);
