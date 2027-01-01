@@ -107,6 +107,50 @@ try{
       assert(Math.abs(compact.y+compact.height-full.y-full.height)<2,'bottom edge moved');
       assert.equal(middle.x,full.x);
     }
+    async function checkMapCredit(name:string){
+      const speed=page.locator('[data-testid="ride-speeds"]:visible').last();
+      const credit=page.locator('.velunivo-map:not(.velunivo-preview) summary.maplibregl-ctrl-attrib-button:visible').last();
+      await credit.waitFor();
+      const sign=await speed.boundingBox(),button=await credit.boundingBox();
+      assert(sign && button && (button.y>=sign.y+sign.height+8 || button.x+button.width<=sign.x-8),
+        name+' map credit intersects the speed display');
+      await credit.click();
+      const attribution=page.locator('.velunivo-map:not(.velunivo-preview) .maplibregl-ctrl-attrib-inner:visible').last();
+      await attribution.waitFor({timeout:3000});
+      const content=await attribution.boundingBox(),panel=await box.boundingBox();
+      assert(content && panel && content.x>=panel.x+panel.width && content.y+content.height<=page.viewportSize()!.height,
+        name+' open credit needs clear map space');
+      await credit.click();
+      await attribution.waitFor({state:'hidden',timeout:3000});
+    }
+    // A window-sized gesture surface can leave the map visible but consume
+    // every pointer event. Exercise both gestures on the same small screen.
+    async function panBesidePanel(kind:'recording'|'navigation'){
+      const active=kind==='recording'?'Recording controls':'Ride controls';
+      const {width,height}=page.viewportSize()!;
+      await drag(height-8);
+      const compact=await box.boundingBox();
+      await drag(8);
+      const full=await check('landscape-'+kind+'-pan',active);
+      assert(compact && full.height>compact.height+20,'Panel should expand before panning');
+      await checkMapCredit(kind);
+      const right=full.x+full.width;
+      const x=right+(width-right)*.35,y=height*.53;
+      assert(await page.evaluate(([px,py]:number[])=>Boolean(
+        document.elementFromPoint(px,py)?.closest('.velunivo-map'),
+      ),[x,y]),kind+' map should receive input');
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+55,y-8,{steps:10});
+      await page.mouse.up();
+      const follow=button('Follow current location');
+      await follow.click({timeout:4000});
+      await follow.waitFor({state:'hidden',timeout:4000});
+      await settle();
+      const after=await box.boundingBox();
+      assert(after && Math.abs(after.y-full.y)<2 && Math.abs(after.height-full.height)<2,
+        kind+' panning and recentering should leave the controls open');
+    }
     try{
       await go('/?openApp=1');
       await button('Skip tour').or(button('Let’s ride')).first().click();
@@ -128,6 +172,7 @@ try{
           await check('landscape-recording-compact-'+width,'Recording controls');
           await action('Recording controls').click();
           await settle();
+          if(width===568)await panBesidePanel('recording');
         }
         await page.setViewportSize({width:390,height:844});
         await settle();
@@ -154,6 +199,7 @@ try{
         for(const [width,height] of [[896,414],[667,375],[568,320]]){
           await page.setViewportSize({width,height});
           await check('landscape-navigation-'+width,'Ride controls');
+          if(width===568)await panBesidePanel('navigation');
         }
       }
       assert.deepEqual(errors,[]);
