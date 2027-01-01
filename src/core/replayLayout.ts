@@ -22,8 +22,12 @@ export function replayPanel(width:number,height:number,insets:Insets) {
   const headerWidth=headerTools?Math.max(0,space-158):panelWidth;
   const mapRoom=available<580?Math.min(228,Math.max(172,available*.44)):Math.min(284,available*.46);
   const maxHeight=Math.max(0,available-(side?84:mapRoom));
+  // The regular transport has three touch rows, separate timestamps and
+  // outer padding. When it cannot fit, share the clock row with the rate
+  // and disclosure controls. The slider keeps the entire panel width.
+  const compactTimeline=landscape&&maxHeight<206;
   return {side,landscape,margin,panelWidth,maxHeight,expandedHeight:Math.min(maxHeight,540),
-    headerTools,headerWidth,inlineTools:landscape||(!side&&available<580)};
+    compactTimeline,headerTools,headerWidth,inlineTools:landscape||(!side&&available<580)};
 }
 
 /** On short displays give one playing clip the space beside the transport.

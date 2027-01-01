@@ -33,9 +33,8 @@ const capture=async name=>{
 async function assertReachable(el){
   assert.ok(await el.evaluate(node=>{
     const rect=node.getBoundingClientRect();
-    const center=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
     return rect.width>=43&&rect.height>=43&&rect.left>=0&&rect.right<=innerWidth&&
-      !!center&&node.contains(center);
+      [rect.top+2,rect.top+rect.height/2,rect.bottom-2].every(y=>node.contains(document.elementFromPoint(rect.x+rect.width/2,y)));
   }),'Button obscured, clipped or too small: '+await el.getAttribute('aria-label'));
 }
 async function seed(){
@@ -156,6 +155,17 @@ try {
     assert.ok(top.y+top.height<=play.y,'Map actions fit on the upper row');
   }
   await button('Expand replay').click();
+  if(!baseline){
+    await page.setViewportSize({width:568,height:320});
+    await capture('short-ride');
+    for(const action of ['Replay','Forward 30 seconds','Back 30 seconds','Collapse replay']){
+      await assertReachable(button(action));
+    }
+    await button('Collapse replay').click();
+    await capture('short-ride-folded');
+    await assertReachable(button('Replay'));
+    await button('Expand replay').click();
+  }
   await page.setViewportSize({width:320,height:568});
   await capture('small');
   if(!baseline){
@@ -193,6 +203,10 @@ try {
   await button('Replay').waitFor({timeout:8000});
   if(!baseline){
     assert.equal(await range.inputValue(),'5500');
+    await page.setViewportSize({width:568,height:320});
+    await capture('short-memory');
+    await assertReachable(button('Replay'));
+    await page.setViewportSize({width:844,height:390});
     await range.press('Home');
     await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
     await button('Replay').click();

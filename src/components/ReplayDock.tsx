@@ -40,17 +40,20 @@ export default function ReplayDock({title,distance,clock,layout,onBack,backLabel
   return <>
     <View pointerEvents="box-none" style={[s.back,{top:insets.top+12,left:insets.left+12,maxWidth:controls&&panel.headerTools?panel.headerWidth:panel.panelWidth}]}>
       <IconButton label={t(backLabel)} icon="chevron-back" onPress={onBack}/>
-      <Text numberOfLines={1} style={[s.source,{backgroundColor:p.card,color:p.text}]}>Replay · recorded data</Text>
+      <View style={[s.source,panel.compactTimeline&&s.shortSource,{backgroundColor:p.card}]}>
+        {panel.compactTimeline&&<Text translate={false} numberOfLines={1} accessibilityRole="header" style={[s.shortTitle,{color:p.text}]}>{title}</Text>}
+        <Text numberOfLines={1} style={[s.caption,panel.compactTimeline&&s.shortCaption,{color:panel.compactTimeline?p.muted:p.text}]}>Replay · recorded data</Text>
+      </View>
       {panel.headerTools&&controls}
     </View>
     <GlassSurface expanded={expanded} onLayout={onPanelLayout} style={[s.panel,{
       left:insets.left+panel.margin,bottom:insets.bottom+12,width:panel.panelWidth,
       height:expanded?panel.expandedHeight:undefined,maxHeight:panel.maxHeight,
     }]}>
-      <ScrollView ref={ref} style={s.scroll} contentContainerStyle={s.contents} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={ref} style={s.scroll} contentContainerStyle={[s.contents,panel.compactTimeline&&s.tight]} keyboardShouldPersistTaps="handled">
         <View style={clipWidth&&expanded?s.transport:s.full}>
           <View style={clipWidth&&expanded?s.flex:s.full}>
-            <ReplayTimeline clock={clock} title={title}
+            <ReplayTimeline clock={clock} title={title} compact={panel.compactTimeline}
               width={panel.panelWidth-28-(clipWidth&&expanded?clipWidth+10:0)} expanded={expanded} loading={loading}
               distance={distance} toggle={()=>{ref.current?.scrollTo({y:0,animated:false});setExpanded(v=>!v);}}/>
           </View>
@@ -78,8 +81,13 @@ const s=StyleSheet.create({
   flex:{flex:1,minWidth:0},
   hidden:{position:'absolute',width:1,height:1,opacity:0,overflow:'hidden'},
   back:{position:'absolute',flexDirection:'row',alignItems:'center',gap:10},
-  source:{flexShrink:1,borderRadius:14,fontWeight:'700',fontSize:14,paddingHorizontal:12,paddingVertical:10,overflow:'hidden'},
+  source:{flexShrink:1,minWidth:0,borderRadius:14,paddingHorizontal:12,paddingVertical:10,overflow:'hidden'},
+  caption:{fontWeight:'700',fontSize:14},
+  shortSource:{paddingVertical:4,justifyContent:'center',minHeight:44},
+  shortTitle:{fontWeight:'700',fontSize:15},
+  shortCaption:{fontSize:12,fontWeight:'500'},
   panel:{position:'absolute',borderRadius:26},
   scroll:{minHeight:0,flexShrink:1},
   contents:{padding:14,gap:12,paddingBottom:16},
+  tight:{paddingTop:8,paddingBottom:8},
 });

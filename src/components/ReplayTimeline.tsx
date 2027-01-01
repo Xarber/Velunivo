@@ -10,8 +10,8 @@ import PressMotion from './PressMotion';
 import Text from './LocalizedText';
 import ReplaySlider from './ReplaySlider';
 
-type Props={clock:ReplayClock;expanded:boolean;toggle():void;title:string;width:number;distance?:string;loading?:boolean};
-export default function ReplayTimeline({clock,expanded,toggle,title,width,distance,loading}:Props) {
+type Props={clock:ReplayClock;expanded:boolean;toggle():void;title:string;width:number;distance?:string;loading?:boolean;compact:boolean};
+export default function ReplayTimeline({clock,expanded,toggle,title,width,distance,loading,compact}:Props) {
   const {elapsed,playing,duration,rate,send}=clock;
   const p=usePalette(),{fontScale}=useWindowDimensions();
   const disabled=!duration||!!loading;
@@ -21,7 +21,10 @@ export default function ReplayTimeline({clock,expanded,toggle,title,width,distan
   const onAccent=p.dark?'#102A28':'#FFFFFF';
   return <View style={{gap:2}}>
     <View style={s.row}>
-      <Text translate={false} numberOfLines={1} accessibilityRole="header" style={[s.title,{color:p.text}]}>{title}</Text>
+      {compact?<View style={s.clock}>
+        <Text translate={false} numberOfLines={1} adjustsFontSizeToFit style={[s.value,s.elapsed,{color:p.text}]}>{replayTime(elapsed)} / {replayTime(duration)}</Text>
+        {distance&&<Text translate={false} numberOfLines={1} style={[s.value,{color:p.muted}]}>{distance}</Text>}
+      </View>:<Text translate={false} numberOfLines={1} accessibilityRole="header" style={[s.title,{color:p.text}]}>{title}</Text>}
       <PressMotion accessibilityRole="button" accessibilityLabel={t('Playback speed')} accessibilityValue={{text:rate+'×'}}
         onPress={()=>send({type:'rate'})} style={[s.rate,{backgroundColor:p.line}]}>
         <Text translate={false} maxFontSizeMultiplier={1.4} style={[s.bold,{color:p.text}]}>{rate}×</Text>
@@ -29,11 +32,11 @@ export default function ReplayTimeline({clock,expanded,toggle,title,width,distan
       <IconButton label={t(expanded?'Collapse replay':'Expand replay')} icon={expanded?'chevron-down':'chevron-up'} onPress={toggle}/>
     </View>
     <ReplaySlider elapsed={elapsed} duration={duration} start={()=>send({type:'pause'})} seek={ms=>send({type:'seek',ms})}/>
-    <View style={[s.row,{justifyContent:'space-between',marginBottom:8,flexWrap:'wrap'}]}>
+    {!compact&&<View style={[s.row,{justifyContent:'space-between',marginBottom:8,flexWrap:'wrap'}]}>
       <Text translate={false} style={[s.value,{color:p.text}]}>{replayTime(elapsed)}</Text>
       {distance&&<Text translate={false} style={[s.value,{color:p.muted}]}>{distance}</Text>}
       <Text translate={false} style={[s.value,{color:p.muted}]}>{replayTime(duration)}</Text>
-    </View>
+    </View>}
     <View style={s.row}>
       {!short&&<IconButton label={t('Back 30 seconds')} icon="play-back-outline" disabled={!elapsed}
         onPress={()=>send({type:'jump',ms:-30000})}/>}
@@ -50,6 +53,8 @@ export default function ReplayTimeline({clock,expanded,toggle,title,width,distan
 const s=StyleSheet.create({
   row:{flexDirection:'row',alignItems:'center',gap:8},
   title:{flex:1,minWidth:0,fontSize:19,fontWeight:'700',letterSpacing:-.35},
+  clock:{flex:1,minWidth:0,gap:2},
+  elapsed:{fontSize:14,fontWeight:'700'},
   bold:{fontSize:16,fontWeight:'700'},
   value:{fontSize:13,fontVariant:['tabular-nums'],fontWeight:'500'},
   rate:{alignItems:'center',justifyContent:'center',minWidth:46,minHeight:44,borderRadius:14,paddingHorizontal:7},

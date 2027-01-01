@@ -1,6 +1,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {replayCamera,replayMapPadding} from '../src/core/replayLayout';
+import {replayCamera,replayMapPadding,replayPanel} from '../src/core/replayLayout';
+test('short landscape players free the timestamps row without shrinking the scrubber or the buttons',()=>{
+  const phone={left:0,right:48,top:24,bottom:0};
+  for(const height of [271,282,308]){
+    const layout=replayPanel(568,height,phone);
+    assert.ok(layout.compactTimeline);
+    assert.ok(layout.maxHeight>=8*2+44+44+46+2*2);
+    assert.ok(layout.panelWidth-28>=182);
+  }
+  assert.equal(replayPanel(844,340,phone).compactTimeline,false);
+  assert.equal(replayPanel(320,568,phone).compactTimeline,false);
+});
 test('a later first fix fits the route until playback reaches it and respects manual browsing',()=>{
  assert.deepEqual(replayCamera(true,false,false),{follow:false,overview:true});
  assert.deepEqual(replayCamera(true,false,true),{follow:true,overview:false});
