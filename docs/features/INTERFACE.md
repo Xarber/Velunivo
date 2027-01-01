@@ -112,7 +112,9 @@ The planner and download selector measure the map above the tabs and use the key
 
 Landscape onboarding uses the space beside the preview for the first explanation. Text comes first when the display or font scale makes a split impractical. In shared trip invitations, `sharedTripLayout` fits the map to the right of a single scrollable column on short phones and wide displays. A spectator still has to choose to connect. The Scratch map, memory replay and ride return action use both side insets. The weather surface stops above the measured tab strip.
 
-When there is no position yet at the beginning of a recording, the replay map fits the recorded route into the area clear of the controls. Following begins with the first fix. An explicit pan keeps its camera.
+When there is no position yet at the beginning of a recording, the replay map fits the recorded route into the area clear of the controls. On Android, the initial MapLibre camera and subsequent bounds updates share the same panel insets. Following begins with the first fix. An explicit pan keeps its camera. If the measured landscape panel is shorter than 206 points, the ride or Memory title shares the source chip above the panel. The clock moves onto the playback speed row so the full-width scrubber and all playback buttons fit before the scrollable details.
+
+Settings search keeps typing in the native field while the account header collapses and results move up. The search index listens for text changes. Clearing resets both the native text and the filter. Web uses a controlled input.
 
 The shared iOS replay timeline accepts a tap anywhere on the track as well as a drag. A tap uses the same native sliding callbacks for recorded rides and memories. It pauses and seeks without changing playback rate. Check that portrait and landscape selection still keep Back and the timeline available and the expanded sheet scrolls to the final metric.
 
