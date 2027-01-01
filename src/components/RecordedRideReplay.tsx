@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import React,{memo,useCallback,useEffect,useMemo,useState} from 'react';
 import {View} from 'react-native';
+import {replayCamera} from '../core/replayLayout';
 import type {RecordedRide,RideSample} from '../core/recordings';
 import {prepareReplay,replayFrameAt,type ReplayFrame} from '../core/rideReplay';
 import {ScratchReplay} from '../core/scratchReplay';
@@ -77,6 +78,7 @@ export default function RecordedRideReplay({id}:{id:string}){
   const fallback=useMemo(()=>ride?.trace?.length?ride.trace:ride?.preview.length?[ride.preview]:undefined,[ride]);
   const {route,routes,trace,path}=useReplayPath(points,fallback,id,ride?.name??'',focused&&!id.startsWith('sample-'));
   const position=useMemo(()=>path.positionAt(elapsed)??frame?.fix?.coordinate,[path,elapsed,frame]);
+  const camera=replayCamera(follow,overview,!!position);
   const historicalNow=(ride?.startedAt??0)+elapsed;
   const tools=focused&&<MapControls inline={panel.inlineTools} right={12+insets.right} top={insets.top+68}
     follow={follow} compass={n.compass} tilted={n.tilted} overview={overview}
@@ -86,9 +88,9 @@ export default function RecordedRideReplay({id}:{id:string}){
   return <View style={{flex:1,backgroundColor:p.bg}} onLayout={layout.onLayout}>
     {focused&&ride&&<ReplayMap tools="toolbar" bookmarks={ride.bookmarks} scratchContext={scratched?'ride':undefined}
       scratchIndexOverride={scratched?.index} scratchHighlight={scratched?.highlight} routes={routes} selected={route}
-      position={position} trace={trace} follow={follow&&!overview} onPan={onPan}
+      position={position} trace={trace} follow={camera.follow} onPan={onPan}
       heading={(n.compass?frame?.compassHeading:frame?.travelHeading)??0} navigating tilted={n.tilted}
-      overview={overview} overviewRequest={overviewRequest} fitPadding={padding} followPadding={padding}/>}
+      overview={camera.overview} overviewRequest={overviewRequest} fitPadding={padding} followPadding={padding}/>}
     {frame&&vehicle&&<View style={{position:'absolute',top:insets.top+(panel.side?12:72),
       left:panel.side?undefined:12+insets.left,right:panel.side?insets.right+16:undefined}}>
       <SpeedBadges route={null} profile={vehicle} fix={frame.fix} now={historicalNow} unit={n.unit} simulation recorded={frame.telemetry}/>

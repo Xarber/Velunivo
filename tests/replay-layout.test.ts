@@ -1,6 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {replayMapPadding} from '../src/core/replayLayout';
+import {replayCamera,replayMapPadding} from '../src/core/replayLayout';
+test('a later first fix fits the route until playback reaches it and respects manual browsing',()=>{
+ assert.deepEqual(replayCamera(true,false,false),{follow:false,overview:true});
+ assert.deepEqual(replayCamera(true,false,true),{follow:true,overview:false});
+ for(const hasFix of [false,true]){
+   assert.deepEqual(replayCamera(true,true,hasFix),{follow:false,overview:true});
+   assert.deepEqual(replayCamera(false,true,hasFix),{follow:false,overview:true});
+   assert.deepEqual(replayCamera(false,false,hasFix),{follow:false,overview:false});
+ }
+});
 test('portrait replay camera clears the measured expanded and collapsed panels',()=>{
  const insets={top:62,bottom:110,left:0,right:0};
  for(const panel of [230,540]){const p=replayMapPadding(402,874,insets,panel),center=p.top+(874-p.top-p.bottom)/2;assert.ok(center<874-insets.bottom-panel);assert.ok(874-p.top-p.bottom>=100);}

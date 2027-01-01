@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 type Insets={top:number;bottom:number;left:number;right:number};
 
+// Some recordings begin before the first timestamped fix. Fit the saved
+// geometry in the free viewport until there is a position to follow. A
+// manual pan must still win, even if a fix appears immediately afterwards.
+export function replayCamera(follow:boolean,overview:boolean,hasFix:boolean){
+  return {follow:follow&&!overview&&hasFix,overview:overview||(follow&&!hasFix)};
+}
+
 /** Use the map's measured viewport. Tab navigators can consume part of the window. */
 export function replayPanel(width:number,height:number,insets:Insets) {
   const space=width-insets.left-insets.right;
