@@ -82,6 +82,21 @@ final class ExploreSheetUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 12), .completed)
     }
 
+    // Keep fast entry as one event, but target the keyboard after its
+    // landscape transition. Never repair or retry partial text in a test.
+    private func focusForTyping(_ field: XCUIElement) {
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.waitForExistence(timeout: 4) {
+            let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let keys = keyboard.frame
+                return keys.height > 40 && keys.maxY <= self.app.frame.maxY + 1 &&
+                    field.frame.maxY <= keys.minY + 1
+            }, object: field)
+            XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 8), .completed, "Editor above the keyboard")
+        }
+    }
+
     // The automatic recording prompt may appear after the first GPS fix.
     // Keep this test at the simulator's existing foreground-only permission.
     private func keepWhileUsing() {
@@ -126,6 +141,21 @@ final class ExploreSheetUITests: XCTestCase {
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
     }
 
+    private func checkDownloadArea(_ screenshot:String) {
+        let name = app.textFields["Map name"].firstMatch
+        let download = app.buttons["Download area"].firstMatch
+        // A world-scale crop still displays both controls. Our simulated
+        // location must produce a valid download without a manual zoom.
+        let usable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            download.exists && download.isEnabled && download.isHittable
+        }, object: download)
+        let result = XCTWaiter.wait(for: [usable], timeout: 15)
+        checkColumn(name, screenshot)
+        XCTAssertEqual(result, .completed, "Expected a local area inside the download size limit")
+        XCTAssertTrue(download.isEnabled)
+        XCTAssertTrue(app.frame.contains(download.frame))
+    }
+
     func testLandscapeLibrary() {
         landscape(.landscapeRight)
         tab("Library")
@@ -147,11 +177,25 @@ final class ExploreSheetUITests: XCTestCase {
         maps.tap()
         let download = app.buttons["Download a map area"].firstMatch
         ready(download, "Select an offline area")
+        #if targetEnvironment(simulator)
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 45.46468, longitude: 9.19011))
+        #endif
         download.tap()
-        let name = app.textFields["Map name"].firstMatch
-        checkColumn(name, "landscape-download")
+        checkDownloadArea("landscape-download")
         landscape(.landscapeLeft)
-        checkColumn(name, "landscape-download-reversed")
+        checkDownloadArea("landscape-download-reversed")
+        let name = app.textFields["Map name"].firstMatch
+        focusForTyping(name)
+        name.typeText("2027")
+        let edited = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (name.value as? String)?.contains("2027") == true
+        }, object: name)
+        let result = XCTWaiter.wait(for: [edited], timeout: 5)
+        capture("landscape-download-name")
+        XCTAssertEqual(result, .completed, "Map name retained the entire edit")
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(name.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        }
         let back = app.buttons["Back to Downloaded Maps"].firstMatch
         ready(back, "Leave without downloading")
         back.tap()
@@ -179,8 +223,13 @@ final class ExploreSheetUITests: XCTestCase {
         app.open(url)
         let map = app.buttons["Pick Place address on map"].firstMatch
         ready(map, "Map picker in Saved Places")
+        #if targetEnvironment(simulator)
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 45.46468, longitude: 9.19011))
+        #endif
         map.tap()
         let close = app.buttons["Close place map"].firstMatch
+        // Confirm that the map itself has mounted after the modal transition.
+        ready(app.buttons["Use satellite map"].firstMatch, "Place picker rendered")
         ready(close, "Close place picker")
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertTrue(app.frame.contains(close.frame))
@@ -190,7 +239,7 @@ final class ExploreSheetUITests: XCTestCase {
         close.tap()
         let field = app.textFields["Place name"].firstMatch
         ready(field, "Return to the place editor")
-        field.tap()
+        focusForTyping(field)
         field.typeText("Park")
         // Geometry alone passed on an iPad with only "P" in this field.
         // Keep the frame even on failure so a delayed keyboard event and
@@ -221,7 +270,7 @@ final class ExploreSheetUITests: XCTestCase {
         }
         ready(search, "Settings search")
         capture("landscape-settings")
-        search.tap()
+        focusForTyping(search)
         search.typeText("battery")
         let clear = app.buttons["Clear search"].firstMatch
         ready(clear, "Clear search with the keyboard open")
@@ -235,6 +284,18 @@ final class ExploreSheetUITests: XCTestCase {
         }
         clear.tap()
         XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            for letter in ["g","p","s"] {
+                let key = keyboard.keys.matching(NSPredicate(format: "label ==[c] %@", letter)).firstMatch
+                ready(key, "On-screen key " + letter)
+                key.tap()
+            }
+            XCTAssertEqual(search.value as? String, "gps")
+            capture("landscape-key-taps")
+            clear.tap()
+            XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+        }
     }
 
     // The test runner creates a fresh, disposable simulator for this suite.

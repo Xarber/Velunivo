@@ -135,6 +135,9 @@ async function check(theme,reducedMotion){
     const dismissPicker=button('Close place map');
     await dismissPicker.waitFor();
     await page.setViewportSize({width:844,height:390});
+    // The modal can still be sliding up from the portrait window. Wait for
+    // the real control to stop moving and receive input before measuring it.
+    await dismissPicker.click({trial:true});
     await fits(dismissPicker);
     await dismissPicker.click();
     // The modal keeps focus until the closing transition completes.
@@ -172,7 +175,34 @@ async function check(theme,reducedMotion){
     await button('Back to Library').evaluate(el=>el.scrollIntoView({block:'center'}));
     await button('Back to Library').click();
     await page.setViewportSize({width:375,height:812});
-    await row('Downloaded Maps').waitFor();
+    await row('Downloaded Maps').click();
+    await button('Download a map area').click();
+    const mapName=page.getByLabel('Map name',{exact:true});
+    const download=button('Download area');
+    const square=page.getByTestId('download-square');
+    const options=page.getByTestId('download-options');
+    await mapName.waitFor();
+    await page.setViewportSize({width:844,height:390});
+    await mapName.fill('Park');
+    for (const [width,height] of [[844,390],[568,320],[375,812]]) {
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(horizontal=>{
+        const box=id=>document.querySelector('[data-testid="'+id+'"]')?.getBoundingClientRect();
+        const a=box('download-square'),b=box('download-options');
+        return a && b && a.right<=innerWidth+1 && a.bottom<=innerHeight+1 &&
+          b.right<=innerWidth+1 && b.bottom<=innerHeight+1 &&
+          (horizontal?a.left>b.right:a.bottom<b.top);
+      },width>height);
+      const rect=await square.boundingBox(),panel=await options.boundingBox();
+      assert.ok(rect && panel && rect.width>=120 && Math.abs(rect.width-rect.height)<1);
+      assert.ok(rect.x>=0 && rect.x+rect.width<=width+1 && rect.y+rect.height<=height+1,JSON.stringify({rect,width,height}));
+      assert.equal(await mapName.inputValue(),'Park');
+      await fits(download);
+      await download.click({trial:true});
+      await capture('download-'+width);
+    }
+    await button('Back to Downloaded Maps').click();
+    await button('Download a map area').waitFor();
     await tab('Vehicles');
     await fits(button('Add vehicle'));
     await page.getByRole('button',{name:/Edit.*E-scooter.*Top speed/i}).first().waitFor();
