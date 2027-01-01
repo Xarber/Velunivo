@@ -363,20 +363,26 @@ def capture_gallery(udid, family, pid):
     return screens
 
 
+SHEET_CHECKS = {
+    'library': ('testLandscapeLibrary',),
+    'editing': ('testLandscapePlaceEditor', 'testLandscapeSearch'),
+    'rides': ('testPinnedActions', 'testSharedDirections'),
+    'replay': ('testTimelineWithSampleMemory',),
+}
+ALL_SHEET_TESTS = ('testLandscapeVehicles',) + tuple(
+    method for group in SHEET_CHECKS.values() for method in group
+)
+
+
 def check_sheet(udid, family, timeout):
-    """Run the full suite by default. A focused rerun cannot pass with zero cases."""
+    """Run every case by default. A missing test is never evidence of a pass."""
     focus = os.environ.get('VELUNIVO_SHEET_FOCUS', 'all')
-    methods = {
-        'all': (),
-        'editing': ('testLandscapePlaceEditor', 'testLandscapeSearch'),
-        'replay': ('testTimelineWithSampleMemory',),
-    }
-    if focus not in methods:
+    if focus != 'all' and focus not in SHEET_CHECKS:
         raise ValueError('Unknown simulator test selection')
-    selected = methods[focus]
+    selected = SHEET_CHECKS.get(focus, ())
     append_log(family, f'Simulator checks selected: {focus}')
     log = run('bash', 'scripts/test-explore-sheet-ios.sh', udid, *selected, timeout=timeout)
-    for method in selected:
+    for method in selected or ALL_SHEET_TESTS:
         if not re.search(rf"Test Case .*ExploreSheetUITests {method}\]' passed", log):
             raise RuntimeError(f'Missing passing test result for {method}')
     return focus
@@ -413,9 +419,10 @@ def capture_once(devices, family, gallery=False, explore_sheet=False):
         if explore_sheet:
             # Run the UI test against the installed release-mode app without
             # the gallery's storage preset, launch URL or JS development server.
-            # Allow for test-runner compilation and all seven cold-start
-            # cases. Per-element timeouts still catch an unavailable action.
-            suite_timeout=15*60
+            # Hosted iPads can spend a minute waiting for the OS to finish a
+            # rotation. Leave room for all cold launches and exporting results
+            # within the job limit. Do not extend any element readiness check.
+            suite_timeout=20*60 if family=='ipad' else 15*60
             ATTEMPT_DEADLINE=time.monotonic()+suite_timeout+40
             focus = check_sheet(udid, family, suite_timeout)
             append_log(family, f'Interactive checks ({focus}) passed on {template["name"]} {runtime}')

@@ -150,7 +150,9 @@ class SimulatorVerificationTests(unittest.TestCase):
     def test_focused_checks_require_every_selected_case_to_pass(self):
         import os
         swift = (Path(__file__).parents[1] / 'tests/ios/ExploreSheetUITests.swift').read_text()
-        for focus, methods in [('editing', ('testLandscapePlaceEditor', 'testLandscapeSearch')),
+        for focus, methods in [('library', ('testLandscapeLibrary',)),
+                               ('editing', ('testLandscapePlaceEditor', 'testLandscapeSearch')),
+                               ('rides', ('testPinnedActions', 'testSharedDirections')),
                                ('replay', ('testTimelineWithSampleMemory',))]:
             with self.subTest(focus=focus), patch.dict(os.environ, {'VELUNIVO_SHEET_FOCUS': focus}), \
                     patch.object(sim, 'append_log'), patch.object(sim, 'run') as command:
@@ -172,10 +174,23 @@ class SimulatorVerificationTests(unittest.TestCase):
                 sim.check_sheet('device', 'ipad', 90)
             command.assert_not_called()
 
+    def test_full_suite_requires_results_from_all_declared_ui_tests(self):
+        import os, re
+        swift = (Path(__file__).parents[1] / 'tests/ios/ExploreSheetUITests.swift').read_text()
+        methods = re.findall(r'func (test\w+)\(\)', swift)
+        self.assertCountEqual(sim.ALL_SHEET_TESTS, methods)
+        with patch.dict(os.environ, {'VELUNIVO_SHEET_FOCUS': 'all'}), \
+                patch.object(sim, 'append_log'), patch.object(sim, 'run', return_value='** TEST SUCCEEDED **'):
+            with self.assertRaisesRegex(RuntimeError, 'Missing passing test'):
+                sim.check_sheet('device', 'ipad', 90)
+
     def test_interactive_suite_never_uses_or_deletes_template_devices(self):
         import os
         environment = {'GITHUB_ACTIONS': 'true', 'VELUNIVO_CAPTURE_USE_TEMPLATE': '1'}
         def command(*args, **kwargs):
+            if args[0] == 'bash':
+                return '\n'.join(f"Test Case '-[SheetCheck.ExploreSheetUITests {method}]' passed (1 second)."
+                                 for method in sim.ALL_SHEET_TESTS)
             return 'test-only-device' if args[2] == 'create' else ''
         with patch.dict(os.environ, environment), patch.object(sim, 'append_log'), \
                 patch.object(sim, 'boot_and_install') as boot, \

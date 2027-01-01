@@ -26,7 +26,7 @@ on:
       test_focus:
         description: Interactive checks only. Use all unless rechecking a specific failure
         type: choice
-        options: [all, editing, replay]
+        options: [all, library, editing, rides, replay]
         default: all
 permissions:
   contents: read
