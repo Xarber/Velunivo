@@ -128,6 +128,51 @@ async function check(theme,reducedMotion){
     await button('Saved Places Save a favourite stop').waitFor();
     assert.equal(await page.getByText('Show All',{exact:true}).count(),0);
     await capture('library');
+    await button('Saved Places Save a favourite stop').click();
+    const name=page.getByLabel('Place name',{exact:true});
+    await name.waitFor();
+    await button('Pick Place address on map').click();
+    const dismissPicker=button('Close place map');
+    await dismissPicker.waitFor();
+    await page.setViewportSize({width:844,height:390});
+    await fits(dismissPicker);
+    await dismissPicker.click();
+    // The modal keeps focus until the closing transition completes.
+    await dismissPicker.waitFor({state:'hidden'});
+    await fits(name);
+    await name.click();
+    await name.pressSequentially('Park');
+    await page.setViewportSize({width:568,height:320});
+    await fits(name);
+    assert.equal(await name.inputValue(),'Park');
+    await capture('landscape-place-name');
+    const address=page.getByLabel('Place address',{exact:true});
+    const savePlace=button('Save place');
+    async function selectStation() {
+      await address.click();
+      await address.fill('Station');
+      const station=choices.nth(1);
+      await station.waitFor();
+      // On very short screens the last row can start behind the tab strip.
+      // Check it can actually be reached within the scrolling list.
+      await station.evaluate(el=>el.scrollIntoView({block:'center'}));
+      await station.click();
+      await savePlace.evaluate(el=>el.scrollIntoView({block:'center'}));
+      await fits(savePlace);
+      await savePlace.click({trial:true});
+    }
+    await selectStation();
+    assert.equal(await name.inputValue(),'Park','A chosen address must keep a custom name');
+    await savePlace.click();
+    await page.getByText('Park',{exact:true}).first().waitFor();
+    assert.equal(await name.inputValue(),'');
+    assert.equal(await address.inputValue(),'');
+    await selectStation();
+    assert.equal(await name.inputValue(),'Station','Fill a blank name from a result');
+    await button('Back to Library').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await button('Back to Library').click();
+    await page.setViewportSize({width:375,height:812});
+    await row('Downloaded Maps').waitFor();
     await tab('Vehicles');
     await fits(button('Add vehicle'));
     await page.getByRole('button',{name:/Edit.*E-scooter.*Top speed/i}).first().waitFor();
